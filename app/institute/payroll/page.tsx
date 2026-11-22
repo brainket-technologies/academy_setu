@@ -1,12 +1,12 @@
 'use client'
 
-import React, { useState, useEffect, useMemo, Suspense } from 'react'
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import {
   Search, UploadCloud, Filter, CheckCircle2, Trash2, CreditCard, Download,
   RefreshCw, Eye, X, Printer, Calendar, Info, FileText, CheckCircle, ArrowRight,
   Clock, Coins, Edit2, AlertCircle, Sparkles, Check, ChevronRight, ArrowLeft,
   Wallet, Building2, User, Phone, Mail, RotateCcw, DollarSign, ShieldCheck,
-  Layers, CheckSquare, Square, Receipt, Copy
+  Layers, CheckSquare, Square, Receipt, Copy, Lock, Upload
 } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -101,15 +101,29 @@ function PayrollDashboardContent() {
   // Pay Modal State
   const [payModalItem, setPayModalItem] = useState<PayrollItem | null>(null)
   const [payAmount, setPayAmount] = useState<string>('')
-  const [paymentMode, setPaymentMode] = useState<'Bank Transfer' | 'UPI' | 'Cash' | 'Cheque'>('Bank Transfer')
+  const [paymentMode, setPaymentMode] = useState<'Bank Transfer' | 'UPI' | 'Cash' | 'Cheque' | ''>('')
+  const [paymentModeError, setPaymentModeError] = useState(false)
   const [payTxnId, setPayTxnId] = useState<string>('')
   const [payBankName, setPayBankName] = useState('State Bank of India')
   const [payAccountNo, setPayAccountNo] = useState('1234567890')
   const [payIfsc, setPayIfsc] = useState('SBIN0001234')
+  const [payAccountHolderName, setPayAccountHolderName] = useState('')
   const [payUpiId, setPayUpiId] = useState('staff@oksbi')
   const [payChequeNo, setPayChequeNo] = useState('')
   const [payRemarks, setPayRemarks] = useState('')
+  const [payAttachmentName, setPayAttachmentName] = useState('')
+  const payFileInputRef = useRef<HTMLInputElement | null>(null)
   const [recordingPayment, setRecordingPayment] = useState(false)
+
+  const handlePayFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      setPayAttachmentName(e.target.files[0].name)
+    }
+  }
+  const clearPayAttachment = () => {
+    setPayAttachmentName('')
+    if (payFileInputRef.current) payFileInputRef.current.value = ''
+  }
 
   // ── MULTI-MONTH SELECTION & SINGLE TRANSACTION PAYMENT STATE ──
   const [selectedMonthIds, setSelectedMonthIds] = useState<string[]>([])
@@ -122,16 +136,30 @@ function PayrollDashboardContent() {
     pendingAmount: number
     payAmount: number
   }>>([])
-  const [multiPaymentMode, setMultiPaymentMode] = useState<'Bank Transfer' | 'UPI' | 'Cash' | 'Cheque'>('Bank Transfer')
+  const [multiPaymentMode, setMultiPaymentMode] = useState<'Bank Transfer' | 'UPI' | 'Cash' | 'Cheque' | ''>('')
+  const [multiPaymentModeError, setMultiPaymentModeError] = useState(false)
   const [multiPayTxnId, setMultiPayTxnId] = useState('')
   const [multiPayBankName, setMultiPayBankName] = useState('State Bank of India')
   const [multiPayAccountNo, setMultiPayAccountNo] = useState('1234567890')
   const [multiPayIfsc, setMultiPayIfsc] = useState('SBIN0001234')
+  const [multiPayAccountHolderName, setMultiPayAccountHolderName] = useState('')
   const [multiPayUpiId, setMultiPayUpiId] = useState('staff@oksbi')
   const [multiPayChequeNo, setMultiPayChequeNo] = useState('')
   const [multiPayRemarks, setMultiPayRemarks] = useState('')
+  const [multiPayAttachmentName, setMultiPayAttachmentName] = useState('')
+  const multiPayFileInputRef = useRef<HTMLInputElement | null>(null)
   const [recordingMultiPayment, setRecordingMultiPayment] = useState(false)
   const [lumpSumInput, setLumpSumInput] = useState('')
+
+  const handleMultiPayFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      setMultiPayAttachmentName(e.target.files[0].name)
+    }
+  }
+  const clearMultiPayAttachment = () => {
+    setMultiPayAttachmentName('')
+    if (multiPayFileInputRef.current) multiPayFileInputRef.current.value = ''
+  }
 
   // ── TRANSACTION DETAILS MODAL STATE ──
   const [txnModalOpen, setTxnModalOpen] = useState(false)
@@ -360,14 +388,27 @@ function PayrollDashboardContent() {
   const openPayModal = (item: PayrollItem) => {
     setPayModalItem(item)
     setPayAmount(String(item.pendingAmount > 0 ? item.pendingAmount : item.netSalary))
-    setPaymentMode('Bank Transfer')
+    setPaymentMode('')
+    setPaymentModeError(false)
     setPayTxnId(`TXN-${Date.now().toString().slice(-6)}`)
     setPayRemarks('')
+    setPayBankName(item.bankName || selectedStaff?.bankName || 'State Bank of India')
+    setPayAccountNo(item.accountNo || selectedStaff?.accountNo || '3849 2019 4821')
+    setPayIfsc(item.ifscCode || selectedStaff?.ifscCode || 'SBIN0001234')
+    setPayAccountHolderName(item.accountHolderName || selectedStaff?.accountHolderName || item.name)
+    setPayUpiId(item.upiId || selectedStaff?.upiId || `${item.name.toLowerCase().replace(/[^a-z0-9]/g, '')}@oksbi`)
+    setPayAttachmentName('')
+    if (payFileInputRef.current) payFileInputRef.current.value = ''
   }
 
   // Confirm Record Payment
   const handleConfirmPayment = async () => {
     if (!payModalItem) return
+    if (!paymentMode) {
+      setPaymentModeError(true)
+      showToast('Please select a payment method before disbursing', 'error')
+      return
+    }
     const amountNum = parseFloat(payAmount)
     if (!amountNum || amountNum <= 0) {
       showToast('Please enter a valid disbursement amount greater than 0', 'error')
@@ -385,9 +426,11 @@ function PayrollDashboardContent() {
           bankName: payBankName,
           accountNo: payAccountNo,
           ifscCode: payIfsc,
+          holderName: payAccountHolderName || payModalItem.name,
           upiId: payUpiId,
           chequeNo: payChequeNo
         },
+        screenshotUrl: payAttachmentName,
         notes: payRemarks
       })
 
@@ -469,8 +512,16 @@ function PayrollDashboardContent() {
 
     setMultiPayItems(items)
     setMultiPayTxnId(`TXN-MULTI-${Date.now().toString().slice(-6)}`)
-    setMultiPaymentMode('Bank Transfer')
+    setMultiPaymentMode('')
+    setMultiPaymentModeError(false)
     setMultiPayRemarks(`Combined salary disbursement for ${items.length} months (${items.map(i => i.monthYear).join(', ')})`)
+    setMultiPayBankName(selectedStaff?.bankName || 'State Bank of India')
+    setMultiPayAccountNo(selectedStaff?.accountNo || '3849 2019 4821')
+    setMultiPayIfsc(selectedStaff?.ifscCode || 'SBIN0001234')
+    setMultiPayAccountHolderName(selectedStaff?.accountHolderName || selectedStaff?.name || '')
+    setMultiPayUpiId(selectedStaff?.upiId || `${(selectedStaff?.name || 'staff').toLowerCase().replace(/[^a-z0-9]/g, '')}@oksbi`)
+    setMultiPayAttachmentName('')
+    if (multiPayFileInputRef.current) multiPayFileInputRef.current.value = ''
     setLumpSumInput('')
     setMultiPayModalOpen(true)
   }
@@ -502,6 +553,11 @@ function PayrollDashboardContent() {
   // Confirm and record multi-month single transaction
   const handleConfirmMultiPayment = async () => {
     if (!selectedStaff) return
+    if (!multiPaymentMode) {
+      setMultiPaymentModeError(true)
+      showToast('Please select a payment method before disbursing', 'error')
+      return
+    }
     const validItems = multiPayItems.filter(it => it.payAmount > 0)
     if (validItems.length === 0) {
       showToast('Please enter an amount greater than 0 for at least one month', 'error')
@@ -524,9 +580,11 @@ function PayrollDashboardContent() {
           bankName: multiPayBankName,
           accountNo: multiPayAccountNo,
           ifscCode: multiPayIfsc,
+          holderName: multiPayAccountHolderName || selectedStaff.name,
           upiId: multiPayUpiId,
           chequeNo: multiPayChequeNo
         },
+        screenshotUrl: multiPayAttachmentName,
         notes: multiPayRemarks
       })
 
@@ -738,39 +796,6 @@ function PayrollDashboardContent() {
 
             {/* Quick Actions */}
             <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-              <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCalcBasis('attendance_days')
-                    handleRecalculateAttendance()
-                  }}
-                  className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
-                    calcBasis === 'attendance_days'
-                      ? 'bg-white dark:bg-slate-800 text-[#0f766e] dark:text-teal-300 shadow-xs font-black'
-                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                  }`}
-                  title="Calculate salary strictly based on Present Days + Paid Leaves"
-                >
-                  Days Present (Attendance)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCalcBasis('monthly_fixed')
-                    handleRecalculateAttendance()
-                  }}
-                  className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
-                    calcBasis === 'monthly_fixed'
-                      ? 'bg-white dark:bg-slate-800 text-[#0f766e] dark:text-teal-300 shadow-xs font-black'
-                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                  }`}
-                  title="Full monthly salary minus only marked absences"
-                >
-                  Fixed Monthly
-                </button>
-              </div>
-
               <button
                 type="button"
                 disabled={recalculating}
@@ -1165,19 +1190,45 @@ function PayrollDashboardContent() {
                 </div>
               </div>
 
-              {/* Salary Structure Box */}
-              <div className="bg-slate-50 dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center gap-4 text-xs font-semibold w-full md:w-auto justify-between md:justify-start">
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Monthly Gross Scale</span>
-                  <div className="text-base font-black text-[#0f766e] dark:text-teal-300">
-                    {selectedStaff.formattedGrossSalary}
+              {/* Salary Structure & Component Breakdown Box */}
+              <div className="bg-slate-50 dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 w-full lg:w-auto space-y-2">
+                <div className="flex items-center justify-between gap-4 pb-1.5 border-b border-slate-200 dark:border-slate-700">
+                  <span className="text-[10px] font-black uppercase text-slate-400 flex items-center gap-1">
+                    <Coins className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                    Salary Structure Breakdown
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] uppercase font-bold text-slate-400">Monthly Gross Scale:</span>
+                    <span className="text-sm font-black text-[#0f766e] dark:text-teal-300">
+                      {selectedStaff.formattedGrossSalary}
+                    </span>
                   </div>
                 </div>
-                <div className="h-8 w-px bg-slate-200 dark:bg-slate-700"></div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Basic Scale</span>
-                  <div className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                    {selectedStaff.formattedBasicSalary}
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                    <span className="text-[9px] uppercase font-bold text-slate-400 block">Basic Pay</span>
+                    <span className="text-xs font-black text-slate-800 dark:text-slate-100">
+                      {selectedStaff.formattedBasicSalary || `₹${(selectedStaff.basicSalary || 0).toLocaleString('en-IN')}/-`}
+                    </span>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50">
+                    <span className="text-[9px] uppercase font-bold text-indigo-500 block">HRA</span>
+                    <span className="text-xs font-black text-indigo-700 dark:text-indigo-300">
+                      {selectedStaff.formattedHra || `₹${(selectedStaff.hra || 0).toLocaleString('en-IN')}/-`}
+                    </span>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-100 dark:border-sky-900/50">
+                    <span className="text-[9px] uppercase font-bold text-sky-600 block">Conveyance</span>
+                    <span className="text-xs font-black text-sky-700 dark:text-sky-300">
+                      {selectedStaff.formattedConveyance || `₹${(selectedStaff.conveyance || 0).toLocaleString('en-IN')}/-`}
+                    </span>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50">
+                    <span className="text-[9px] uppercase font-bold text-emerald-600 block">Special Allow.</span>
+                    <span className="text-xs font-black text-emerald-700 dark:text-emerald-300">
+                      {selectedStaff.formattedSpecialAllowance || `₹${(selectedStaff.specialAllowance || 0).toLocaleString('en-IN')}/-`}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1681,15 +1732,16 @@ function PayrollDashboardContent() {
       {/* ── PAY MODAL (OPENS DIRECTLY FROM FULL ALL-MONTH VIEW) ── */}
       {/* ========================================================================= */}
       {payModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-lg p-6 shadow-2xl relative space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-lg shadow-2xl relative flex flex-col max-h-[86vh] overflow-hidden">
+            {/* Modal Header (Fixed / Shrink-0) */}
+            <div className="flex items-center justify-between p-5 pb-3.5 border-b border-slate-100 dark:border-slate-700 shrink-0">
               <div>
                 <h3 className="text-base font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
                   <CreditCard className="w-4 h-4 text-[#0f766e]" />
                   <span>Disburse Salary &mdash; {formatMonthTitle(payModalItem.monthYear)}</span>
                 </h3>
-                <p className="text-xs text-slate-400 font-medium">
+                <p className="text-xs text-slate-400 font-medium mt-0.5">
                   {payModalItem.name} ({payModalItem.role}) &bull; {payModalItem.department}
                 </p>
               </div>
@@ -1702,198 +1754,334 @@ function PayrollDashboardContent() {
               </button>
             </div>
 
-            {/* Quick summary box */}
-            <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400">Net Payable</span>
-                <div className="text-xl font-black text-[#0f766e]">
-                  {payModalItem.formattedNetSalary}
+            {/* Scrollable Modal Content */}
+            <div className="p-5 overflow-y-auto space-y-4 flex-1">
+              {/* Quick summary box */}
+              <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400">Net Payable</span>
+                  <div className="text-xl font-black text-[#0f766e]">
+                    {payModalItem.formattedNetSalary}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] uppercase font-bold text-amber-600">Pending Amount</span>
+                  <div className="text-lg font-black text-amber-600">
+                    ₹{payModalItem.pendingAmount > 0 ? payModalItem.pendingAmount.toLocaleString('en-IN') : payModalItem.netSalary.toLocaleString('en-IN')}/-
+                  </div>
                 </div>
               </div>
-              <div className="text-right">
-                <span className="text-[10px] uppercase font-bold text-amber-600">Pending Amount</span>
-                <div className="text-lg font-black text-amber-600">
-                  ₹{payModalItem.pendingAmount > 0 ? payModalItem.pendingAmount.toLocaleString('en-IN') : payModalItem.netSalary.toLocaleString('en-IN')}/-
-                </div>
-              </div>
-            </div>
 
-            {/* Payment Mode Tabs */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                Payment Method
-              </label>
-              <div className="grid grid-cols-4 gap-2">
-                {(['Bank Transfer', 'UPI', 'Cash', 'Cheque'] as const).map(m => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setPaymentMode(m)}
-                    className={`py-2 px-1 rounded-xl text-center text-xs font-black transition-all cursor-pointer border ${
-                      paymentMode === m
-                        ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-xs'
-                        : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
+              {/* Form Fields in Serial Order */}
+              <div className="space-y-4 text-xs font-semibold">
+                {/* 1. Amount to Disburse (Separate Card) */}
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5">
+                      <Coins className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                      <span>1. Amount to Disburse (₹)</span>
+                    </label>
+                    <span className="text-[11px] text-slate-400 font-semibold">
+                      (Pay full or enter any less amount)
+                    </span>
+                  </div>
+                  <input
+                    type="number"
+                    value={payAmount}
+                    onChange={e => setPayAmount(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 dark:border-teal-700 font-black text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-teal-500/20 text-sm bg-white dark:bg-slate-800"
+                  />
 
-            {/* Form Fields */}
-            <div className="space-y-3.5 text-xs font-semibold">
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-slate-700 dark:text-slate-300 font-bold">
-                    Amount to Disburse (₹)
-                  </label>
-                  <span className="text-[11px] text-slate-400 font-semibold">
-                    (Pay full or enter any less amount)
-                  </span>
-                </div>
-                <input
-                  type="number"
-                  value={payAmount}
-                  onChange={e => setPayAmount(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 dark:border-teal-700 font-black text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-teal-500/20 text-sm"
-                />
+                  {/* Quick Presets & Live Feedback for Less Amount */}
+                  {(() => {
+                    const targetPending = payModalItem.pendingAmount > 0 ? payModalItem.pendingAmount : payModalItem.netSalary
+                    const amtNum = parseFloat(payAmount) || 0
+                    const isLess = amtNum > 0 && amtNum < targetPending
+                    const isFull = amtNum >= targetPending && targetPending > 0
+                    const remainingAfter = Math.max(0, targetPending - amtNum)
 
-                {/* Quick Presets & Live Feedback for Less Amount */}
-                {(() => {
-                  const targetPending = payModalItem.pendingAmount > 0 ? payModalItem.pendingAmount : payModalItem.netSalary
-                  const amtNum = parseFloat(payAmount) || 0
-                  const isLess = amtNum > 0 && amtNum < targetPending
-                  const isFull = amtNum >= targetPending && targetPending > 0
-                  const remainingAfter = Math.max(0, targetPending - amtNum)
-
-                  return (
-                    <div className="space-y-2 mt-2">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setPayAmount(String(targetPending))}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                            amtNum === targetPending
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                          }`}
-                        >
-                          Full Pending: ₹{targetPending.toLocaleString('en-IN')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPayAmount(String(Math.round(targetPending / 2)))}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                            amtNum === Math.round(targetPending / 2)
-                              ? 'bg-amber-50 text-amber-700 border-amber-300'
-                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                          }`}
-                        >
-                          50% Less Amount: ₹{Math.round(targetPending / 2).toLocaleString('en-IN')}
-                        </button>
-                      </div>
-
-                      {/* Live Feedback */}
-                      {isLess && (
-                        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 font-medium flex items-start gap-2">
-                          <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
-                          <div>
-                            <span className="font-bold">Partial / Less Amount Disbursal:</span>
-                            <p className="mt-0.5">
-                              Paying <span className="font-black text-amber-800 dark:text-amber-300">₹{amtNum.toLocaleString('en-IN')}/-</span>. 
-                              Remaining balance of <span className="font-black text-amber-900 dark:text-amber-200">₹{remainingAfter.toLocaleString('en-IN')}/-</span> will stay pending, and status will update to <span className="px-1.5 py-0.5 rounded bg-amber-200 dark:bg-amber-800 text-[10px] font-black uppercase">PARTIAL</span>.
-                            </p>
-                          </div>
+                    return (
+                      <div className="space-y-2 pt-1">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPayAmount(String(targetPending))}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                              amtNum === targetPending
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
+                                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            Full Pending: ₹{targetPending.toLocaleString('en-IN')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPayAmount(String(Math.round(targetPending / 2)))}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                              amtNum === Math.round(targetPending / 2)
+                                ? 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700'
+                                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            50% Less Amount: ₹{Math.round(targetPending / 2).toLocaleString('en-IN')}
+                          </button>
                         </div>
-                      )}
 
-                      {isFull && (
-                        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 font-medium flex items-center gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                          <span>
-                            Full Settlement: All remaining dues for {formatMonthTitle(payModalItem.monthYear)} will be cleared, status will be <span className="px-1.5 py-0.5 rounded bg-emerald-200 dark:bg-emerald-800 text-[10px] font-black uppercase">PAID</span>.
+                        {/* Live Feedback */}
+                        {isLess && (
+                          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 font-medium flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+                            <div>
+                              <span className="font-bold">Partial / Less Amount Disbursal:</span>
+                              <p className="mt-0.5">
+                                Paying <span className="font-black text-amber-800 dark:text-amber-300">₹{amtNum.toLocaleString('en-IN')}/-</span>. 
+                                Remaining balance of <span className="font-black text-amber-900 dark:text-amber-200">₹{remainingAfter.toLocaleString('en-IN')}/-</span> will stay pending, and status will update to <span className="px-1.5 py-0.5 rounded bg-amber-200 dark:bg-amber-800 text-[10px] font-black uppercase">PARTIAL</span>.
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
+                        {isFull && (
+                          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 font-medium flex items-center gap-2">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <span>
+                              Full Settlement: All remaining dues for {formatMonthTitle(payModalItem.monthYear)} will be cleared, status will be <span className="px-1.5 py-0.5 rounded bg-emerald-200 dark:bg-emerald-800 text-[10px] font-black uppercase">PAID</span>.
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })()}
+                </div>
+
+                {/* 2. Select Payment Method (Default None, Required) */}
+                <div className={`p-4 rounded-2xl border transition-all shadow-2xs ${
+                  paymentModeError 
+                    ? 'border-rose-400 bg-rose-50/40 dark:bg-rose-950/20 ring-2 ring-rose-400/20' 
+                    : 'border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-900/60'
+                }`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5">
+                      <CreditCard className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                      <span>2. Select Payment Method</span>
+                    </label>
+                    <span className="text-[10px] font-black uppercase text-rose-600 dark:text-rose-400 bg-rose-100/70 dark:bg-rose-950/60 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-800">
+                      * Required
+                    </span>
+                  </div>
+                  {paymentModeError && (
+                    <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 mb-2 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>Please choose a payment method below before disbursing.</span>
+                    </p>
+                  )}
+                  <div className="grid grid-cols-4 gap-2">
+                    {(['Bank Transfer', 'UPI', 'Cash', 'Cheque'] as const).map(m => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          setPaymentMode(m)
+                          setPaymentModeError(false)
+                        }}
+                        className={`py-2 px-1 rounded-xl text-center text-xs font-black transition-all cursor-pointer border ${
+                          paymentMode === m
+                            ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-xs'
+                            : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 3. Banking Detail (Read-only verified card - Not editable) */}
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5">
+                      <Building2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                      <span>3. Banking Details (Verified Profile Account)</span>
+                    </label>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-black flex items-center gap-1">
+                      <Lock className="w-2.5 h-2.5" /> Read-only
+                    </span>
+                  </div>
+
+                  {!paymentMode ? (
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-dashed border-amber-300 dark:border-amber-800/60 text-xs text-amber-700 dark:text-amber-300 font-medium flex items-center gap-2">
+                      <Info className="w-4 h-4 text-amber-500 shrink-0" />
+                      <span>Please select a payment method above to view verified staff banking details.</span>
+                    </div>
+                  ) : paymentMode === 'Bank Transfer' ? (
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2.5 animate-in fade-in duration-150">
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 block uppercase">Bank Name</span>
+                          <span className="font-black text-slate-800 dark:text-slate-200 text-xs">
+                            {payBankName}
                           </span>
                         </div>
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 block uppercase">Account Number</span>
+                          <span className="font-mono font-black text-slate-900 dark:text-white text-xs">
+                            {payAccountNo}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-slate-100 dark:border-slate-700">
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 block uppercase">IFSC Code</span>
+                          <span className="font-mono font-black text-slate-800 dark:text-slate-200 text-xs">
+                            {payIfsc}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 block uppercase">Account Holder</span>
+                          <span className="font-black text-slate-800 dark:text-slate-200 text-xs">
+                            {payAccountHolderName || payModalItem.name}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : paymentMode === 'UPI' ? (
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between animate-in fade-in duration-150">
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 block uppercase">Verified UPI ID / VPA</span>
+                        <span className="font-mono font-black text-slate-900 dark:text-white text-xs">
+                          {payUpiId}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] font-bold text-slate-400 block uppercase">Payee Name</span>
+                        <span className="font-black text-slate-800 dark:text-slate-200 text-xs">
+                          {payAccountHolderName || payModalItem.name}
+                        </span>
+                      </div>
+                    </div>
+                  ) : paymentMode === 'Cheque' ? (
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2 animate-in fade-in duration-150">
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 block uppercase">Payee Name</span>
+                          <span className="font-black text-slate-800 dark:text-slate-200 text-xs">
+                            {payAccountHolderName || payModalItem.name}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 block uppercase">Bank</span>
+                          <span className="font-black text-slate-800 dark:text-slate-200 text-xs">
+                            {payBankName}
+                          </span>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-slate-400 font-bold text-[10px] uppercase mb-1">Cheque Number (Optional)</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. CHQ-928192"
+                          value={payChequeNo}
+                          onChange={e => setPayChequeNo(e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 outline-none text-xs bg-slate-50 dark:bg-slate-900"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center gap-2 animate-in fade-in duration-150">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>Direct Cash payment to {payAccountHolderName || payModalItem.name}. Instant disbursement receipt generated.</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Transaction ID / Reference No & Remark (Separate Distinct Card) */}
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 space-y-3 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                      <span>4. Transaction Reference ID &amp; Remarks</span>
+                    </label>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      Ledger Record
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-slate-500 dark:text-slate-400 font-bold text-[10px] uppercase mb-1">
+                        Transaction Ref ID / UTR
+                      </label>
+                      <input
+                        type="text"
+                        value={payTxnId}
+                        onChange={e => setPayTxnId(e.target.value)}
+                        placeholder="e.g. TXN-892182 / UTR"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-100 outline-none focus:ring-1 focus:ring-teal-500 bg-white dark:bg-slate-800 text-xs shadow-2xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-500 dark:text-slate-400 font-bold text-[10px] uppercase mb-1">
+                        Payment Remark / Notes
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Salary transfer for Nov"
+                        value={payRemarks}
+                        onChange={e => setPayRemarks(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-slate-800 dark:text-slate-100 outline-none focus:ring-1 focus:ring-teal-500 bg-white dark:bg-slate-800 text-xs shadow-2xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 5. Upload Attachment (Separate Distinct Card) */}
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5">
+                      <Upload className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                      <span>5. Upload Attachment (Payment Slip / Screenshot)</span>
+                    </label>
+                    <span className="text-[10px] font-semibold text-slate-400">
+                      Optional Proof
+                    </span>
+                  </div>
+                  <input
+                    type="file"
+                    ref={payFileInputRef}
+                    onChange={handlePayFileChange}
+                    accept="image/*,.pdf"
+                    className="hidden"
+                  />
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs min-h-[38px] shadow-2xs">
+                      <span className={payAttachmentName ? 'font-bold text-slate-800 dark:text-slate-200 truncate' : 'text-slate-400 font-medium'}>
+                        {payAttachmentName || 'No file chosen (optional)'}
+                      </span>
+                      {payAttachmentName && (
+                        <button
+                          type="button"
+                          onClick={clearPayAttachment}
+                          className="p-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors ml-2 cursor-pointer"
+                          title="Remove file"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       )}
                     </div>
-                  )
-                })()}
-              </div>
-
-              {paymentMode === 'Bank Transfer' && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-500 font-bold mb-1">Bank Name</label>
-                    <input
-                      type="text"
-                      value={payBankName}
-                      onChange={e => setPayBankName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 outline-none"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => payFileInputRef.current?.click()}
+                      className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-teal-950/40 text-slate-700 dark:text-slate-200 hover:text-[#0f766e] border border-slate-300 dark:border-slate-600 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Choose File</span>
+                    </button>
                   </div>
-                  <div>
-                    <label className="block text-slate-500 font-bold mb-1">Account No.</label>
-                    <input
-                      type="text"
-                      value={payAccountNo}
-                      onChange={e => setPayAccountNo(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {paymentMode === 'UPI' && (
-                <div>
-                  <label className="block text-slate-500 font-bold mb-1">UPI ID / VPA</label>
-                  <input
-                    type="text"
-                    value={payUpiId}
-                    onChange={e => setPayUpiId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 outline-none"
-                  />
-                </div>
-              )}
-
-              {paymentMode === 'Cheque' && (
-                <div>
-                  <label className="block text-slate-500 font-bold mb-1">Cheque Number &amp; Bank</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. CHQ-928192 (SBI)"
-                    value={payChequeNo}
-                    onChange={e => setPayChequeNo(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 outline-none"
-                  />
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-500 font-bold mb-1">Transaction Ref ID</label>
-                  <input
-                    type="text"
-                    value={payTxnId}
-                    onChange={e => setPayTxnId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-100 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-500 font-bold mb-1">Notes / Remarks</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Salary transfer for Nov"
-                    value={payRemarks}
-                    onChange={e => setPayRemarks(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-slate-800 dark:text-slate-100 outline-none"
-                  />
                 </div>
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-700">
+            {/* Modal Footer / Action Buttons (Fixed / Shrink-0) */}
+            <div className="flex items-center justify-between p-4 px-5 border-t border-slate-100 dark:border-slate-700 shrink-0 bg-slate-50/80 dark:bg-slate-900/60">
               <Link
                 href={`/institute/payroll/pay?id=${payModalItem.id}&name=${encodeURIComponent(payModalItem.name)}&type=${encodeURIComponent(payModalItem.userType)}&salary=${encodeURIComponent(payModalItem.formattedNetSalary)}`}
                 className="text-xs font-bold text-[#0f766e] hover:underline flex items-center gap-1"
@@ -1907,7 +2095,7 @@ function PayrollDashboardContent() {
                 <button
                   type="button"
                   onClick={() => setPayModalItem(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-750 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1930,11 +2118,11 @@ function PayrollDashboardContent() {
       {/* ── MULTI-MONTH SINGLE TRANSACTION PAYMENT MODAL ── */}
       {/* ========================================================================= */}
       {multiPayModalOpen && selectedStaff && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-3xl p-6 shadow-2xl relative space-y-5 my-8 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-3xl shadow-2xl relative flex flex-col max-h-[86vh] overflow-hidden">
             
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+            {/* Modal Header (Fixed / Shrink-0) */}
+            <div className="flex items-center justify-between p-5 pb-3.5 border-b border-slate-100 dark:border-slate-700 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-[#0f766e]">
                   <Layers className="w-5 h-5" />
@@ -1943,7 +2131,7 @@ function PayrollDashboardContent() {
                   <h3 className="text-base font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
                     <span>Pay Multiple Months &mdash; Single Transaction</span>
                   </h3>
-                  <p className="text-xs text-slate-400 font-medium">
+                  <p className="text-xs text-slate-400 font-medium mt-0.5">
                     {selectedStaff.name} ({selectedStaff.role}) &bull; ID: {selectedStaff.employeeId} &bull; {multiPayItems.length} Months Included
                   </p>
                 </div>
@@ -1956,6 +2144,9 @@ function PayrollDashboardContent() {
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {/* Scrollable Content Body */}
+            <div className="p-5 overflow-y-auto space-y-4 flex-1">
 
             {/* Total Summary Banner */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2117,118 +2308,264 @@ function PayrollDashboardContent() {
               </div>
             </div>
 
-            {/* Single Transaction Shared Details */}
-            <div className="space-y-3.5 border-t border-slate-100 dark:border-slate-700 pt-3">
-              <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                Single Transaction &amp; Payment Details (Shared for all selected months)
-              </label>
-
-              {/* Payment Mode Tabs */}
-              <div className="grid grid-cols-4 gap-2">
-                {(['Bank Transfer', 'UPI', 'Cash', 'Cheque'] as const).map(m => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMultiPaymentMode(m)}
-                    className={`py-2 px-1 rounded-xl text-center text-xs font-black transition-all cursor-pointer border ${
-                      multiPaymentMode === m
-                        ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-xs'
-                        : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
+            {/* Single Transaction Shared Details in Serial Order */}
+            <div className="space-y-4 pt-1 text-xs font-semibold">
+              {/* 1. Total Amount Card */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 space-y-2 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <label className="block text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5">
+                    <Coins className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                    <span>1. Total Amount Disbursing in Single Transaction</span>
+                  </label>
+                  <span className="text-base font-black text-[#0f766e] dark:text-teal-300">
+                    ₹{totalMultiPayAmount.toLocaleString('en-IN')}/-
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400 font-medium">
+                  Consolidated disbursement covering {multiPayItems.filter(i => i.payAmount > 0).length} of {multiPayItems.length} selected months.
+                </p>
               </div>
 
-              {/* Mode-specific Fields */}
-              {multiPaymentMode === 'Bank Transfer' && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* 2. Select Payment Method (Default None, Required) */}
+              <div className={`p-4 rounded-2xl border transition-all shadow-2xs ${
+                multiPaymentModeError 
+                  ? 'border-rose-400 bg-rose-50/40 dark:bg-rose-950/20 ring-2 ring-rose-400/20' 
+                  : 'border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-900/60'
+              }`}>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5">
+                    <CreditCard className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                    <span>2. Select Payment Method</span>
+                  </label>
+                  <span className="text-[10px] font-black uppercase text-rose-600 dark:text-rose-400 bg-rose-100/70 dark:bg-rose-950/60 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-800">
+                    * Required
+                  </span>
+                </div>
+                {multiPaymentModeError && (
+                  <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 mb-2 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>Please choose a payment method below before disbursing.</span>
+                  </p>
+                )}
+                <div className="grid grid-cols-4 gap-2">
+                  {(['Bank Transfer', 'UPI', 'Cash', 'Cheque'] as const).map(m => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        setMultiPaymentMode(m)
+                        setMultiPaymentModeError(false)
+                      }}
+                      className={`py-2 px-1 rounded-xl text-center text-xs font-black transition-all cursor-pointer border ${
+                        multiPaymentMode === m
+                          ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-xs'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. Banking Detail (Read-only verified card - Not editable) */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <label className="block text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                    <span>3. Banking Details (Verified Staff Account)</span>
+                  </label>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-black flex items-center gap-1">
+                    <Lock className="w-2.5 h-2.5" /> Read-only
+                  </span>
+                </div>
+
+                {!multiPaymentMode && (
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-dashed border-amber-300 dark:border-amber-800/60 text-xs text-amber-700 dark:text-amber-300 font-medium flex items-center gap-2">
+                    <Info className="w-4 h-4 text-amber-500 shrink-0" />
+                    <span>Please select a payment method above to view verified staff banking details.</span>
+                  </div>
+                )}
+
+                {multiPaymentMode === 'Bank Transfer' && (
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2.5 animate-in fade-in duration-150">
+                    <div className="grid grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 block uppercase">Bank Name</span>
+                        <span className="font-black text-slate-800 dark:text-slate-200 text-xs">
+                          {multiPayBankName}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 block uppercase">Account Number</span>
+                        <span className="font-mono font-black text-slate-900 dark:text-white text-xs">
+                          {multiPayAccountNo}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-slate-100 dark:border-slate-700">
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 block uppercase">IFSC Code</span>
+                        <span className="font-mono font-black text-slate-800 dark:text-slate-200 text-xs">
+                          {multiPayIfsc}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 block uppercase">Account Holder</span>
+                        <span className="font-black text-slate-800 dark:text-slate-200 text-xs">
+                          {multiPayAccountHolderName || selectedStaff.name}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {multiPaymentMode === 'UPI' && (
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between animate-in fade-in duration-150">
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-400 block uppercase">Verified UPI ID / VPA</span>
+                      <span className="font-mono font-black text-slate-900 dark:text-white text-xs">
+                        {multiPayUpiId}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] font-bold text-slate-400 block uppercase">Payee Name</span>
+                      <span className="font-black text-slate-800 dark:text-slate-200 text-xs">
+                        {multiPayAccountHolderName || selectedStaff.name}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {multiPaymentMode === 'Cheque' && (
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2 animate-in fade-in duration-150">
+                    <div className="grid grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 block uppercase">Payee Name</span>
+                        <span className="font-black text-slate-800 dark:text-slate-200 text-xs">
+                          {multiPayAccountHolderName || selectedStaff.name}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 block uppercase">Bank</span>
+                        <span className="font-black text-slate-800 dark:text-slate-200 text-xs">
+                          {multiPayBankName}
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-slate-400 font-bold text-[10px] uppercase mb-1">Cheque Number (Optional)</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. CHQ-928192"
+                        value={multiPayChequeNo}
+                        onChange={e => setMultiPayChequeNo(e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 outline-none text-xs bg-slate-50 dark:bg-slate-900"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {multiPaymentMode === 'Cash' && (
+                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center gap-2 animate-in fade-in duration-150">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Direct Cash payment to {multiPayAccountHolderName || selectedStaff.name}. Consolidated payment receipt generated.</span>
+                  </div>
+                )}
+              </div>
+
+              {/* 4. Transaction ID / Reference No & Remarks (Separate Distinct Card) */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 space-y-3 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <label className="block text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                    <span>4. Transaction Reference ID &amp; Remarks</span>
+                  </label>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    Ledger Record
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-slate-500 font-bold mb-1 text-xs">Bank Name</label>
+                    <label className="block text-slate-500 dark:text-slate-400 font-bold text-[10px] uppercase mb-1">
+                      Single Transaction Ref ID / UTR
+                    </label>
                     <input
                       type="text"
-                      value={multiPayBankName}
-                      onChange={e => setMultiPayBankName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 outline-none text-xs"
+                      value={multiPayTxnId}
+                      onChange={e => setMultiPayTxnId(e.target.value)}
+                      placeholder="e.g. TXN-MULTI-829102 / UTR"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-100 outline-none focus:ring-1 focus:ring-teal-500 bg-white dark:bg-slate-800 text-xs shadow-2xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-500 font-bold mb-1 text-xs">Account No.</label>
+                    <label className="block text-slate-500 dark:text-slate-400 font-bold text-[10px] uppercase mb-1">
+                      Payment Remark / Notes
+                    </label>
                     <input
                       type="text"
-                      value={multiPayAccountNo}
-                      onChange={e => setMultiPayAccountNo(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 outline-none text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-500 font-bold mb-1 text-xs">IFSC Code</label>
-                    <input
-                      type="text"
-                      value={multiPayIfsc}
-                      onChange={e => setMultiPayIfsc(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 outline-none text-xs"
+                      placeholder="e.g. Consolidated multi-month salary disbursement"
+                      value={multiPayRemarks}
+                      onChange={e => setMultiPayRemarks(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-slate-800 dark:text-slate-100 outline-none focus:ring-1 focus:ring-teal-500 bg-white dark:bg-slate-800 text-xs shadow-2xs"
                     />
                   </div>
                 </div>
-              )}
+              </div>
 
-              {multiPaymentMode === 'UPI' && (
-                <div>
-                  <label className="block text-slate-500 font-bold mb-1 text-xs">UPI ID / VPA</label>
-                  <input
-                    type="text"
-                    value={multiPayUpiId}
-                    onChange={e => setMultiPayUpiId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 outline-none text-xs"
-                  />
+              {/* 5. Upload Attachment (Separate Distinct Card) */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <label className="block text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5">
+                    <Upload className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                    <span>5. Upload Attachment (Payment Slip / Screenshot)</span>
+                  </label>
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    Optional Proof
+                  </span>
                 </div>
-              )}
-
-              {multiPaymentMode === 'Cheque' && (
-                <div>
-                  <label className="block text-slate-500 font-bold mb-1 text-xs">Cheque Number &amp; Bank</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. CHQ-928192 (SBI)"
-                    value={multiPayChequeNo}
-                    onChange={e => setMultiPayChequeNo(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 outline-none text-xs"
-                  />
-                </div>
-              )}
-
-              {/* Shared Transaction ID & Remarks */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-500 font-bold mb-1 text-xs">Single Transaction Ref ID</label>
-                  <input
-                    type="text"
-                    value={multiPayTxnId}
-                    onChange={e => setMultiPayTxnId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-100 outline-none text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-500 font-bold mb-1 text-xs">Notes / Transaction Remarks</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Consolidated multi-month salary disbursement"
-                    value={multiPayRemarks}
-                    onChange={e => setMultiPayRemarks(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-slate-800 dark:text-slate-100 outline-none text-xs"
-                  />
+                <input
+                  type="file"
+                  ref={multiPayFileInputRef}
+                  onChange={handleMultiPayFileChange}
+                  accept="image/*,.pdf"
+                  className="hidden"
+                />
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs min-h-[38px] shadow-2xs">
+                    <span className={multiPayAttachmentName ? 'font-bold text-slate-800 dark:text-slate-200 truncate' : 'text-slate-400 font-medium'}>
+                      {multiPayAttachmentName || 'No file chosen (optional)'}
+                    </span>
+                    {multiPayAttachmentName && (
+                      <button
+                        type="button"
+                        onClick={clearMultiPayAttachment}
+                        className="p-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors ml-2 cursor-pointer"
+                        title="Remove file"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => multiPayFileInputRef.current?.click()}
+                    className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-teal-950/40 text-slate-700 dark:text-slate-200 hover:text-[#0f766e] border border-slate-300 dark:border-slate-600 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Choose File</span>
+                  </button>
                 </div>
               </div>
             </div>
+          </div>
 
-            {/* Modal Footer / Disburse Button */}
-            <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-700">
+          {/* Modal Footer / Disburse Button (Fixed / Shrink-0) */}
+            <div className="flex items-center justify-between p-4 px-5 border-t border-slate-100 dark:border-slate-700 shrink-0 bg-slate-50/80 dark:bg-slate-900/60">
               <button
                 type="button"
                 onClick={() => setMultiPayModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-750 cursor-pointer"
               >
                 Cancel
               </button>
@@ -2237,9 +2574,9 @@ function PayrollDashboardContent() {
                 type="button"
                 disabled={recordingMultiPayment || totalMultiPayAmount <= 0}
                 onClick={handleConfirmMultiPayment}
-                className="px-6 py-2.5 rounded-xl bg-[#0f766e] text-white font-black text-xs hover:bg-teal-700 transition-colors shadow-md disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+                className="px-6 py-2.5 rounded-xl bg-[#0f766e] text-white font-black text-xs hover:bg-teal-700 transition-colors shadow-xs disabled:opacity-50 flex items-center gap-2 cursor-pointer"
               >
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>
                   {recordingMultiPayment
                     ? 'Processing Transaction...'
@@ -2437,6 +2774,44 @@ function PayrollDashboardContent() {
               >
                 <X className="w-4 h-4" />
               </button>
+            </div>
+
+            {/* Salary Components Scale Breakdown */}
+            <div className="bg-slate-50 dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                  Salary Component Breakdown
+                </span>
+                <span className="text-xs font-black text-[#0f766e] dark:text-teal-300">
+                  Gross: ₹{breakdownModalItem.grossSalary.toLocaleString('en-IN')}/-
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  <span className="text-[9px] uppercase font-bold text-slate-400 block">Basic Pay</span>
+                  <span className="text-xs font-black text-slate-800 dark:text-slate-100">
+                    ₹{(breakdownModalItem.basicSalary || selectedStaff?.basicSalary || 0).toLocaleString('en-IN')}/-
+                  </span>
+                </div>
+                <div className="p-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50">
+                  <span className="text-[9px] uppercase font-bold text-indigo-500 block">HRA</span>
+                  <span className="text-xs font-black text-indigo-700 dark:text-indigo-300">
+                    ₹{(breakdownModalItem.hra || selectedStaff?.hra || 0).toLocaleString('en-IN')}/-
+                  </span>
+                </div>
+                <div className="p-2 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-100 dark:border-sky-900/50">
+                  <span className="text-[9px] uppercase font-bold text-sky-600 block">Conveyance</span>
+                  <span className="text-xs font-black text-sky-700 dark:text-sky-300">
+                    ₹{(breakdownModalItem.conveyance || selectedStaff?.conveyance || 0).toLocaleString('en-IN')}/-
+                  </span>
+                </div>
+                <div className="p-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50">
+                  <span className="text-[9px] uppercase font-bold text-emerald-600 block">Special Allow.</span>
+                  <span className="text-xs font-black text-emerald-700 dark:text-emerald-300">
+                    ₹{(breakdownModalItem.specialAllowance || selectedStaff?.specialAllowance || 0).toLocaleString('en-IN')}/-
+                  </span>
+                </div>
+              </div>
             </div>
 
             {/* Attendance breakdown pills */}

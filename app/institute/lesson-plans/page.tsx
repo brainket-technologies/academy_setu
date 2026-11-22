@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   Search,
   Filter,
@@ -295,6 +295,14 @@ export default function LessonPlansPage() {
     }
   ])
   const [formAttachmentName, setFormAttachmentName] = useState('')
+  const attachmentFileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const handleAttachmentFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      setFormAttachmentName(file.name)
+    }
+  }
   const [formStartDate, setFormStartDate] = useState('')
   const [formEndDate, setFormEndDate] = useState('')
   const [submittingForm, setSubmittingForm] = useState(false)
@@ -636,8 +644,16 @@ export default function LessonPlansPage() {
     return list.filter(ch => ch.lessonName.toLowerCase().includes(chapterSearch.toLowerCase().trim()))
   }, [selectedClass, selectedSection, selectedSubject, getSubjectChapters, chapterSearch])
 
-  // ── Helper: Get Plans for a specific Chapter ─────────────────────────────
-  const getChapterPlans = useCallback((cls: string, sec: string, sub: string, chapter: string): LessonPlanRecord[] => {
+  // ── Helper: Check if plan matches status filter ──────────────────────────
+  const matchesStatus = useCallback((p: LessonPlanRecord) => {
+    if (statusFilter === 'completed' && (p.progress || 0) < 100) return false
+    if (statusFilter === 'in_progress' && ((p.progress || 0) <= 0 || (p.progress || 0) >= 100)) return false
+    if (statusFilter === 'not_started' && (p.progress || 0) !== 0) return false
+    return true
+  }, [statusFilter])
+
+  // ── Helper: Get All Plans for a specific Chapter (unfiltered) ─────────────
+  const getAllChapterPlans = useCallback((cls: string, sec: string, sub: string, chapter: string): LessonPlanRecord[] => {
     return plans.filter(p => {
       const matchCls = checkClassMatch(p.className, cls)
       const matchSec = checkSectionMatch(p.section, sec)
@@ -648,19 +664,24 @@ export default function LessonPlansPage() {
     })
   }, [plans])
 
+  // ── Helper: Get Plans for a specific Chapter (filtered by status) ─────────
+  const getChapterPlans = useCallback((cls: string, sec: string, sub: string, chapter: string): LessonPlanRecord[] => {
+    return getAllChapterPlans(cls, sec, sub, chapter).filter(matchesStatus)
+  }, [getAllChapterPlans, matchesStatus])
+
   // Current Chapter Plans
   const currentChapterPlans = useMemo(() => {
     if (!selectedClass || !selectedSection || !selectedSubject || !selectedChapter) return []
     return getChapterPlans(selectedClass, selectedSection, selectedSubject, selectedChapter)
   }, [selectedClass, selectedSection, selectedSubject, selectedChapter, getChapterPlans])
 
-  // Progress metrics helpers
-  const getClassPlanCount = (cls: string) => plans.filter(p => checkClassMatch(p.className, cls)).length
-  const getSectionPlanCount = (cls: string, sec: string) => plans.filter(p => checkClassMatch(p.className, cls) && checkSectionMatch(p.section, sec)).length
-  const getSubjectPlanCount = (cls: string, sec: string, sub: string) => plans.filter(p => checkClassMatch(p.className, cls) && checkSectionMatch(p.section, sec) && p.subject.toLowerCase().trim() === sub.toLowerCase().trim()).length
+  // Progress metrics helpers (respecting status filter)
+  const getClassPlanCount = (cls: string) => plans.filter(p => checkClassMatch(p.className, cls) && matchesStatus(p)).length
+  const getSectionPlanCount = (cls: string, sec: string) => plans.filter(p => checkClassMatch(p.className, cls) && checkSectionMatch(p.section, sec) && matchesStatus(p)).length
+  const getSubjectPlanCount = (cls: string, sec: string, sub: string) => plans.filter(p => checkClassMatch(p.className, cls) && checkSectionMatch(p.section, sec) && p.subject.toLowerCase().trim() === sub.toLowerCase().trim() && matchesStatus(p)).length
 
   const getChapterCalculatedProgress = (cls: string, sec: string, sub: string, chapter: string) => {
-    const list = getChapterPlans(cls, sec, sub, chapter)
+    const list = getAllChapterPlans(cls, sec, sub, chapter)
     if (list.length === 0) return 0
     return Math.round(list.reduce((sum, p) => sum + (p.progress || 0), 0) / list.length)
   }
@@ -941,6 +962,9 @@ export default function LessonPlansPage() {
       }
     ])
     setFormAttachmentName('')
+    if (attachmentFileInputRef.current) {
+      attachmentFileInputRef.current.value = ''
+    }
     setFormError('')
     setFormModalOpen(true)
   }
@@ -978,6 +1002,9 @@ export default function LessonPlansPage() {
           ]
     )
     setFormAttachmentName(item.attachmentName || '')
+    if (attachmentFileInputRef.current) {
+      attachmentFileInputRef.current.value = ''
+    }
     setFormError('')
     setFormModalOpen(true)
   }
@@ -1336,58 +1363,23 @@ export default function LessonPlansPage() {
             </div>
           </div>
 
-          {/* Row 2: View Switcher, Status Filters & Search Bar */}
+          {/* Row 2: Status Filter Dropdown & Search Bar */}
           <div className="pt-3 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-wrap">
-              {/* View Mode Switcher */}
-              <div className="inline-flex p-0.5 bg-slate-100 rounded-xl border border-slate-200 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('folders')}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-                    viewMode === 'folders'
-                      ? 'bg-white text-[#007A78] shadow-2xs font-black'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+              {/* Status Filter Dropdown */}
+              <div className="relative inline-flex items-center">
+                <Filter className="w-3.5 h-3.5 text-[#007A78] absolute left-3 pointer-events-none" />
+                <select
+                  value={statusFilter}
+                  onChange={e => setStatusFilter(e.target.value as any)}
+                  className="pl-8 pr-8 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:border-[#007A78] cursor-pointer appearance-none hover:bg-slate-100 transition-colors shadow-2xs"
                 >
-                  <Folder className="w-3.5 h-3.5" />
-                  <span>Curriculum Folders</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('all-plans')}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-                    viewMode === 'all-plans'
-                      ? 'bg-white text-[#007A78] shadow-2xs font-black'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <List className="w-3.5 h-3.5" />
-                  <span>All Plans ({plans.length})</span>
-                </button>
-              </div>
-
-              {/* Status Filter Pills */}
-              <div className="flex items-center gap-1 overflow-x-auto">
-                {[
-                  { id: 'all', label: 'All Plans' },
-                  { id: 'in_progress', label: `In Progress (${inProgressCount})` },
-                  { id: 'completed', label: `Completed (${completedCount})` },
-                  { id: 'not_started', label: `Not Started (${plans.filter(p => (p.progress || 0) === 0).length})` }
-                ].map(tab => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setStatusFilter(tab.id as any)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      statusFilter === tab.id
-                        ? 'bg-[#007A78] text-white shadow-2xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+                  <option value="all">All Plans ({plans.length})</option>
+                  <option value="in_progress">In Progress ({inProgressCount})</option>
+                  <option value="completed">Completed ({completedCount})</option>
+                  <option value="not_started">Not Started ({plans.filter(p => (p.progress || 0) === 0).length})</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 pointer-events-none" />
               </div>
             </div>
 
@@ -2810,21 +2802,66 @@ export default function LessonPlansPage() {
                   </div>
                 </div>
 
-                {/* 5. Attachment Name (PPT, Class Note, Chapter PDF, etc.) */}
+                {/* 5. Attachment Name / File Upload */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-slate-600 font-bold">
-                      Attachment Name / File (Optional)
+                    <label className="text-slate-600 font-bold flex items-center gap-1.5">
+                      <Paperclip className="w-3.5 h-3.5 text-[#007A78]" />
+                      <span>Attachment Name / File (Optional)</span>
                     </label>
-                    <span className="text-[10.5px] text-slate-400">Quick options: PPT, Class Note, Chapter PDF...</span>
+                    <span className="text-[10.5px] text-slate-400">Upload or choose preset</span>
                   </div>
+
                   <input
-                    type="text"
-                    placeholder="e.g. Chapter_Presentation.pptx or select quick type below..."
-                    value={formAttachmentName}
-                    onChange={e => setFormAttachmentName(e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold outline-none focus:border-[#007A78]"
+                    ref={attachmentFileInputRef}
+                    type="file"
+                    accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.zip"
+                    onChange={handleAttachmentFileChange}
+                    className="hidden"
                   />
+
+                  <div className="flex items-center gap-2">
+                    <div
+                      onClick={() => !formAttachmentName && attachmentFileInputRef.current?.click()}
+                      className={`relative flex-1 flex items-center pl-3.5 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold transition ${
+                        !formAttachmentName ? 'cursor-pointer hover:bg-slate-100 hover:border-slate-300' : ''
+                      }`}
+                    >
+                      <Paperclip className="w-3.5 h-3.5 text-[#007A78] shrink-0 mr-2" />
+                      <input
+                        type="text"
+                        readOnly
+                        placeholder="No file chosen"
+                        value={formAttachmentName}
+                        onClick={() => !formAttachmentName && attachmentFileInputRef.current?.click()}
+                        className="w-full bg-transparent outline-none text-slate-800 font-bold truncate cursor-pointer placeholder:text-slate-400 placeholder:font-medium select-none"
+                      />
+                      {formAttachmentName && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setFormAttachmentName('')
+                            if (attachmentFileInputRef.current) attachmentFileInputRef.current.value = ''
+                          }}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 p-1 rounded-lg cursor-pointer transition-colors"
+                          title="Remove attachment"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => attachmentFileInputRef.current?.click()}
+                      className="px-3.5 py-2 bg-teal-50 hover:bg-teal-100 text-[#007A78] border border-teal-200 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 shrink-0 shadow-2xs"
+                    >
+                      <Upload className="w-3.5 h-3.5 text-[#007A78]" />
+                      <span>Choose File</span>
+                    </button>
+                  </div>
+
                   <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
                     {[
                       { label: 'PPT Slides', value: 'PPT Slides - Presentation.pptx' },

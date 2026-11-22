@@ -30,7 +30,8 @@ import {
   RefreshCw,
   Eye,
   Link2,
-  List
+  List,
+  Filter
 } from 'lucide-react'
 import { getInstituteAddedClasses, MasterClassWithSections, normalizeClassName, normalizeSectionName } from '@/lib/institute-classes'
 
@@ -708,19 +709,24 @@ export default function StudyMaterialPage() {
     })
   }, [materials, filterClass, filterSection, filterSubject, filterLesson, selectedTypeFilter, searchQuery])
 
-  // Count helpers
+  // Count helpers (respecting format filter)
+  const matchesFormatFilter = useCallback((m: StudyMaterial) => {
+    if (selectedTypeFilter !== 'all' && m.contentType.toLowerCase() !== selectedTypeFilter.toLowerCase()) return false
+    return true
+  }, [selectedTypeFilter])
+
   const getClassMaterialCount = (className: string) => {
-    return materials.filter(m => checkClassMatch(m.className, className)).length
+    return materials.filter(m => checkClassMatch(m.className, className) && matchesFormatFilter(m)).length
   }
 
   const getClassActiveSubjects = (className: string) => {
     const subs = new Set<string>()
-    materials.filter(m => checkClassMatch(m.className, className)).forEach(m => subs.add(m.subject))
+    materials.filter(m => checkClassMatch(m.className, className) && matchesFormatFilter(m)).forEach(m => subs.add(m.subject))
     return Array.from(subs)
   }
 
   const getSectionMaterialCount = (className: string, section: string) => {
-    return materials.filter(m => checkClassMatch(m.className, className) && checkSectionMatch(m.section, section)).length
+    return materials.filter(m => checkClassMatch(m.className, className) && checkSectionMatch(m.section, section) && matchesFormatFilter(m)).length
   }
 
   const getSubjectMaterialCount = (className: string, section: string, subject: string) => {
@@ -728,7 +734,8 @@ export default function StudyMaterialPage() {
       m =>
         checkClassMatch(m.className, className) &&
         checkSectionMatch(m.section, section) &&
-        m.subject.toLowerCase().trim() === subject.toLowerCase().trim()
+        m.subject.toLowerCase().trim() === subject.toLowerCase().trim() &&
+        matchesFormatFilter(m)
     ).length
   }
 
@@ -1341,60 +1348,25 @@ export default function StudyMaterialPage() {
             </div>
           </div>
 
-          {/* Row 2: View Switcher, Format Filters & Search Bar */}
+          {/* Row 2: Format Filter Dropdown & Search Bar */}
           <div className="pt-3 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-wrap">
-              {/* View Mode Switcher */}
-              <div className="inline-flex p-0.5 bg-slate-100 rounded-xl border border-slate-200 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('folders')}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-                    viewMode === 'folders'
-                      ? 'bg-white text-[#007A78] shadow-2xs font-black'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+              {/* Format Filter Dropdown */}
+              <div className="relative inline-flex items-center">
+                <Filter className="w-3.5 h-3.5 text-[#007A78] absolute left-3 pointer-events-none" />
+                <select
+                  value={selectedTypeFilter}
+                  onChange={e => setSelectedTypeFilter(e.target.value)}
+                  className="pl-8 pr-8 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:border-[#007A78] cursor-pointer appearance-none hover:bg-slate-100 transition-colors shadow-2xs"
                 >
-                  <Folder className="w-3.5 h-3.5" />
-                  <span>Curriculum Folders</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('all-materials')}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-                    viewMode === 'all-materials'
-                      ? 'bg-white text-[#007A78] shadow-2xs font-black'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <List className="w-3.5 h-3.5" />
-                  <span>All Materials ({materials.length})</span>
-                </button>
-              </div>
-
-              {/* Format Filter Pills */}
-              <div className="flex items-center gap-1 overflow-x-auto">
-                {[
-                  { id: 'all', label: 'All' },
-                  { id: 'pdf', label: 'PDFs' },
-                  { id: 'youtube', label: 'Videos' },
-                  { id: 'excel', label: 'Sheets' },
-                  { id: 'ppt', label: 'PPTs' },
-                  { id: 'url', label: 'Links' }
-                ].map(tab => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setSelectedTypeFilter(tab.id)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      selectedTypeFilter === tab.id
-                        ? 'bg-[#007A78] text-white shadow-2xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+                  <option value="all">All Materials ({materials.length})</option>
+                  <option value="pdf">PDFs ({materials.filter(m => m.contentType.toLowerCase() === 'pdf').length})</option>
+                  <option value="youtube">Videos ({materials.filter(m => m.contentType.toLowerCase() === 'youtube').length})</option>
+                  <option value="excel">Sheets ({materials.filter(m => m.contentType.toLowerCase() === 'excel').length})</option>
+                  <option value="ppt">PPTs ({materials.filter(m => m.contentType.toLowerCase() === 'ppt').length})</option>
+                  <option value="url">Links ({materials.filter(m => m.contentType.toLowerCase() === 'url').length})</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 pointer-events-none" />
               </div>
             </div>
 

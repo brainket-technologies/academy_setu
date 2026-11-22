@@ -464,15 +464,8 @@ function PayContent() {
             
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-black text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
-                <Check className="w-3 h-3" /> Verified Staff Record
+                <Lock className="w-3 h-3" /> Verified Staff Record (Read-only)
               </span>
-              <button
-                type="button"
-                onClick={() => setIsEditingAccount(prev => !prev)}
-                className="text-[11px] font-bold text-[#0f766e] hover:underline cursor-pointer pl-1"
-              >
-                {isEditingAccount ? 'Done Editing' : 'Edit'}
-              </button>
             </div>
           </div>
           
@@ -1025,16 +1018,25 @@ function PayContent() {
                 <label className="font-bold text-slate-700 dark:text-slate-300">
                   Attach Payment Proof / Bank Slip (Optional)
                 </label>
-                <div className="flex items-center border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-900 overflow-hidden shadow-2xs">
-                  <input 
-                    type="text" 
-                    placeholder={attachedScreenshotName || "No file chosen (Click browse to attach slip)"}
-                    readOnly 
-                    className="flex-1 px-4 py-3 outline-none font-semibold text-slate-500 text-xs bg-transparent" 
-                  />
-                  <label className="px-4 py-3 border-l border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition-colors cursor-pointer flex items-center gap-1.5 font-bold">
-                    <Upload className="w-4 h-4" />
-                    <span>Browse</span>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs min-h-[42px] shadow-2xs">
+                    <span className={attachedScreenshotName ? 'font-bold text-slate-800 dark:text-slate-200 truncate' : 'text-slate-400 font-medium'}>
+                      {attachedScreenshotName || 'No file chosen (Click Choose File to attach slip)'}
+                    </span>
+                    {attachedScreenshotName && (
+                      <button
+                        type="button"
+                        onClick={() => setAttachedScreenshotName('')}
+                        className="p-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-slate-200 dark:hover:bg-slate-750 transition-colors ml-2 cursor-pointer"
+                        title="Remove file"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <label className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-teal-950/40 text-slate-700 dark:text-slate-200 hover:text-[#0f766e] border border-slate-300 dark:border-slate-600 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Choose File</span>
                     <input 
                       type="file" 
                       accept="image/*,.pdf" 

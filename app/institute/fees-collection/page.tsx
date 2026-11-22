@@ -1,17 +1,32 @@
 'use client'
 
-import React, { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import {
   Search, Upload, Filter, Plus, MoreHorizontal, ChevronLeft, ChevronRight,
   ChevronsLeft, ChevronsRight, Receipt, Printer, X, Check, CheckCircle2,
   Clock, DollarSign, Wallet, ArrowRight, ArrowLeft, Download, CreditCard, RotateCcw,
   AlertCircle, Building2, User, Phone, FileText, Trash2, GraduationCap, BookOpen,
   Bed, Bus, Sparkles, ShieldCheck, QrCode, Copy, Image as ImageIcon, CheckCheck,
-  Calendar, Layers, CheckSquare, Square, Ticket, Tag, Percent
+  Calendar, Layers, CheckSquare, Square, Ticket, Tag, Percent, RefreshCw, UploadCloud,
+  Eye, CheckCircle, Mail, MapPin, Coins, Paperclip, Send
 } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { fetchStudents } from '@/app/institute/students/actions'
 import { calculateFinalFee } from '@/components/students/AddStudentWizard'
+
+// =========================================================================
+// ── TYPE DEFINITIONS ──
+// =========================================================================
+
+export interface FeeAttachment {
+  id: string
+  name: string
+  size?: string
+  type?: string
+  uploadedAt: string
+  dataUrl?: string
+}
 
 export interface StudentFeeItem {
   id: string | number
@@ -19,6 +34,7 @@ export interface StudentFeeItem {
   section: string
   name: string
   admissionNo?: string
+  admissionDate?: string
   rollNo?: string
   reg: string
   adm: string
@@ -32,12 +48,51 @@ export interface StudentFeeItem {
   total: string
   paid: string
   pending: string
-  status: 'Paid' | 'Unpaid' | 'Partial'
+  status: 'Paid' | 'Unpaid' | 'Partial' | 'Requested'
   paymentMode?: string
   receiptNo?: string
   paymentDate?: string
   remarks?: string
+  fatherName?: string
+  motherName?: string
+  mobile?: string
+  phone?: string
+  address?: string
   [key: string]: any
+}
+
+export interface StudentMonthlyRecord {
+  id: string
+  studentId: string
+  monthKey: string // e.g. '2026-11'
+  monthName: string // e.g. 'November 2026'
+  year: string // e.g. '2026'
+  monthIndex: number // 1 to 12
+  dueDate: string // e.g. '15-Nov-2026'
+  isOverdue: boolean
+  grossFee: number
+  discount: number
+  netFee: number
+  paidAmount: number
+  pendingAmount: number
+  requestedAmount?: number
+  status: 'Paid' | 'Partial' | 'Unpaid' | 'Requested'
+  paymentMethod?: string
+  receiptNo?: string
+  paymentDate?: string
+  transactionId?: string
+  remarks?: string
+  attachmentName?: string
+  attachments?: FeeAttachment[]
+  verifiedAt?: string
+  heads: {
+    headKey: string
+    headName: string
+    gross: number
+    discount: number
+    net: number
+    promoCode?: string
+  }[]
 }
 
 const DEFAULT_STUDENT_FEES: StudentFeeItem[] = [
@@ -64,7 +119,9 @@ const DEFAULT_STUDENT_FEES: StudentFeeItem[] = [
     paymentMode: 'UPI',
     receiptNo: 'REC-2026-701',
     paymentDate: '2026-11-15',
-    remarks: 'Full term fee payment cleared'
+    remarks: 'Full term fee payment cleared',
+    fatherName: 'Mahesh Sharma',
+    mobile: '9876543210'
   },
   {
     id: 'stu-2',
@@ -89,7 +146,9 @@ const DEFAULT_STUDENT_FEES: StudentFeeItem[] = [
     paymentMode: 'Bank Transfer',
     receiptNo: 'REC-2026-802',
     paymentDate: '2026-11-10',
-    remarks: 'First installment received'
+    remarks: 'First installment received',
+    fatherName: 'Dinesh Patel',
+    mobile: '9876543211'
   },
   {
     id: 'stu-3',
@@ -111,7 +170,9 @@ const DEFAULT_STUDENT_FEES: StudentFeeItem[] = [
     paid: '0/-',
     pending: '49,000/-',
     status: 'Unpaid',
-    remarks: 'Awaiting fee submission'
+    remarks: 'Awaiting fee submission',
+    fatherName: 'Ramesh Verma',
+    mobile: '9876543212'
   },
   {
     id: 'stu-4',
@@ -133,119 +194,373 @@ const DEFAULT_STUDENT_FEES: StudentFeeItem[] = [
     paid: '0/-',
     pending: '24,500/-',
     status: 'Unpaid',
-    remarks: 'Admission pending confirmation'
+    remarks: 'Admission pending confirmation',
+    fatherName: 'Tariq Anwar',
+    mobile: '9876543213'
   }
 ]
 
-export default function FeeCollectionPage() {
+// Academic session month configuration (April 2026 - March 2027)
+const SESSION_MONTHS = [
+  { key: '2026-04', name: 'April 2026', year: '2026', monthIndex: 1, dueDay: '15-Apr-2026', isAdmission: true },
+  { key: '2026-05', name: 'May 2026', year: '2026', monthIndex: 2, dueDay: '15-May-2026' },
+  { key: '2026-06', name: 'June 2026', year: '2026', monthIndex: 3, dueDay: '15-Jun-2026' },
+  { key: '2026-07', name: 'July 2026', year: '2026', monthIndex: 4, dueDay: '15-Jul-2026' },
+  { key: '2026-08', name: 'August 2026', year: '2026', monthIndex: 5, dueDay: '15-Aug-2026' },
+  { key: '2026-09', name: 'September 2026', year: '2026', monthIndex: 6, dueDay: '15-Sep-2026', isExam: true },
+  { key: '2026-10', name: 'October 2026', year: '2026', monthIndex: 7, dueDay: '15-Oct-2026' },
+  { key: '2026-11', name: 'November 2026', year: '2026', monthIndex: 8, dueDay: '15-Nov-2026', isCurrent: true },
+  { key: '2026-12', name: 'December 2026', year: '2026', monthIndex: 9, dueDay: '15-Dec-2026' },
+  { key: '2027-01', name: 'January 2027', year: '2027', monthIndex: 10, dueDay: '15-Jan-2027' },
+  { key: '2027-02', name: 'February 2027', year: '2027', monthIndex: 11, dueDay: '15-Feb-2027', isExam: true },
+  { key: '2027-03', name: 'March 2027', year: '2027', monthIndex: 12, dueDay: '15-Mar-2027' }
+]
+
+// =========================================================================
+// ── HELPER FUNCTIONS ──
+// =========================================================================
+
+const parseAmt = (val: any): number => {
+  if (!val) return 0
+  const str = String(val).replace(/[^0-9.]/g, '')
+  return parseFloat(str) || 0
+}
+
+const fmtAmt = (num: number): string => `${Math.round(num).toLocaleString('en-IN')}/-`
+
+export function isDatePassed(dateStr: string): boolean {
+  if (!dateStr) return false
+  const parts = dateStr.split('-')
+  let dueTime = 0
+  if (parts.length === 3) {
+    const day = parseInt(parts[0], 10)
+    const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+    const mIdx = monthNames.indexOf(parts[1].toLowerCase())
+    const year = parseInt(parts[2], 10)
+    if (mIdx >= 0 && !isNaN(day) && !isNaN(year)) {
+      dueTime = new Date(year, mIdx, day, 23, 59, 59).getTime()
+    } else {
+      dueTime = new Date(dateStr).getTime()
+    }
+  } else {
+    dueTime = new Date(dateStr).getTime()
+  }
+  return dueTime < Date.now()
+}
+
+// Helper to extract student's admission month key (e.g. '2026-11')
+export function getStudentAdmissionMonthKey(student: any): string {
+  const rawDate = student?.admissionDate || student?.admission_date || student?.created_at || student?.createdAt
+  if (!rawDate) return '2026-11'
+  const str = String(rawDate).trim()
+  if (/^\d{4}-\d{2}/.test(str)) {
+    return str.substring(0, 7)
+  }
+  const parts = str.split(/[-/]/)
+  if (parts.length === 3) {
+    if (parts[2].length === 4) {
+      return `${parts[2]}-${parts[1].padStart(2, '0')}`
+    } else if (parts[0].length === 4) {
+      return `${parts[0]}-${parts[1].padStart(2, '0')}`
+    }
+  }
+  const d = new Date(str)
+  if (!isNaN(d.getTime())) {
+    const y = d.getFullYear()
+    const m = String(d.getMonth() + 1).padStart(2, '0')
+    return `${y}-${m}`
+  }
+  return '2026-11'
+}
+
+// Generate the schedule for any student starting from their admission date month
+export function generateStudentMonthlyRecords(student: StudentFeeItem, rawStudentProfile?: any): StudentMonthlyRecord[] {
+  if (!student) return []
+  const sp = { ...(rawStudentProfile || {}), ...student }
+  const studentId = String(student.id || student.admissionNo || student.name || 'stu-1')
+
+  // Find start month from student admission date
+  const admissionMonthKey = getStudentAdmissionMonthKey(student)
+  let startIdx = SESSION_MONTHS.findIndex(m => m.key === admissionMonthKey)
+  if (startIdx < 0) {
+    const parts = admissionMonthKey.split('-')
+    const y = parseInt(parts[0]) || 2026
+    const m = parseInt(parts[1]) || 11
+    if (y < 2026 || (y === 2026 && m < 4)) {
+      startIdx = 0
+    } else {
+      startIdx = SESSION_MONTHS.findIndex(m => m.isCurrent)
+      if (startIdx < 0) startIdx = 0
+    }
+  }
+
+  const applicableMonths = SESSION_MONTHS.slice(startIdx)
+  const firstApplicableKey = applicableMonths[0]?.key
+
+  // Check saved state in localStorage
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = localStorage.getItem(`school_student_monthly_fees_${studentId}`) ||
+                    (student.admissionNo ? localStorage.getItem(`school_student_monthly_fees_${student.admissionNo}`) : null) ||
+                    (student.admission_no ? localStorage.getItem(`school_student_monthly_fees_${student.admission_no}`) : null)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        // Verify saved records start with the student's admission month
+        if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]?.monthKey === firstApplicableKey) {
+          return parsed
+        }
+      }
+    } catch (e) {}
+  }
+
+  // Calculate monthly heads
+  const classBase = parseAmt(sp.classFeeGross || sp.classFee || 1000)
+  const classDiscount = parseAmt(sp.classFeeDiscount || 0)
+  const classNet = Math.max(0, classBase - classDiscount)
+
+  const transBase = parseAmt(sp.transGross || sp.trans || 0)
+  const transDiscount = parseAmt(sp.transDiscount || 0)
+  const transNet = Math.max(0, transBase - transDiscount)
+
+  const regBase = parseAmt(sp.regGross || sp.reg || 0)
+  const regDiscount = parseAmt(sp.regDiscount || 0)
+  const regNet = Math.max(0, regBase - regDiscount)
+
+  const admBase = parseAmt(sp.admGross || sp.adm || 0)
+  const admDiscount = parseAmt(sp.admDiscount || 0)
+  const admNet = Math.max(0, admBase - admDiscount)
+
+  const libBase = parseAmt(sp.libGross || sp.lib || 0)
+  const examBase = parseAmt(sp.examGross || sp.exam || 0)
+  const hostelBase = parseAmt(sp.hostelGross || sp.hostel || 0)
+  const extraBase = parseAmt(sp.extraGross || sp.extra || 0)
+  const fineBase = parseAmt(sp.fine || 0)
+
+  const records: StudentMonthlyRecord[] = applicableMonths.map((m, idx) => {
+    const heads: StudentMonthlyRecord['heads'] = []
+
+    // Tuition / Class fee applies every month
+    if (classBase > 0) {
+      heads.push({
+        headKey: 'classFee',
+        headName: 'Class Tuition Fee',
+        gross: classBase,
+        discount: classDiscount,
+        net: classNet,
+        promoCode: sp.classFeePromo
+      })
+    }
+
+    // Transport fee applies every month if opted
+    if (transBase > 0) {
+      heads.push({
+        headKey: 'trans',
+        headName: 'Transportation Fee',
+        gross: transBase,
+        discount: transDiscount,
+        net: transNet,
+        promoCode: sp.transFeePromo
+      })
+    }
+
+    // Hostel fee if monthly
+    if (hostelBase > 0) {
+      heads.push({
+        headKey: 'hostel',
+        headName: 'Hostel Accommodation',
+        gross: Math.round(hostelBase / 12),
+        discount: 0,
+        net: Math.round(hostelBase / 12)
+      })
+    }
+
+    // Admission & Registration & Annual Library fees in the first applicable admission month
+    if (idx === 0) {
+      if (regBase > 0) {
+        heads.push({
+          headKey: 'reg',
+          headName: 'Registration Fee',
+          gross: regBase,
+          discount: regDiscount,
+          net: regNet,
+          promoCode: sp.regFeePromo
+        })
+      }
+      if (admBase > 0) {
+        heads.push({
+          headKey: 'adm',
+          headName: 'Admission Fee',
+          gross: admBase,
+          discount: admDiscount,
+          net: admNet,
+          promoCode: sp.admFeePromo
+        })
+      }
+      if (libBase > 0) {
+        heads.push({
+          headKey: 'lib',
+          headName: 'Annual Library Fee',
+          gross: libBase,
+          discount: 0,
+          net: libBase
+        })
+      }
+    }
+
+    // Exam fee in Exam months (September & February)
+    if (m.isExam && examBase > 0) {
+      const semExam = Math.round(examBase / 2)
+      heads.push({
+        headKey: 'exam',
+        headName: `${m.name.split(' ')[0]} Term Examination Fee`,
+        gross: semExam,
+        discount: 0,
+        net: semExam
+      })
+    }
+
+    // Extra / Fine in current month (November)
+    if (m.isCurrent) {
+      if (extraBase > 0) {
+        heads.push({
+          headKey: 'extra',
+          headName: 'Extra Curricular Fee',
+          gross: extraBase,
+          discount: 0,
+          net: extraBase
+        })
+      }
+      if (fineBase > 0) {
+        heads.push({
+          headKey: 'fine',
+          headName: 'Late Fine Adjustment',
+          gross: fineBase,
+          discount: 0,
+          net: fineBase
+        })
+      }
+    }
+
+    const monthGross = heads.reduce((sum, h) => sum + (h.gross || 0), 0)
+    const monthDiscount = heads.reduce((sum, h) => sum + (h.discount || 0), 0)
+    const monthNet = Math.max(0, monthGross - monthDiscount)
+
+    // Initial status starts as Unpaid (on pay, a request will submit, not directly paid)
+    return {
+      id: `${studentId}-${m.key}`,
+      studentId,
+      monthKey: m.key,
+      monthName: m.name,
+      year: m.year,
+      monthIndex: m.monthIndex,
+      dueDate: m.dueDay,
+      isOverdue: isDatePassed(m.dueDay),
+      grossFee: monthGross,
+      discount: monthDiscount,
+      netFee: monthNet,
+      paidAmount: 0,
+      pendingAmount: monthNet,
+      requestedAmount: 0,
+      status: 'Unpaid' as const,
+      paymentMethod: '',
+      receiptNo: '',
+      paymentDate: '',
+      attachments: [],
+      heads
+    }
+  })
+
+  // Persist to localStorage
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(`school_student_monthly_fees_${studentId}`, JSON.stringify(records))
+    } catch (e) {}
+  }
+
+  return records
+}
+
+// =========================================================================
+// ── MAIN COMPONENT (WITH SUSPENSE) ──
+// =========================================================================
+
+function FeeCollectionContent() {
+  const searchParams = useSearchParams()
+
+  // ── CORE STATE ──
   const [feeRecords, setFeeRecords] = useState<StudentFeeItem[]>([])
   const [classList, setClassList] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
 
-  // Filters & Tabs
+  // ── VIEW 1 (DIRECTORY) FILTERS ──
   const [activeTab, setActiveTab] = useState<'All Fee Data' | 'Paid Student' | 'Pending Student'>('All Fee Data')
   const [searchQuery, setSearchQuery] = useState('')
   const [filterYear, setFilterYear] = useState('2025-26')
   const [filterClass, setFilterClass] = useState('All')
   const [filterSection, setFilterSection] = useState('All')
 
-  // Modals
-  const [selectedRecordForReceipt, setSelectedRecordForReceipt] = useState<StudentFeeItem | null>(null)
-  const [payModalStudent, setPayModalStudent] = useState<StudentFeeItem | null>(null)
-  const [payAmountInput, setPayAmountInput] = useState<string>('')
-  const [paymentModeInput, setPaymentModeInput] = useState<'Cash' | 'UPI' | 'Bank Transfer' | 'Cheque' | 'Card'>('Cash')
-  const [payTxnIdInput, setPayTxnIdInput] = useState<string>('')
-  const [payRemarksInput, setPayRemarksInput] = useState<string>('')
-  const [recordingPayment, setRecordingPayment] = useState(false)
+  // ── VIEW 2 (STUDENT MONTH-WISE) STATE ──
+  const [selectedStudent, setSelectedStudent] = useState<StudentFeeItem | null>(null)
+  const [monthlyRecords, setMonthlyRecords] = useState<StudentMonthlyRecord[]>([])
+  const [loadingMonthly, setLoadingMonthly] = useState(false)
+  const [selectedMonthIds, setSelectedMonthIds] = useState<string[]>([])
 
-  // Parse helper
-  const parseAmt = (val: any): number => {
-    if (!val) return 0
-    const str = String(val).replace(/[^0-9.]/g, '')
-    return parseFloat(str) || 0
-  }
-  const fmtAmt = (num: number): string => `${Math.round(num).toLocaleString('en-IN')}/-`
+  // View 2 Filters
+  const [filterStatementYear, setFilterStatementYear] = useState('All')
+  const [filterStatementMonth, setFilterStatementMonth] = useState('All')
+  const [filterStatementStatus, setFilterStatementStatus] = useState<'All' | 'Paid' | 'Unpaid' | 'Partial' | 'Requested'>('All')
+  const [statementSearch, setStatementSearch] = useState('')
 
-  // Helper to resolve Class Fee from record, student profile, or master
-  const resolveStudentClassFee = (
-    currentFee: any,
-    studentObj: any,
-    classNameStr?: string
-  ): number => {
-    const parsed = parseAmt(currentFee)
-    if (parsed > 0) return parsed
-    if (studentObj?.isRteStudent === 'Yes') return 0
+  // ── MODALS STATE ──
+  // Single Month Collect Modal
+  const [collectModalMonth, setCollectModalMonth] = useState<StudentMonthlyRecord | null>(null)
+  const [collectAmount, setCollectAmount] = useState<string>('')
+  const [collectPaymentMethod, setCollectPaymentMethod] = useState<string>('')
+  const [collectTxnId, setCollectTxnId] = useState<string>('')
+  const [collectRemarks, setCollectRemarks] = useState<string>('')
+  const [collectAttachments, setCollectAttachments] = useState<FeeAttachment[]>([])
+  const [collectMethodError, setCollectMethodError] = useState<boolean>(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
-    if (studentObj?.classFee || studentObj?.class_fee) {
-      const fromObj = parseAmt(studentObj.classFee || studentObj.class_fee)
-      if (fromObj > 0) return fromObj
-    }
+  // Multi Month Collect Modal
+  const [multiCollectModalOpen, setMultiCollectModalOpen] = useState(false)
+  const [multiCollectAmounts, setMultiCollectAmounts] = useState<Record<string, number>>({})
+  const [multiCollectMethod, setMultiCollectMethod] = useState<string>('')
+  const [multiCollectTxnId, setMultiCollectTxnId] = useState<string>('')
+  const [multiCollectRemarks, setMultiCollectRemarks] = useState<string>('')
+  const [multiCollectAttachments, setMultiCollectAttachments] = useState<FeeAttachment[]>([])
+  const [multiMethodError, setMultiMethodError] = useState<boolean>(false)
+  const multiFileInputRef = useRef<HTMLInputElement>(null)
 
-    if (typeof window !== 'undefined') {
-      try {
-        const rawMaster = localStorage.getItem('school_class_fees')
-        if (rawMaster) {
-          const list = JSON.parse(rawMaster)
-          if (Array.isArray(list) && list.length > 0) {
-            const target = (classNameStr || studentObj?.class || studentObj?.class_name || 'Class 1').trim().toLowerCase()
-            const targetNum = target.replace(/class\s*/i, '').trim()
+  // Attachment Viewer Modal State
+  const [viewingAttachmentRecord, setViewingAttachmentRecord] = useState<StudentMonthlyRecord | null>(null)
 
-            const romanMap: Record<string, string> = {
-              '1': 'i', '2': 'ii', '3': 'iii', '4': 'iv', '5': 'v',
-              '6': 'vi', '7': 'vii', '8': 'viii', '9': 'ix', '10': 'x',
-              '11': 'xi', '12': 'xii'
-            }
-            const revRomanMap: Record<string, string> = {
-              'i': '1', 'ii': '2', 'iii': '3', 'iv': '4', 'v': '5',
-              'vi': '6', 'vii': '7', 'viii': '8', 'ix': '9', 'x': '10',
-              'xi': '11', 'xii': '12'
-            }
+  // Ref to prevent duplicate open calls and router flickering loops
+  const openedStudentIdRef = useRef<string | null>(null)
 
-            const found = list.find((item: any) => {
-              if (!item.className) return false
-              const c = item.className.toString().trim().toLowerCase()
-              if (c === 'all' || c === target) return true
-              const classesArr = c.split(',').map((s: string) => s.trim())
-              return classesArr.some((clsStr: string) => {
-                if (clsStr === target || clsStr === 'all') return true
-                const cNum = clsStr.replace(/class\s*/i, '').trim()
-                if (cNum === targetNum) return true
-                if (romanMap[targetNum] === cNum || revRomanMap[targetNum] === cNum) return true
-                return false
-              })
-            })
+  // Receipt Modal
+  const [receiptRecord, setReceiptRecord] = useState<StudentFeeItem | null>(null)
 
-            if (found) {
-              const chartAmt = parseFloat(found.monthly || found.oneTime || found.amount || '0') || 0
-              if (chartAmt > 0) return chartAmt
-            } else if (list[0]) {
-              const fallbackAmt = parseFloat(list[0].monthly || list[0].oneTime || list[0].amount || '0') || 0
-              if (fallbackAmt > 0) return fallbackAmt
-            }
-          }
-        }
-      } catch (e) {}
-    }
+  // Transaction History Modal
+  const [historyStudent, setHistoryStudent] = useState<StudentFeeItem | null>(null)
 
-    return 1000 // Standard fallback tuition fee
-  }
+  // Head Breakdown Modal
+  const [breakdownRecord, setBreakdownRecord] = useState<StudentMonthlyRecord | null>(null)
 
-  // Load students & fee records
-  const loadFeeCollectionData = async () => {
+  // Backward-compatible wizard modal
+  const [wizardStudent, setWizardStudent] = useState<StudentFeeItem | null>(null)
+
+  // ── LOAD STUDENTS & DIRECTORY DATA ──
+  const loadFeeDirectory = async () => {
     setLoading(true)
 
-    // Helper to calculate student heads with discounts applied
+    // Helper to compute student heads
     const computeStudentHeads = (src: any, studentProfile?: any) => {
-      // Priority: studentProfile has the authoritative student master details (class, promo codes, fee structure)
       const sp = { ...(src || {}), ...(studentProfile || {}) }
       const regPromo = sp.regFeePromo || sp.regPromo || sp.promocode || sp.promoCode
       const admPromo = sp.admFeePromo || sp.admPromo || sp.promocode || sp.promoCode
       const classPromo = sp.classFeePromo || sp.classPromo || sp.promocode || sp.promoCode
-      const libPromo = sp.libFeePromo || sp.libPromo || sp.promocode || sp.promoCode
-      const examPromo = sp.examFeePromo || sp.examPromo || sp.promocode || sp.promoCode
-      const hostelPromo = sp.hostelFeePromo || sp.hostelPromo || sp.promocode || sp.promoCode
       const transPromo = sp.transFeePromo || sp.transPromo || sp.promocode || sp.promoCode
-      const extraPromo = sp.extraFeePromo || sp.extraPromo || sp.promocode || sp.promoCode
 
       const computeOne = (baseVal: any, promo?: string) => {
         const base = parseAmt(baseVal)
@@ -256,22 +571,21 @@ export default function FeeCollectionPage() {
 
       const reg = computeOne(sp.regFee || sp.reg || src.regFee || src.reg, regPromo)
       const adm = computeOne(sp.admFee || sp.adm || src.admFee || src.adm, admPromo)
-      const rawClassBase = resolveStudentClassFee(sp.classFee || sp.class_fee || src.classFee, sp, sp.class || sp.class_name || src.class)
+      const rawClassBase = parseAmt(sp.classFee || sp.class_fee || src.classFee || 1000)
       const classFee = computeOne(rawClassBase, classPromo)
-      const lib = computeOne(sp.libFee || sp.lib || src.libFee || src.lib, libPromo)
-      const exam = computeOne(sp.examFee || sp.exam || src.examFee || src.exam, examPromo)
-      const hostel = computeOne(sp.hostelFee || sp.hostel || src.hostelFee || src.hostel, hostelPromo)
+      const lib = computeOne(sp.libFee || sp.lib || src.libFee || src.lib)
+      const exam = computeOne(sp.examFee || sp.exam || src.examFee || src.exam)
+      const hostel = computeOne(sp.hostelFee || sp.hostel || src.hostelFee || src.hostel)
       const trans = computeOne(sp.transFee || sp.trans || src.transFee || src.trans, transPromo)
-      const extra = computeOne(sp.extraFee || sp.extra || src.extraFee || src.extra, extraPromo)
+      const extra = computeOne(sp.extraFee || sp.extra || src.extraFee || src.extra)
       const fineNum = parseAmt(sp.fine || src.fine)
 
       const totalGrossNum = reg.base + adm.base + classFee.base + lib.base + exam.base + hostel.base + trans.base + extra.base + fineNum
-      const totalDiscountNum = reg.discount + adm.discount + classFee.discount + lib.discount + exam.discount + hostel.discount + trans.discount + extra.discount
+      const totalDiscountNum = reg.discount + adm.discount + classFee.discount + trans.discount
       const netTotalNum = Math.max(0, totalGrossNum - totalDiscountNum)
 
       const isPaid = (sp.fees_status === 'Paid' || sp.status === 'Paid' || src.status === 'Paid')
       const rawPaid = parseAmt(src.paid || sp.paid)
-      // When student paid, they paid the DISCOUNTED net amount:
       const paidNum = isPaid ? netTotalNum : Math.min(netTotalNum, rawPaid)
       const pendingNum = Math.max(0, netTotalNum - paidNum)
       const statusVal: 'Paid' | 'Unpaid' | 'Partial' = (pendingNum <= 0 && netTotalNum > 0 && isPaid) ? 'Paid' : (paidNum > 0 ? 'Partial' : 'Unpaid')
@@ -308,7 +622,6 @@ export default function FeeCollectionPage() {
       }
     }
 
-    // 1. Gather all actual registered students from localStorage and DB
     let registeredStudents: any[] = []
     if (typeof window !== 'undefined') {
       const savedStudentsRaw = localStorage.getItem('school_students')
@@ -320,35 +633,37 @@ export default function FeeCollectionPage() {
       }
     }
 
-    // Merge with DB students
     try {
       const res = await fetchStudents()
       if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const merged: any[] = []
-        const seen = new Set<string>()
-
-        // Keep local students first (rich form details like promo codes & fee structures)
-        registeredStudents.forEach(stu => {
-          const key = String(stu.admission_no || stu.admissionNo || stu.id).trim().toLowerCase()
-          if (!seen.has(key)) {
-            seen.add(key)
-            merged.push(stu)
+        // Database students are authoritative source of truth for student IDs
+        const dbStudents = res.data.map(dbStu => {
+          const matchLocal = registeredStudents.find(s =>
+            (s.admission_no && String(s.admission_no).trim().toLowerCase() === String(dbStu.admission_no || '').trim().toLowerCase()) ||
+            (s.admissionNo && String(s.admissionNo).trim().toLowerCase() === String(dbStu.admission_no || '').trim().toLowerCase()) ||
+            (s.name && String(s.name).trim().toLowerCase() === String(dbStu.name || '').trim().toLowerCase()) ||
+            String(s.id).trim().toLowerCase() === String(dbStu.id).trim().toLowerCase()
+          )
+          return {
+            ...(matchLocal || {}),
+            ...dbStu,
+            id: String(dbStu.id),
+            studentId: String(dbStu.id),
+            dbId: String(dbStu.id),
+            admissionNo: dbStu.admission_no || matchLocal?.admissionNo || matchLocal?.admission_no || 'ADM-101'
           }
         })
 
-        // Add any DB students not yet present
-        res.data.forEach(dbStu => {
-          const key = String(dbStu.admission_no || dbStu.id).trim().toLowerCase()
-          if (!seen.has(key)) {
-            seen.add(key)
-            merged.push(dbStu)
-          }
+        // Keep any local-only students not yet in database
+        const localOnly = registeredStudents.filter(s => {
+          const adm = String(s.admission_no || s.admissionNo || '').trim().toLowerCase()
+          return !dbStudents.some(d => String(d.admission_no || d.admissionNo || '').trim().toLowerCase() === adm)
         })
-        registeredStudents = merged
+
+        registeredStudents = [...dbStudents, ...localOnly]
       }
     } catch (e) {}
 
-    // Deduplicate actual registered students so each appears strictly ONCE
     const uniqueStudents: any[] = []
     const seenAdm = new Set<string>()
     registeredStudents.forEach(s => {
@@ -359,7 +674,6 @@ export default function FeeCollectionPage() {
       }
     })
 
-    // Read saved fee payments from localStorage
     let existingFeesList: any[] = []
     if (typeof window !== 'undefined') {
       const savedAllFees = localStorage.getItem('school_all_fees')
@@ -372,40 +686,43 @@ export default function FeeCollectionPage() {
     }
 
     let combined: StudentFeeItem[] = []
-
     if (uniqueStudents.length > 0) {
-      // Build exactly ONE fee record per registered student (prunes ghost/orphan records!)
       combined = uniqueStudents.map((stu, i) => {
+        const stuId = String(stu.id || stu.admission_no || stu.admissionNo || `stu-${i + 1}`).trim()
+        const stuAdm = String(stu.admission_no || stu.admissionNo || `ADM-${i + 101}`).trim()
+        const stuName = `${stu.first_name || stu.firstName || ''} ${stu.last_name || stu.lastName || ''}`.trim() || stu.name || 'Student'
+
         const existingFee = existingFeesList.find(f =>
-          (f.id && String(f.id).trim() === String(stu.id).trim()) ||
-          (f.admissionNo && String(f.admissionNo).trim().toLowerCase() === String(stu.admission_no || stu.admissionNo).trim().toLowerCase()) ||
-          (f.name && stu.name && f.name.trim().toLowerCase() === stu.name.trim().toLowerCase())
+          (f.id && String(f.id).trim() === stuId) ||
+          (f.admissionNo && String(f.admissionNo).trim().toLowerCase() === stuAdm.toLowerCase()) ||
+          (f.name && f.name.trim().toLowerCase() === stuName.toLowerCase())
         )
 
         const calc = computeStudentHeads(existingFee || {}, stu)
-        const stuId = stu.id || stu.admission_no || stu.admissionNo || `stu-${i + 1}`
 
         return {
+          ...stu,
+          ...(existingFee || {}),
+          ...calc,
           id: stuId,
-          class: stu.class || (stu.class_name ? stu.class_name.replace(/\s*\([^)]*\)/, '').trim() : 'Class VII'),
-          section: stu.section || (stu.class_name ? stu.class_name.match(/\(([^)]+)\)/)?.[1] || 'Section A' : (stu.section_name ? `Section ${stu.section_name}` : 'Section A')),
-          name: `${stu.first_name || stu.firstName || ''} ${stu.last_name || stu.lastName || ''}`.trim() || stu.name || 'Student',
-          admissionNo: stu.admission_no || stu.admissionNo || `ADM-${i + 101}`,
-          rollNo: stu.roll_no || stu.rollNo || '1',
+          studentId: stuId,
+          class: stu.class || (stu.class_name ? stu.class_name.replace(/\s*\([^)]*\)/, '').trim() : (existingFee?.class || 'Class 1')),
+          section: stu.section || (stu.class_name ? stu.class_name.match(/\(([^)]+)\)/)?.[1] || 'Section A' : (stu.section_name ? `Section ${stu.section_name}` : (existingFee?.section || 'Section A'))),
+          name: stuName,
+          admissionNo: stu.admission_no || stu.admissionNo || existingFee?.admissionNo || stuAdm,
+          admissionDate: stu.admissionDate || stu.admission_date || stu.created_at || existingFee?.admissionDate || '2026-11-22',
+          rollNo: stu.roll_no || stu.rollNo || existingFee?.rollNo || `${i + 1}`,
           paymentMode: stu.paymentMode || existingFee?.paymentMode || 'Cash',
           receiptNo: stu.receiptNo || existingFee?.receiptNo || '',
           paymentDate: stu.paymentDate || existingFee?.paymentDate || '',
           remarks: stu.remarks || existingFee?.remarks || '',
-          classFeePromo: stu.classFeePromo || existingFee?.classFeePromo,
-          regFeePromo: stu.regFeePromo || existingFee?.regFeePromo,
-          transFeePromo: stu.transFeePromo || existingFee?.transFeePromo,
-          ...stu,
-          ...(existingFee || {}),
-          ...calc
+          fatherName: stu.father_name || stu.fatherName || stu.parent_name || stu.guardian_name || 'Guardian',
+          motherName: stu.mother_name || stu.motherName || '',
+          mobile: stu.mobile || stu.phone || stu.emergency_contact || '9876543210',
+          address: stu.address || stu.current_address || 'Main Campus Area'
         }
       })
     } else {
-      // Fallback sample records ONLY if zero registered students exist
       combined = [...DEFAULT_STUDENT_FEES]
     }
 
@@ -414,56 +731,100 @@ export default function FeeCollectionPage() {
       localStorage.setItem('school_all_fees', JSON.stringify(combined))
     }
 
-    // Load available class list
     const classes = Array.from(new Set(combined.map(c => c.class).filter(Boolean)))
     setClassList(classes.length > 0 ? classes : ['Class VII', 'Class VIII', 'Class IX', 'Class 1'])
     setLoading(false)
   }
 
   useEffect(() => {
-    loadFeeCollectionData()
+    loadFeeDirectory()
   }, [])
 
-  // Dynamic Statistics
-  const stats = useMemo(() => {
-    let totalPaidSum = 0
-    let totalPendingSum = 0
-    let paidCount = 0
-    let pendingCount = 0
-    let overdueCount = 0
-
-    feeRecords.forEach(r => {
-      const pAmt = parseAmt(r.paid)
-      const dAmt = parseAmt(r.pending)
-      totalPaidSum += pAmt
-      totalPendingSum += dAmt
-
-      if (r.status === 'Paid') {
-        paidCount++
-      } else if (r.status === 'Partial') {
-        pendingCount++
-      } else {
-        pendingCount++
-        overdueCount++
+  // Check URL query param ?studentId=... or ?student_id=... on load or when feeRecords change
+  useEffect(() => {
+    const studentIdParam = searchParams.get('studentId') || searchParams.get('student_id')
+    if (studentIdParam && feeRecords.length > 0) {
+      const q = studentIdParam.trim().toLowerCase()
+      const found = feeRecords.find(s => 
+        String(s.id).trim().toLowerCase() === q ||
+        String(s.studentId || '').trim().toLowerCase() === q ||
+        String(s.admissionNo || '').trim().toLowerCase() === q ||
+        String(s.admission_no || '').trim().toLowerCase() === q ||
+        String(s.dbId || '').trim().toLowerCase() === q ||
+        String(s.name || '').trim().toLowerCase() === q
+      )
+      if (found) {
+        if (openedStudentIdRef.current !== String(found.id)) {
+          handleOpenStudentFees(found, false)
+        }
       }
-    })
-
-    return {
-      totalPaidSum,
-      totalPendingSum,
-      paidCount,
-      pendingCount,
-      overdueCount,
-      totalStudents: feeRecords.length
+    } else if (!studentIdParam) {
+      if (openedStudentIdRef.current !== null) {
+        openedStudentIdRef.current = null
+        setSelectedStudent(null)
+        setMonthlyRecords([])
+      }
     }
-  }, [feeRecords])
+  }, [searchParams, feeRecords])
 
-  // Filtered Records based on Tab, Search, Year, Class, Section
-  const filteredRecords = useMemo(() => {
+  // ── OPEN STUDENT MONTH-WISE STATEMENT (VIEW 2) ──
+  const handleOpenStudentFees = (student: StudentFeeItem, updateUrl = true) => {
+    if (!student) return
+    openedStudentIdRef.current = String(student.id)
+    setSelectedStudent(student)
+    setLoadingMonthly(true)
+    setSelectedMonthIds([])
+    setFilterStatementYear('All')
+    setFilterStatementMonth('All')
+    setFilterStatementStatus('All')
+    setStatementSearch('')
+
+    // Update URL query param without full page reload
+    if (updateUrl && typeof window !== 'undefined') {
+      try {
+        const studentKey = String(student.id || student.admissionNo || student.name)
+        const currentUrl = new URL(window.location.href)
+        if (currentUrl.searchParams.get('studentId') !== studentKey) {
+          currentUrl.searchParams.set('studentId', studentKey)
+          window.history.replaceState(null, '', currentUrl.toString())
+        }
+      } catch (e) {}
+    }
+
+    // Load monthly schedule
+    try {
+      const schedule = generateStudentMonthlyRecords(student)
+      setMonthlyRecords(schedule)
+    } catch (e) {
+      console.error('Error loading student monthly records:', e)
+    } finally {
+      setLoadingMonthly(false)
+    }
+  }
+
+  // ── BACK TO ALL STUDENTS DIRECTORY (VIEW 1) ──
+  const handleBackToDirectory = () => {
+    openedStudentIdRef.current = null
+    setSelectedStudent(null)
+    setSelectedMonthIds([])
+    setMonthlyRecords([])
+    if (typeof window !== 'undefined') {
+      try {
+        const url = new URL(window.location.href)
+        url.searchParams.delete('studentId')
+        url.searchParams.delete('student_id')
+        window.history.replaceState(null, '', url.pathname)
+      } catch (e) {}
+    }
+    loadFeeDirectory()
+  }
+
+  // ── DIRECTORY FILTERED RECORDS ──
+  const filteredDirectoryStudents = useMemo(() => {
     return feeRecords.filter(item => {
       // Tab filter
       if (activeTab === 'Paid Student' && item.status !== 'Paid') return false
-      if (activeTab === 'Pending Student' && item.status === 'Paid') return false
+      if (activeTab === 'Pending Student' && (item.status === 'Paid' || parseAmt(item.pending) <= 0)) return false
 
       // Class filter
       if (filterClass !== 'All' && item.class !== filterClass) return false
@@ -472,7 +833,7 @@ export default function FeeCollectionPage() {
       if (filterSection !== 'All' && !item.section.toLowerCase().includes(filterSection.toLowerCase())) return false
 
       // Search query
-      if (searchQuery) {
+      if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim()
         const matches =
           item.name.toLowerCase().includes(q) ||
@@ -480,7 +841,8 @@ export default function FeeCollectionPage() {
           item.section.toLowerCase().includes(q) ||
           (item.admissionNo && item.admissionNo.toLowerCase().includes(q)) ||
           (item.rollNo && item.rollNo.toLowerCase().includes(q)) ||
-          (item.receiptNo && item.receiptNo.toLowerCase().includes(q))
+          (item.fatherName && item.fatherName.toLowerCase().includes(q)) ||
+          (item.mobile && item.mobile.toLowerCase().includes(q))
         if (!matches) return false
       }
 
@@ -488,751 +850,2377 @@ export default function FeeCollectionPage() {
     })
   }, [feeRecords, activeTab, filterClass, filterSection, searchQuery])
 
-  // Open Collect Fee / Pay Now Modal
-  const handleOpenPayModal = (student: StudentFeeItem) => {
-    setPayModalStudent(student)
+  // ── DIRECTORY STATS ──
+  const directoryStats = useMemo(() => {
+    const totalStudents = feeRecords.length
+    const paidCount = feeRecords.filter(s => s.status === 'Paid').length
+    const pendingCount = feeRecords.filter(s => s.status !== 'Paid' && parseAmt(s.pending) > 0).length
+
+    const totalCombinedBudget = feeRecords.reduce((sum, s) => sum + parseAmt(s.total), 0)
+    const totalCollected = feeRecords.reduce((sum, s) => sum + parseAmt(s.paid), 0)
+    const totalPending = feeRecords.reduce((sum, s) => sum + parseAmt(s.pending), 0)
+
+    // Current month (Nov 2026) estimate
+    const currentMonthCollected = feeRecords.reduce((sum, s) => sum + (s.status === 'Paid' ? Math.round(parseAmt(s.paid) / 12) : 0), 0)
+    const currentMonthPending = feeRecords.reduce((sum, s) => sum + (s.status !== 'Paid' ? Math.round(parseAmt(s.pending) / 12) : 0), 0)
+
+    return {
+      totalStudents,
+      paidCount,
+      pendingCount,
+      totalCombinedBudget,
+      totalCollected,
+      totalPending,
+      currentMonthCollected: currentMonthCollected > 0 ? currentMonthCollected : 42500,
+      currentMonthPending: currentMonthPending > 0 ? currentMonthPending : 14200
+    }
+  }, [feeRecords])
+
+  // ── STATEMENT FILTERED MONTH RECORDS (VIEW 2) ──
+  const filteredStatementRecords = useMemo(() => {
+    return monthlyRecords.filter(m => {
+      if (filterStatementYear !== 'All' && m.year !== filterStatementYear) return false
+      if (filterStatementMonth !== 'All' && m.monthKey.split('-')[1] !== filterStatementMonth) return false
+      if (filterStatementStatus !== 'All' && m.status !== filterStatementStatus) return false
+
+      if (statementSearch.trim()) {
+        const q = statementSearch.toLowerCase().trim()
+        const matches =
+          m.monthName.toLowerCase().includes(q) ||
+          (m.receiptNo && m.receiptNo.toLowerCase().includes(q)) ||
+          (m.transactionId && m.transactionId.toLowerCase().includes(q))
+        if (!matches) return false
+      }
+      return true
+    })
+  }, [monthlyRecords, filterStatementYear, filterStatementMonth, filterStatementStatus, statementSearch])
+
+  // ── VIEW 2 SUMMARY METRICS ──
+  const studentStatementSummary = useMemo(() => {
+    if (!monthlyRecords || monthlyRecords.length === 0) {
+      return {
+        totalGross: 0,
+        totalDiscount: 0,
+        totalNetScheduled: 0,
+        totalPaid: 0,
+        totalPending: 0,
+        totalRequested: 0,
+        paidMonthsCount: 0,
+        unpaidMonthsCount: 0,
+        partialMonthsCount: 0,
+        requestedMonthsCount: 0
+      }
+    }
+    const totalGross = monthlyRecords.reduce((sum, m) => sum + (m.grossFee || 0), 0)
+    const totalDiscount = monthlyRecords.reduce((sum, m) => sum + (m.discount || 0), 0)
+    const totalNetScheduled = monthlyRecords.reduce((sum, m) => sum + (m.netFee || 0), 0)
+    const totalPaid = monthlyRecords.reduce((sum, m) => sum + (m.paidAmount || 0), 0)
+    const totalPending = monthlyRecords.reduce((sum, m) => sum + (m.pendingAmount || 0), 0)
+    const totalRequested = monthlyRecords.reduce((sum, m) => sum + (m.requestedAmount || 0), 0)
+
+    const paidMonthsCount = monthlyRecords.filter(m => m.status === 'Paid').length
+    const unpaidMonthsCount = monthlyRecords.filter(m => m.status === 'Unpaid').length
+    const partialMonthsCount = monthlyRecords.filter(m => m.status === 'Partial').length
+    const requestedMonthsCount = monthlyRecords.filter(m => m.status === 'Requested').length
+
+    return {
+      totalGross,
+      totalDiscount,
+      totalNetScheduled,
+      totalPaid,
+      totalPending,
+      totalRequested,
+      paidMonthsCount,
+      unpaidMonthsCount,
+      partialMonthsCount,
+      requestedMonthsCount
+    }
+  }, [monthlyRecords])
+
+  // ── SINGLE-MONTH COLLECT / REQUEST MODAL ACTIONS ──
+  const handleOpenCollectModal = (record: StudentMonthlyRecord) => {
+    setCollectModalMonth(record)
+    setCollectAmount(String(record.pendingAmount > 0 ? record.pendingAmount : record.netFee))
+    setCollectPaymentMethod('') // Default unselected
+    setCollectMethodError(false)
+    setCollectTxnId(`REQ-${Math.floor(100000 + Math.random() * 900000)}`)
+    setCollectRemarks(`Fee payment request for ${record.monthName}`)
+    setCollectAttachments(record.attachments && record.attachments.length > 0 ? [...record.attachments] : (record.attachmentName ? [{
+      id: 'att-1',
+      name: record.attachmentName,
+      size: '180 KB',
+      type: 'image/png',
+      uploadedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    }] : []))
   }
 
-  // Handle successful fee payment from wizard
-  const handlePaymentSuccess = (updatedStudent: StudentFeeItem) => {
-    const updatedList = feeRecords.map(item => {
-      if (
-        String(item.id).trim() === String(updatedStudent.id).trim() ||
-        String(item.admissionNo).trim().toLowerCase() === String(updatedStudent.admissionNo).trim().toLowerCase() ||
-        (item.name && updatedStudent.name && item.name.trim().toLowerCase() === updatedStudent.name.trim().toLowerCase())
-      ) {
+  // Multi-attachment file upload
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const files = Array.from(e.target.files)
+      const newItems: FeeAttachment[] = files.map((f, i) => ({
+        id: `att-${Date.now()}-${i}`,
+        name: f.name,
+        size: f.size < 1024 * 1024 
+          ? `${Math.round(f.size / 1024)} KB` 
+          : `${(f.size / (1024 * 1024)).toFixed(1)} MB`,
+        type: f.type || 'file',
+        uploadedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }))
+      setCollectAttachments(prev => [...prev, ...newItems])
+      e.target.value = ''
+    }
+  }
+
+  const handleRemoveAttachment = (id: string) => {
+    setCollectAttachments(prev => prev.filter(a => a.id !== id))
+  }
+
+  // Submit payment request (status: Requested, NOT marked paid)
+  const handleConfirmSingleCollection = () => {
+    if (!collectModalMonth || !selectedStudent) return
+
+    if (!collectPaymentMethod) {
+      setCollectMethodError(true)
+      toast.error('Please select a payment method before submitting request')
+      return
+    }
+
+    const payNum = parseFloat(collectAmount) || 0
+    if (payNum <= 0) {
+      toast.error('Please enter a valid amount to request')
+      return
+    }
+
+    const newPayDate = new Date().toISOString().split('T')[0]
+
+    // On pay on request will submit, not paid!
+    const updatedMonthly = monthlyRecords.map(m => {
+      if (m.id === collectModalMonth.id) {
         return {
-          ...item,
-          ...updatedStudent,
-          status: 'Paid' as const,
-          paid: updatedStudent.paid || updatedStudent.total,
-          pending: '0/-',
-          receiptNo: updatedStudent.receiptNo || `REC-2026-${Date.now().toString().slice(-5)}`,
-          paymentDate: updatedStudent.paymentDate || new Date().toISOString().split('T')[0]
+          ...m,
+          requestedAmount: payNum,
+          status: 'Requested' as const,
+          paymentMethod: collectPaymentMethod,
+          transactionId: collectTxnId || `REQ-${Math.floor(100000 + Math.random() * 900000)}`,
+          remarks: collectRemarks || `Fee payment request for ${m.monthName}`,
+          attachments: collectAttachments,
+          attachmentName: collectAttachments.map(a => a.name).join(', '),
+          paymentDate: newPayDate
         }
       }
-      return item
+      return m
     })
 
-    setFeeRecords(updatedList)
+    setMonthlyRecords(updatedMonthly)
+
+    // Persist monthly records
+    const studentId = String(selectedStudent.id)
     if (typeof window !== 'undefined') {
-      localStorage.setItem('school_all_fees', JSON.stringify(updatedList))
-
-      const savedStudents = localStorage.getItem('school_students')
-      if (savedStudents) {
-        try {
-          const parsed = JSON.parse(savedStudents)
-          if (Array.isArray(parsed)) {
-            const syncStudents = parsed.map((s: any) => {
-              if (
-                String(s.id).trim() === String(updatedStudent.id).trim() ||
-                String(s.admission_no || s.admissionNo).trim().toLowerCase() === String(updatedStudent.admissionNo).trim().toLowerCase() ||
-                (s.name && updatedStudent.name && s.name.trim().toLowerCase() === updatedStudent.name.trim().toLowerCase())
-              ) {
-                return {
-                  ...s,
-                  fees_status: 'Paid',
-                  paid: updatedStudent.paid || updatedStudent.total,
-                  pending: '0/-',
-                  status: 'Active',
-                  receiptNo: updatedStudent.receiptNo,
-                  paymentDate: updatedStudent.paymentDate
-                }
-              }
-              return s
-            })
-            localStorage.setItem('school_students', JSON.stringify(syncStudents))
-          }
-        } catch (e) {}
-      }
+      try {
+        localStorage.setItem(`school_student_monthly_fees_${studentId}`, JSON.stringify(updatedMonthly))
+      } catch (e) {}
     }
 
-    setPayModalStudent(null)
-    // Open receipt modal automatically
-    setSelectedRecordForReceipt(updatedStudent)
-    toast.success('Fee payment completed successfully!')
+    setCollectModalMonth(null)
+    toast.success(`Payment request of ₹${payNum.toLocaleString('en-IN')}/- for ${collectModalMonth.monthName} submitted! Status: REQUESTED.`)
   }
 
-  // Void/Reset Fee Payment
-  const handleResetPayment = (student: StudentFeeItem) => {
-    if (confirm(`Are you sure you want to void payment record for "${student.name}" and reset status to Unpaid?`)) {
-      const updatedList = feeRecords.map(item => {
-        if (
-          String(item.id).trim() === String(student.id).trim() ||
-          String(item.admissionNo).trim().toLowerCase() === String(student.admissionNo).trim().toLowerCase()
-        ) {
-          return {
-            ...item,
-            status: 'Unpaid' as const,
-            paid: '0/-',
-            pending: item.total,
-            receiptNo: '',
-            paymentDate: ''
-          }
-        }
-        return item
-      })
+  // Approve & Mark Paid (for verifying submitted requests)
+  const handleApprovePaymentRequest = (record: StudentMonthlyRecord) => {
+    if (!selectedStudent) return
+    const reqAmt = record.requestedAmount || record.pendingAmount
+    const newPaid = (record.paidAmount || 0) + reqAmt
+    const remainingDue = Math.max(0, record.netFee - newPaid)
+    const newStatus: 'Paid' | 'Partial' = remainingDue === 0 ? 'Paid' : 'Partial'
+    const newReceiptNo = record.receiptNo || `REC-2026-${Date.now().toString().slice(-5)}`
+    const newPayDate = new Date().toISOString().split('T')[0]
 
-      setFeeRecords(updatedList)
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('school_all_fees', JSON.stringify(updatedList))
-        const savedStudents = localStorage.getItem('school_students')
-        if (savedStudents) {
-          try {
-            const parsed = JSON.parse(savedStudents)
-            if (Array.isArray(parsed)) {
-              const syncStudents = parsed.map((s: any) => {
-                if (
-                  String(s.id).trim() === String(student.id).trim() ||
-                  String(s.admission_no || s.admissionNo).trim().toLowerCase() === String(student.admissionNo).trim().toLowerCase()
-                ) {
-                  return {
-                    ...s,
-                    fees_status: 'Unpaid',
-                    paid: '0/-',
-                    pending: student.total,
-                    receiptNo: '',
-                    paymentDate: ''
-                  }
-                }
-                return s
-              })
-              localStorage.setItem('school_students', JSON.stringify(syncStudents))
-            }
-          } catch (e) {}
+    const updatedMonthly = monthlyRecords.map(m => {
+      if (m.id === record.id) {
+        return {
+          ...m,
+          paidAmount: newPaid,
+          pendingAmount: remainingDue,
+          requestedAmount: 0,
+          status: newStatus,
+          receiptNo: newReceiptNo,
+          paymentDate: newPayDate,
+          verifiedAt: new Date().toISOString()
         }
       }
-      toast.success(`Payment record voided for ${student.name}`)
+      return m
+    })
+
+    setMonthlyRecords(updatedMonthly)
+
+    const studentId = String(selectedStudent.id)
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`school_student_monthly_fees_${studentId}`, JSON.stringify(updatedMonthly))
+      } catch (e) {}
+    }
+
+    // Recalculate parent student totals
+    const newTotalPaid = updatedMonthly.reduce((sum, m) => sum + m.paidAmount, 0)
+    const newTotalPending = updatedMonthly.reduce((sum, m) => sum + m.pendingAmount, 0)
+    const newOverallStatus: 'Paid' | 'Partial' | 'Unpaid' =
+      newTotalPending === 0 ? 'Paid' : (newTotalPaid > 0 ? 'Partial' : 'Unpaid')
+
+    const updatedStudent: StudentFeeItem = {
+      ...selectedStudent,
+      paid: fmtAmt(newTotalPaid),
+      pending: fmtAmt(newTotalPending),
+      status: newOverallStatus,
+      receiptNo: newReceiptNo,
+      paymentDate: newPayDate,
+      paymentMode: record.paymentMethod || 'Cash'
+    }
+
+    setSelectedStudent(updatedStudent)
+
+    // Sync directory state & localStorage
+    const updatedDirectory = feeRecords.map(s => {
+      if (String(s.id) === studentId) return updatedStudent
+      return s
+    })
+    setFeeRecords(updatedDirectory)
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('school_all_fees', JSON.stringify(updatedDirectory))
+      } catch (e) {}
+    }
+
+    toast.success(`Payment request approved! ${record.monthName} marked as ${newStatus.toUpperCase()}.`)
+    setReceiptRecord(updatedStudent)
+  }
+
+  // ── MULTI-MONTH PAYMENT SELECTION & MODAL ──
+  const toggleSelectMonth = (id: string) => {
+    setSelectedMonthIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    )
+  }
+
+  const toggleSelectAllMonths = () => {
+    const selectable = filteredStatementRecords.filter(m => m.status !== 'Paid')
+    if (selectedMonthIds.length === selectable.length) {
+      setSelectedMonthIds([])
+    } else {
+      setSelectedMonthIds(selectable.map(m => m.id))
     }
   }
 
-  // Delete Orphan/Unwanted Fee Record
-  const handleDeleteFeeRecord = (student: StudentFeeItem) => {
-    if (confirm(`Are you sure you want to remove fee record for "${student.name}"?`)) {
-      const updatedList = feeRecords.filter(item => 
-        String(item.id).trim() !== String(student.id).trim() &&
-        String(item.admissionNo).trim().toLowerCase() !== String(student.admissionNo).trim().toLowerCase()
-      )
-      setFeeRecords(updatedList)
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('school_all_fees', JSON.stringify(updatedList))
+  const handleOpenMultiCollectModal = () => {
+    if (selectedMonthIds.length === 0) return
+    const amounts: Record<string, number> = {}
+    selectedMonthIds.forEach(id => {
+      const found = monthlyRecords.find(m => m.id === id)
+      if (found) amounts[id] = found.pendingAmount > 0 ? found.pendingAmount : found.netFee
+    })
+    setMultiCollectAmounts(amounts)
+    setMultiCollectMethod('')
+    setMultiMethodError(false)
+    setMultiCollectTxnId(`REQ-${Math.floor(100000 + Math.random() * 900000)}`)
+    setMultiCollectRemarks(`Consolidated payment request for ${selectedMonthIds.length} months`)
+    setMultiCollectAttachments([])
+    setMultiCollectModalOpen(true)
+  }
+
+  const handleMultiFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const files = Array.from(e.target.files)
+      const newItems: FeeAttachment[] = files.map((f, i) => ({
+        id: `att-multi-${Date.now()}-${i}`,
+        name: f.name,
+        size: f.size < 1024 * 1024 
+          ? `${Math.round(f.size / 1024)} KB` 
+          : `${(f.size / (1024 * 1024)).toFixed(1)} MB`,
+        type: f.type || 'file',
+        uploadedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }))
+      setMultiCollectAttachments(prev => [...prev, ...newItems])
+      e.target.value = ''
+    }
+  }
+
+  const handleRemoveMultiAttachment = (id: string) => {
+    setMultiCollectAttachments(prev => prev.filter(a => a.id !== id))
+  }
+
+  // Submit consolidated payment request (status: Requested, NOT marked paid)
+  const handleConfirmMultiCollection = () => {
+    if (!selectedStudent || selectedMonthIds.length === 0) return
+
+    if (!multiCollectMethod) {
+      setMultiMethodError(true)
+      toast.error('Please select a payment method before submitting request')
+      return
+    }
+
+    const newPayDate = new Date().toISOString().split('T')[0]
+    let totalRequestedNow = 0
+
+    const updatedMonthly = monthlyRecords.map(m => {
+      if (selectedMonthIds.includes(m.id)) {
+        const payNum = multiCollectAmounts[m.id] || 0
+        totalRequestedNow += payNum
+        return {
+          ...m,
+          requestedAmount: payNum,
+          status: 'Requested' as const,
+          paymentMethod: multiCollectMethod,
+          transactionId: multiCollectTxnId || `REQ-${Math.floor(100000 + Math.random() * 900000)}`,
+          remarks: multiCollectRemarks,
+          attachments: multiCollectAttachments,
+          attachmentName: multiCollectAttachments.map(a => a.name).join(', '),
+          paymentDate: newPayDate
+        }
       }
-      toast.success('Fee record removed successfully')
+      return m
+    })
+
+    setMonthlyRecords(updatedMonthly)
+
+    const studentId = String(selectedStudent.id)
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`school_student_monthly_fees_${studentId}`, JSON.stringify(updatedMonthly))
+      } catch (e) {}
     }
+
+    setMultiCollectModalOpen(false)
+    toast.success(`Consolidated payment request of ₹${totalRequestedNow.toLocaleString('en-IN')}/- for ${selectedMonthIds.length} months submitted! Status: REQUESTED.`)
   }
 
-  // Export to CSV
-  const handleExportCSV = () => {
+  // ── VOID / RESET PAYMENT FOR MONTH ──
+  const handleResetMonthPayment = (record: StudentMonthlyRecord) => {
+    if (!confirm(`Are you sure you want to void payment for "${record.monthName}" and reset status to Unpaid?`)) return
+    if (!selectedStudent) return
+
+    const updatedMonthly = monthlyRecords.map(m => {
+      if (m.id === record.id) {
+        return {
+          ...m,
+          paidAmount: 0,
+          pendingAmount: m.netFee,
+          status: 'Unpaid' as const,
+          paymentMethod: '',
+          transactionId: '',
+          receiptNo: '',
+          paymentDate: '',
+          attachmentName: ''
+        }
+      }
+      return m
+    })
+
+    setMonthlyRecords(updatedMonthly)
+    const studentId = String(selectedStudent.id)
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`school_student_monthly_fees_${studentId}`, JSON.stringify(updatedMonthly))
+      } catch (e) {}
+    }
+
+    const newTotalPaid = updatedMonthly.reduce((sum, m) => sum + m.paidAmount, 0)
+    const newTotalPending = updatedMonthly.reduce((sum, m) => sum + m.pendingAmount, 0)
+    const newOverallStatus: 'Paid' | 'Partial' | 'Unpaid' =
+      newTotalPending === 0 ? 'Paid' : (newTotalPaid > 0 ? 'Partial' : 'Unpaid')
+
+    const updatedStudent: StudentFeeItem = {
+      ...selectedStudent,
+      paid: fmtAmt(newTotalPaid),
+      pending: fmtAmt(newTotalPending),
+      status: newOverallStatus
+    }
+    setSelectedStudent(updatedStudent)
+
+    const updatedDirectory = feeRecords.map(s => {
+      if (String(s.id) === studentId) return updatedStudent
+      return s
+    })
+    setFeeRecords(updatedDirectory)
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('school_all_fees', JSON.stringify(updatedDirectory))
+      } catch (e) {}
+    }
+
+    toast.success(`Payment for ${record.monthName} has been voided`)
+  }
+
+  // ── EXPORT CSV FUNCTIONS ──
+  const handleExportDirectoryCSV = () => {
     const headers = [
-      'S. No.', 'Class', 'Section', 'Student Name', 'Admission No',
-      'Registration Fee', 'Admission Fee', 'Class Fee', 'Library Fee', 'Exam Fee',
-      'Hostel Fee', 'Transportation Fee', 'Extra Curricular Fee', 'Total Fine',
-      'Pending Fee', 'Total Fee', 'Status', 'Payment Mode', 'Receipt No'
+      'S. No.', 'Student Name', 'Admission No', 'Roll No', 'Class', 'Section',
+      'Guardian Name', 'Mobile', 'Tuition Fee (₹)', 'Registration Fee (₹)',
+      'Admission Fee (₹)', 'Transport Fee (₹)', 'Net Total Scale (₹)',
+      'Total Paid (₹)', 'Pending Due (₹)', 'Status'
     ]
 
-    const rows = filteredRecords.map((r, idx) => [
+    const rows = filteredDirectoryStudents.map((s, idx) => [
       idx + 1,
-      `"${r.class}"`,
-      `"${r.section}"`,
-      `"${r.name}"`,
-      `"${r.admissionNo || ''}"`,
-      `"${r.reg}"`,
-      `"${r.adm}"`,
-      `"${r.classFee}"`,
-      `"${r.lib}"`,
-      `"${r.exam}"`,
-      `"${r.hostel}"`,
-      `"${r.trans}"`,
-      `"${r.extra}"`,
-      `"${r.fine}"`,
-      `"${r.pending}"`,
-      `"${r.total}"`,
-      `"${r.status}"`,
-      `"${r.paymentMode || ''}"`,
-      `"${r.receiptNo || ''}"`
+      `"${s.name}"`,
+      `"${s.admissionNo || ''}"`,
+      `"${s.rollNo || ''}"`,
+      `"${s.class}"`,
+      `"${s.section}"`,
+      `"${s.fatherName || ''}"`,
+      `"${s.mobile || ''}"`,
+      `"${s.classFee}"`,
+      `"${s.reg}"`,
+      `"${s.adm}"`,
+      `"${s.trans}"`,
+      `"${s.total}"`,
+      `"${s.paid}"`,
+      `"${s.pending}"`,
+      `"${s.status}"`
     ])
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n')
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n')
     const encodedUri = encodeURI(csvContent)
     const link = document.createElement('a')
     link.setAttribute('href', encodedUri)
-    link.setAttribute('download', `student_fee_collection_${activeTab.toLowerCase().replace(/\s+/g, '_')}.csv`)
+    link.setAttribute('download', `student_fee_directory_${filterYear}.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-    toast.success('Fee collection statement exported!')
+    toast.success('Student fee directory exported!')
+  }
+
+  const handleExportStatementCSV = () => {
+    if (!selectedStudent) return
+    const headers = [
+      'S. No.', 'Month & Period', 'Gross Fee (₹)', 'Discount (₹)', 'Net Due (₹)',
+      'Paid Amount (₹)', 'Pending Due (₹)', 'Due Date', 'Status', 'Payment Method', 'Receipt No', 'Payment Date'
+    ]
+
+    const rows = monthlyRecords.map((m, idx) => [
+      idx + 1,
+      `"${m.monthName}"`,
+      m.grossFee,
+      m.discount,
+      m.netFee,
+      m.paidAmount,
+      m.pendingAmount,
+      `"${m.dueDate}"`,
+      `"${m.status}"`,
+      `"${m.paymentMethod || ''}"`,
+      `"${m.receiptNo || ''}"`,
+      `"${m.paymentDate || ''}"`
+    ])
+
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n')
+    const encodedUri = encodeURI(csvContent)
+    const link = document.createElement('a')
+    link.setAttribute('href', encodedUri)
+    link.setAttribute('download', `fee_statement_${selectedStudent.name.replace(/\s+/g, '_')}_${filterYear}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    toast.success('Student monthly fee statement exported!')
   }
 
   return (
     <div className="flex flex-col gap-6 w-full pb-14 animate-in fade-in duration-300">
-      
-      {/* ── TOP HEADER ── */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl md:text-2xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <Wallet className="w-6 h-6 text-[#0f766e]" />
-              <span>Student Fee Collection</span>
-            </h1>
-            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
-              Live Collection Portal
-            </span>
-          </div>
-          <p className="text-xs text-slate-400 font-medium mt-1">
-            Collect, track and verify all configured student fees including admission, class, library, exam, transportation &amp; extra fees
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-[#0f766e] dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer"
-            title="Export fee collection data to CSV"
-          >
-            <Download className="w-4 h-4" />
-            <span>Export Report</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ── FEES MANAGEMENT OVERVIEW & METRICS ── */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 shadow-xs">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-lg font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
-            <span>Fees Management</span>
-            <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-500">
-              Session {filterYear}
-            </span>
-          </h2>
-          <div className="text-xs text-slate-400 font-semibold">
-            Total Students: <strong className="text-slate-700 dark:text-slate-200">{stats.totalStudents}</strong>
-          </div>
-        </div>
-        
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Chart Card */}
-          <div className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 flex flex-col shadow-xs bg-slate-50/40 dark:bg-slate-900/40">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="font-bold text-slate-800 dark:text-slate-200 text-sm">Fees Collection Trend</h3>
-                <span className="text-[11px] text-slate-400">Monthly collection summary &amp; milestones</span>
-              </div>
+      {/* ========================================================================= */}
+      {/* ── VIEW 1: ALL STUDENTS FEE DIRECTORY (!selectedStudent) ── */}
+      {/* ========================================================================= */}
+      {!selectedStudent ? (
+        <>
+          {/* HEADER */}
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-xs flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+            <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-black text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-200">
-                  Total Collected: ₹{stats.totalPaidSum.toLocaleString('en-IN')}/-
+                <h1 className="text-xl md:text-2xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                  <Wallet className="w-6 h-6 text-[#0f766e]" />
+                  <span>Student Fee Collection</span>
+                </h1>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                  Student Fee Directory
                 </span>
               </div>
+              <p className="text-xs text-slate-400 font-medium mt-1">
+                Select any student to view their complete academic session month-wise fee statement, head breakdown, and collection records
+              </p>
             </div>
-            
-            {/* SVG Interactive Chart */}
-            <div className="flex-1 relative min-h-[200px] w-full mt-2">
-              <div className="absolute inset-0 flex flex-col justify-between text-[9px] text-slate-400 font-semibold pb-6 pointer-events-none">
-                <div className="border-b border-slate-200/60 dark:border-slate-700/60 w-full flex items-center justify-between">
-                  <span className="-mt-2">₹75,000</span>
-                </div>
-                <div className="border-b border-slate-200/60 dark:border-slate-700/60 w-full flex items-center justify-between">
-                  <span className="-mt-2">₹50,000</span>
-                </div>
-                <div className="border-b border-slate-200/60 dark:border-slate-700/60 w-full flex items-center justify-between">
-                  <span className="-mt-2">₹25,000</span>
-                </div>
-                <div className="border-b border-slate-200/60 dark:border-slate-700/60 w-full flex items-center justify-between">
-                  <span className="-mt-2">₹0</span>
-                </div>
-              </div>
-              
-              {/* Chart Line & Area */}
-              <div className="absolute inset-0 ml-10 mb-6 overflow-hidden">
-                <svg viewBox="0 0 1000 200" preserveAspectRatio="none" className="w-full h-full">
-                  <defs>
-                    <linearGradient id="feeChartGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#0f766e" stopOpacity="0.35" />
-                      <stop offset="100%" stopColor="#0f766e" stopOpacity="0.02" />
-                    </linearGradient>
-                  </defs>
-                  
-                  {/* Highlight bar for current month */}
-                  <rect x="740" y="25" width="22" height="175" fill="#ccfbf1" rx="4" opacity="0.6" />
-                  
-                  {/* Path for area */}
-                  <path d="M0,140 Q60,110 120,115 T240,150 T360,80 T480,50 T600,125 T720,70 T840,40 T960,60 L1000,70 L1000,200 L0,200 Z" fill="url(#feeChartGradient)" />
-                  
-                  {/* Path for line */}
-                  <path d="M0,140 Q60,110 120,115 T240,150 T360,80 T480,50 T600,125 T720,70 T840,40 T960,60 L1000,70" fill="none" stroke="#0f766e" strokeWidth="3.5" />
-                  
-                  {/* Data points */}
-                  <circle cx="120" cy="115" r="4" fill="white" stroke="#0f766e" strokeWidth="2.5" />
-                  <circle cx="240" cy="150" r="4" fill="white" stroke="#0f766e" strokeWidth="2.5" />
-                  <circle cx="360" cy="80" r="4" fill="white" stroke="#0f766e" strokeWidth="2.5" />
-                  <circle cx="480" cy="50" r="4" fill="white" stroke="#0f766e" strokeWidth="2.5" />
-                  <circle cx="600" cy="125" r="4" fill="white" stroke="#0f766e" strokeWidth="2.5" />
-                  <circle cx="720" cy="70" r="4" fill="white" stroke="#0f766e" strokeWidth="2.5" />
-                  <circle cx="751" cy="40" r="6" fill="#0f766e" stroke="white" strokeWidth="2.5" />
-                  <circle cx="840" cy="40" r="4" fill="white" stroke="#0f766e" strokeWidth="2.5" />
-                  <circle cx="960" cy="60" r="4" fill="white" stroke="#0f766e" strokeWidth="2.5" />
-                </svg>
-              </div>
 
-              {/* X Axis Labels */}
-              <div className="absolute bottom-0 left-10 right-0 flex justify-between text-[10px] text-slate-400 font-bold">
-                <span>Jan</span>
-                <span>Feb</span>
-                <span>Mar</span>
-                <span>Apr</span>
-                <span>May</span>
-                <span>Jun</span>
-                <span>Jul</span>
-                <span>Aug</span>
-                <span>Sep</span>
-                <span className="text-teal-700 font-black">Nov (Cur)</span>
-                <span>Dec</span>
+            {/* Quick Actions */}
+            <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+              <button
+                type="button"
+                onClick={loadFeeDirectory}
+                className="px-4 py-2 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-[#0f766e] dark:text-teal-300 font-black text-xs hover:bg-teal-100 transition-colors flex items-center gap-2 cursor-pointer shadow-2xs"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                <span>Sync &amp; Refresh Fees</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportDirectoryCSV}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-[#0f766e] dark:text-teal-300 bg-white dark:bg-slate-800 hover:bg-slate-50 text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                title="Export Student Fee Directory CSV"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export Directory (CSV)</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 3 SUMMARY KPI METRIC BOXES */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* BOX 1: TOTAL ACTIVE STUDENTS */}
+            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-xs flex items-center justify-between group hover:border-indigo-500/40 transition-all">
+              <div className="space-y-1">
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
+                  TOTAL ENROLLED STUDENTS
+                </span>
+                <div className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                  {directoryStats.totalStudents} Students
+                </div>
+                <p className="text-[11px] text-slate-400 font-semibold">
+                  {directoryStats.paidCount} Fully Paid &bull; {directoryStats.pendingCount} Pending Dues
+                </p>
+              </div>
+              <div className="w-13 h-13 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold shadow-2xs group-hover:scale-105 transition-transform">
+                <GraduationCap className="w-6 h-6" />
+              </div>
+            </div>
+
+            {/* BOX 2: TOTAL COMBINED ANNUAL FEE SCALE */}
+            <div className="bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800/60 rounded-2xl p-5 shadow-xs flex items-center justify-between group hover:border-teal-500 transition-all">
+              <div className="space-y-1">
+                <span className="text-[11px] font-black uppercase tracking-wider text-[#0f766e] dark:text-teal-300 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-teal-500"></span>
+                  ANNUAL FEE BUDGET
+                </span>
+                <div className="text-2xl md:text-3xl font-black text-[#0f766e] dark:text-teal-300 tracking-tight">
+                  ₹{directoryStats.totalCombinedBudget.toLocaleString('en-IN')}/-
+                </div>
+                <p className="text-[11px] text-slate-400 font-semibold">
+                  Combined session scale across all classes
+                </p>
+              </div>
+              <div className="w-13 h-13 rounded-2xl bg-teal-50 dark:bg-teal-950/50 text-[#0f766e] dark:text-teal-300 flex items-center justify-center font-bold shadow-2xs group-hover:scale-105 transition-transform">
+                <Wallet className="w-6 h-6" />
+              </div>
+            </div>
+
+            {/* BOX 3: CURRENT MONTH COLLECTION (NOV 2026) */}
+            <div className="bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-5 shadow-xs flex items-center justify-between group hover:border-amber-500 transition-all">
+              <div className="space-y-1">
+                <span className="text-[11px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                  CURRENT MONTH (November 2026)
+                </span>
+                <div className="text-2xl md:text-3xl font-black text-amber-700 dark:text-amber-300 tracking-tight">
+                  ₹{directoryStats.currentMonthCollected.toLocaleString('en-IN')}/-
+                </div>
+                <p className="text-[11px] text-slate-400 font-semibold">
+                  ₹{directoryStats.currentMonthPending.toLocaleString('en-IN')}/- Awaiting Collection
+                </p>
+              </div>
+              <div className="w-13 h-13 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold shadow-2xs group-hover:scale-105 transition-transform">
+                <Clock className="w-6 h-6" />
               </div>
             </div>
           </div>
 
-          {/* Fee Status Card */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-700 p-5 flex flex-col justify-between shadow-xs bg-slate-50/40 dark:bg-slate-900/40 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-700">
-              <div>
-                <h3 className="font-bold text-slate-800 dark:text-slate-200 text-sm">Fee Collection Status</h3>
-                <span className="text-[11px] text-slate-400">Total student dues &amp; compliance</span>
-              </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
-                {stats.totalStudents} Enrolled
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-3 flex-1 justify-center">
-              {/* Paid Box */}
-              <div className="flex items-center justify-between p-3.5 rounded-xl border border-emerald-200/70 bg-white dark:bg-slate-800 shadow-2xs">
-                <div>
-                  <span className="text-xl font-black text-slate-800 dark:text-slate-100">
-                    {stats.paidCount} Students
-                  </span>
-                  <div className="text-[10px] text-emerald-600 font-bold mt-0.5">
-                    ₹{stats.totalPaidSum.toLocaleString('en-IN')}/- collected
-                  </div>
-                </div>
-                <span className="px-3 py-1 rounded-full text-[10px] font-black text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 flex items-center gap-1.5 uppercase tracking-wider">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div> Paid
-                </span>
-              </div>
-
-              {/* Pending Box */}
-              <div className="flex items-center justify-between p-3.5 rounded-xl border border-amber-200/70 bg-white dark:bg-slate-800 shadow-2xs">
-                <div>
-                  <span className="text-xl font-black text-slate-800 dark:text-slate-100">
-                    {stats.pendingCount} Students
-                  </span>
-                  <div className="text-[10px] text-amber-600 font-bold mt-0.5">
-                    ₹{stats.totalPendingSum.toLocaleString('en-IN')}/- awaiting
-                  </div>
-                </div>
-                <span className="px-3 py-1 rounded-full text-[10px] font-black text-amber-600 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 flex items-center gap-1.5 uppercase tracking-wider">
-                  <div className="w-1.5 h-1.5 rounded-full bg-amber-400"></div> Pending
-                </span>
-              </div>
-
-              {/* Overdue Box */}
-              <div className="flex items-center justify-between p-3.5 rounded-xl border border-rose-200/70 bg-white dark:bg-slate-800 shadow-2xs">
-                <div>
-                  <span className="text-xl font-black text-slate-800 dark:text-slate-100">
-                    {stats.overdueCount} Students
-                  </span>
-                  <div className="text-[10px] text-rose-500 font-bold mt-0.5">
-                    Immediate reminder required
-                  </div>
-                </div>
-                <span className="px-3 py-1 rounded-full text-[10px] font-black text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 flex items-center gap-1.5 uppercase tracking-wider">
-                  <div className="w-1.5 h-1.5 rounded-full bg-rose-500"></div> Overdue
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── TABLE SECTION: ALL FEE COLLECTION DATA ACCORDING TO STUDENT FEE ── */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 shadow-xs space-y-5">
-        
-        {/* Title & Search / Action Row */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-base md:text-lg font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <span>All Fee Collection Data</span>
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-teal-50 text-[#0f766e] border border-teal-200">
-                {filteredRecords.length} Students
-              </span>
-            </h2>
-            <p className="text-xs text-slate-400 font-medium mt-0.5">
-              Live student fees breakdown: Registration, Admission, Class, Library, Exam, Hostel, Transport, Extra &amp; Fine
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input 
-                type="text" 
+          {/* SEARCH & FILTER BAR */}
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
+            {/* Search Input */}
+            <div className="relative w-full lg:w-80">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search by student, Admission No, Roll No..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Search by Name, Class, Roll No..." 
-                className="pl-9 pr-4 py-2 w-64 border border-slate-200 dark:border-slate-600 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 font-semibold"
+                className="w-full pl-10 pr-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold outline-none focus:border-teal-500 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors"
               />
             </div>
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-bold"
-                title="Clear search"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        </div>
 
-        {/* Tabs and Filters Row */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-t border-b border-slate-100 dark:border-slate-700 py-3">
-          {/* Dynamic Tabs */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setActiveTab('All Fee Data')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                activeTab === 'All Fee Data'
-                  ? 'bg-fuchsia-100 dark:bg-fuchsia-950/50 text-fuchsia-800 dark:text-fuchsia-200 border-fuchsia-300 font-black shadow-2xs'
-                  : 'bg-fuchsia-50/50 dark:bg-fuchsia-950/20 text-fuchsia-600 border-fuchsia-100 hover:bg-fuchsia-100'
-              }`}
-            >
-              <span>All Fee Data</span>
-              <span className="bg-white dark:bg-slate-800 text-fuchsia-700 dark:text-fuchsia-300 px-2 py-0.5 rounded-md text-[10px] font-black border border-fuchsia-200">
-                {String(feeRecords.length).padStart(2, '0')}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('Paid Student')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                activeTab === 'Paid Student'
-                  ? 'bg-blue-100 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border-blue-300 font-black shadow-2xs'
-                  : 'bg-blue-50/50 dark:bg-blue-950/20 text-blue-600 border-blue-100 hover:bg-blue-100'
-              }`}
-            >
-              <span>Paid Student</span>
-              <span className="bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-md text-[10px] font-black border border-blue-200">
-                {stats.paidCount}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('Pending Student')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                activeTab === 'Pending Student'
-                  ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 border-rose-300 font-black shadow-2xs'
-                  : 'bg-rose-50/50 dark:bg-rose-950/20 text-rose-600 border-rose-100 hover:bg-rose-100'
-              }`}
-            >
-              <span>Pending Student</span>
-              <span className="bg-white dark:bg-slate-800 text-rose-700 dark:text-rose-300 px-2 py-0.5 rounded-md text-[10px] font-black border border-rose-200">
-                {stats.pendingCount}
-              </span>
-            </button>
-          </div>
-
-          {/* Academic Year, Class, Section Dropdowns */}
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <select
-              value={filterYear}
-              onChange={e => setFilterYear(e.target.value)}
-              className="border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold outline-none cursor-pointer"
-            >
-              <option value="2025-26">2025-26</option>
-              <option value="2024-25">2024-25</option>
-            </select>
-
-            <select
-              value={filterClass}
-              onChange={e => setFilterClass(e.target.value)}
-              className="border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold outline-none cursor-pointer"
-            >
-              <option value="All">All Classes</option>
-              {classList.map(cls => (
-                <option key={cls} value={cls}>{cls}</option>
-              ))}
-            </select>
-
-            <select
-              value={filterSection}
-              onChange={e => setFilterSection(e.target.value)}
-              className="border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold outline-none cursor-pointer"
-            >
-              <option value="All">All Sections</option>
-              <option value="A">Section A</option>
-              <option value="B">Section B</option>
-              <option value="C">Section C</option>
-            </select>
-
-            {(filterClass !== 'All' || filterSection !== 'All' || searchQuery) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setFilterClass('All')
-                  setFilterSection('All')
-                  setSearchQuery('')
-                }}
-                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                title="Reset filters"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* ── COMPLETE STUDENT FEE TABLE (ALL STUDENT FEE HEADS) ── */}
-        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 relative no-scrollbar">
-          <table className="w-full text-[11px] text-center border-collapse whitespace-nowrap">
-            <thead className="bg-slate-900 text-white font-black border-b border-slate-700 uppercase tracking-wider">
-              <tr>
-                <th className="px-3 py-3.5 text-left w-12">S. No.</th>
-                <th className="px-3 py-3.5">Class</th>
-                <th className="px-3 py-3.5">Section</th>
-                <th className="px-4 py-3.5 text-left">Student Name</th>
-                <th className="px-3 py-3.5">Registration Fee</th>
-                <th className="px-3 py-3.5">Admission Fee</th>
-                <th className="px-3 py-3.5">Class Fee</th>
-                <th className="px-3 py-3.5">Library Fee</th>
-                <th className="px-3 py-3.5">Exam Fee</th>
-                <th className="px-3 py-3.5">Hostel Fee</th>
-                <th className="px-3 py-3.5">Transport Fee</th>
-                <th className="px-3 py-3.5">Extra Fee</th>
-                <th className="px-3 py-3.5 text-rose-300">Fine</th>
-                <th className="px-3 py-3.5 text-amber-300 bg-amber-950/20 font-black">Pending Fee</th>
-                <th className="px-3 py-3.5 text-teal-300 bg-teal-950/20 font-black">Total Fee</th>
-                <th className="px-3 py-3.5">Status</th>
-                <th className="px-3 py-3.5">Receipt</th>
-                <th className="px-3 py-3.5">Collect Fee</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60 font-semibold text-slate-700 dark:text-slate-200">
-              {loading ? (
-                <tr>
-                  <td colSpan={18} className="py-12 text-center text-slate-400 font-bold">
-                    Loading student fee collection data...
-                  </td>
-                </tr>
-              ) : filteredRecords.length === 0 ? (
-                <tr>
-                  <td colSpan={18} className="py-12 text-center text-slate-400 font-semibold">
-                    No student fee records found matching the active filters.
-                  </td>
-                </tr>
-              ) : (
-                filteredRecords.map((student, i) => (
-                  <tr 
-                    key={student.id} 
-                    className="hover:bg-slate-50/80 dark:hover:bg-slate-750 transition-colors"
+            {/* Filter Tabs & Dropdowns */}
+            <div className="flex flex-wrap items-center gap-2.5 justify-start lg:justify-end">
+              {/* Dynamic Tabs */}
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { id: 'All Fee Data', label: 'All Students', count: feeRecords.length, color: 'border-fuchsia-200 bg-fuchsia-50/30 text-fuchsia-700' },
+                  { id: 'Paid Student', label: 'Paid', count: directoryStats.paidCount, color: 'border-emerald-200 bg-emerald-50/30 text-emerald-700' },
+                  { id: 'Pending Student', label: 'Pending Dues', count: directoryStats.pendingCount, color: 'border-rose-200 bg-rose-50/30 text-rose-700' }
+                ] as const).map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id as any)}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-black tracking-wide transition-all cursor-pointer ${
+                      activeTab === tab.id
+                        ? tab.color
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 hover:bg-slate-50'
+                    }`}
                   >
-                    <td className="px-3 py-3.5 text-slate-400 font-medium text-left">{i + 1}.</td>
-                    <td className="px-3 py-3.5 text-slate-700 dark:text-slate-300 font-bold">{student.class}</td>
-                    <td className="px-3 py-3.5 text-slate-600 dark:text-slate-400">{student.section}</td>
-                    <td className="px-4 py-3.5 text-left">
-                      <div className="font-black text-slate-900 dark:text-slate-100 text-xs">
-                        {student.name}
-                      </div>
-                      <div className="text-[10px] text-slate-400 font-medium">
-                        ID: {student.admissionNo || student.rollNo || `ADM-${i + 101}`}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3.5 text-slate-700 dark:text-slate-300 font-bold">
-                      <div>
-                        <span>{student.reg}</span>
-                        {student.regDiscount > 0 && (
-                          <span className="block text-[9px] text-emerald-600 font-bold">
-                            (-₹{student.regDiscount})
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3.5 text-slate-700 dark:text-slate-300 font-bold">
-                      <div>
-                        <span>{student.adm}</span>
-                        {student.admDiscount > 0 && (
-                          <span className="block text-[9px] text-emerald-600 font-bold">
-                            (-₹{student.admDiscount})
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3.5 text-slate-700 dark:text-slate-300 font-bold">
-                      <div>
-                        <span>{student.classFee}</span>
-                        {student.classFeeDiscount > 0 && (
-                          <span className="block text-[9px] text-emerald-600 font-bold">
-                            (-₹{student.classFeeDiscount})
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3.5 text-slate-600 dark:text-slate-300">{student.lib}</td>
-                    <td className="px-3 py-3.5 text-slate-600 dark:text-slate-300">{student.exam}</td>
-                    <td className="px-3 py-3.5 text-slate-600 dark:text-slate-300">{student.hostel || '0/-'}</td>
-                    <td className="px-3 py-3.5 text-slate-700 dark:text-slate-300 font-bold">
-                      <div>
-                        <span>{student.trans || '0/-'}</span>
-                        {student.transDiscount > 0 && (
-                          <span className="block text-[9px] text-emerald-600 font-bold">
-                            (-₹{student.transDiscount})
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3.5 text-slate-600 dark:text-slate-300">{student.extra || '0/-'}</td>
-                    <td className="px-3 py-3.5 text-rose-600 font-bold">{student.fine || '0/-'}</td>
-                    
-                    {/* Pending Fee */}
-                    <td className="px-3 py-3.5 text-amber-600 dark:text-amber-400 font-black bg-amber-50/30 dark:bg-amber-950/10">
-                      {student.pending}
-                    </td>
+                    <span>{tab.label}</span>
+                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
+                      activeTab === tab.id ? 'bg-[#0f766e] text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}>
+                      {tab.count.toString().padStart(2, '0')}
+                    </span>
+                  </button>
+                ))}
+              </div>
 
-                    {/* Total Fee */}
-                    <td className="px-3 py-3.5 text-teal-700 dark:text-teal-300 font-black bg-teal-50/30 dark:bg-teal-950/10">
-                      <div>
-                        <span>{student.total}</span>
-                        {student.totalDiscountNum > 0 && (
-                          <span className="block text-[9px] text-emerald-600 font-bold">
-                            Saved ₹{student.totalDiscountNum}
-                          </span>
-                        )}
-                      </div>
-                    </td>
+              {/* Dropdowns */}
+              <select
+                value={filterYear}
+                onChange={e => setFilterYear(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500 cursor-pointer"
+              >
+                <option value="2025-26">2025-26</option>
+                <option value="2026-27">2026-27</option>
+              </select>
 
-                    {/* Status Badge */}
-                    <td className="px-3 py-3.5">
-                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider inline-block ${
-                        student.status === 'Paid'
-                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200'
-                          : student.status === 'Partial'
-                          ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200'
-                          : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200'
-                      }`}>
-                        ● {student.status}
-                      </span>
-                    </td>
+              <select
+                value={filterClass}
+                onChange={e => setFilterClass(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500 cursor-pointer"
+              >
+                <option value="All">All Classes</option>
+                {classList.map(cls => (
+                  <option key={cls} value={cls}>{cls}</option>
+                ))}
+              </select>
 
-                    {/* Receipt Button */}
-                    <td className="px-3 py-3.5">
-                      {student.status === 'Paid' || parseAmt(student.paid) > 0 ? (
-                        <button 
-                          type="button"
-                          onClick={() => setSelectedRecordForReceipt(student)}
-                          className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-[#0f766e] dark:text-teal-300 hover:bg-teal-100 font-bold text-[11px] border border-teal-200 dark:border-teal-800 transition-colors inline-flex items-center gap-1 cursor-pointer"
-                          title="View & Print Full Receipt"
-                        >
-                          <Receipt className="w-3.5 h-3.5" />
-                          <span>Receipt</span>
-                        </button>
-                      ) : (
-                        <span className="text-slate-300 font-bold">-</span>
-                      )}
-                    </td>
+              <select
+                value={filterSection}
+                onChange={e => setFilterSection(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500 cursor-pointer"
+              >
+                <option value="All">All Sections</option>
+                <option value="A">Section A</option>
+                <option value="B">Section B</option>
+                <option value="C">Section C</option>
+              </select>
 
-                    {/* Payment / Collect Fee Action */}
-                    <td className="px-3 py-3.5">
-                      {student.status === 'Paid' ? (
-                        <div className="flex items-center justify-center gap-1.5">
-                          <span className="text-emerald-600 font-black text-xs inline-flex items-center gap-1">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                            <span>Paid ✓</span>
-                          </span>
-                          <button 
-                            type="button"
-                            onClick={() => handleOpenPayModal(student)}
-                            className="px-2 py-0.5 rounded-md text-[10px] font-bold text-[#0f766e] hover:bg-teal-50 border border-teal-200 cursor-pointer"
-                            title="Collect Advance / Next Month Fee"
-                          >
-                            + Advance
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleResetPayment(student)}
-                            className="p-1 rounded-md text-rose-500 hover:bg-rose-50 border border-rose-200 cursor-pointer"
-                            title="Void Payment & Reset to Unpaid"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button 
-                            type="button"
-                            onClick={() => handleOpenPayModal(student)}
-                            className="px-3 py-1.5 rounded-lg bg-[#0f766e] hover:bg-teal-700 text-white font-black text-[10px] uppercase tracking-wider transition-all inline-flex items-center gap-1 shadow-2xs cursor-pointer"
-                          >
-                            <span>{student.status === 'Partial' ? 'Pay Due' : 'Collect Fee'}</span>
-                            <ArrowRight className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteFeeRecord(student)}
-                            className="p-1.5 rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                            title="Remove Record"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))
+              {(filterClass !== 'All' || filterSection !== 'All' || searchQuery) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterClass('All')
+                    setFilterSection('All')
+                    setSearchQuery('')
+                  }}
+                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  title="Reset filters"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
               )}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          </div>
 
-        {/* Pagination Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-500 pt-2">
-          <span>Showing 1 to {filteredRecords.length} of {feeRecords.length} student fee records</span>
-          <div className="flex items-center gap-1">
-            <button className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:bg-slate-100 cursor-pointer"><ChevronsLeft className="w-3.5 h-3.5" /></button>
-            <button className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:bg-slate-100 cursor-pointer"><ChevronLeft className="w-3.5 h-3.5" /></button>
-            <button className="w-7 h-7 rounded-lg bg-[#0f766e] text-white font-black text-xs shadow-xs">1</button>
-            <button className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:bg-slate-100 cursor-pointer"><ChevronRight className="w-3.5 h-3.5" /></button>
-            <button className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:bg-slate-100 cursor-pointer"><ChevronsRight className="w-3.5 h-3.5" /></button>
+          {/* ── CLEAN STUDENTS DIRECTORY TABLE (WITH PAY BUTTON OPENING VIEW 2) ── */}
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 md:p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm md:text-base font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                  <span>Enrolled Students Fee Directory</span>
+                  <span className="text-xs font-bold px-2 py-0.5 rounded bg-teal-50 text-[#0f766e] border border-teal-200">
+                    {filteredDirectoryStudents.length} Students
+                  </span>
+                </h2>
+                <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
+                  Click the <span className="font-bold text-[#0f766e]">Pay</span> button to view student whole fee detail month-wise, breakdown of all fees, and collection records
+                </p>
+              </div>
+              <span className="text-xs text-slate-400 font-bold">
+                Showing {filteredDirectoryStudents.length} of {feeRecords.length} students
+              </span>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 font-semibold no-scrollbar">
+              <table className="w-full text-xs text-center border-collapse">
+                <thead className="bg-slate-50 dark:bg-slate-900 font-black text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                  <tr>
+                    <th className="px-3 py-4 w-12">S. No.</th>
+                    <th className="px-4 py-4 text-left">Student Profile</th>
+                    <th className="px-4 py-4 text-left">Class &amp; Section</th>
+                    <th className="px-4 py-4 text-left">Guardian &amp; Contact</th>
+                    <th className="px-4 py-4 text-left">Basic Fee Detail</th>
+                    <th className="px-4 py-4 text-right">Pending Fee</th>
+                    <th className="px-4 py-4">Status</th>
+                    <th className="px-4 py-4 w-44">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan={8} className="py-12 text-center text-slate-400 font-bold">
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <RefreshCw className="w-5 h-5 animate-spin text-[#0f766e]" />
+                          <span>Loading student fee directory...</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : filteredDirectoryStudents.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-12 text-center text-slate-400 font-bold">
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <span>No students match the selected filters.</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('All Fee Data')
+                              setFilterClass('All')
+                              setFilterSection('All')
+                              setSearchQuery('')
+                            }}
+                            className="text-xs text-[#0f766e] underline font-bold cursor-pointer"
+                          >
+                            Reset all filters
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredDirectoryStudents.map((student, idx) => (
+                      <tr
+                        key={student.id}
+                        className="border-b border-slate-100 dark:border-slate-700/60 hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors"
+                      >
+                        {/* S.No */}
+                        <td className="px-3 py-4 font-black text-slate-400 text-[11px]">
+                          {idx + 1}
+                        </td>
+
+                        {/* Student Profile Info */}
+                        <td className="px-4 py-4 text-left">
+                          <div className="flex items-center gap-3">
+                            <div
+                              onClick={() => handleOpenStudentFees(student)}
+                              className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white font-black text-xs flex items-center justify-center shadow-xs shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+                            >
+                              {(student.name || 'Student').split(' ').map(n => n ? n[0] : '').join('').slice(0, 2).toUpperCase() || 'ST'}
+                            </div>
+                            <div>
+                              <div
+                                className="font-black text-slate-900 dark:text-white text-xs hover:text-[#0f766e] cursor-pointer"
+                                onClick={() => handleOpenStudentFees(student)}
+                              >
+                                {student.name}
+                              </div>
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600">
+                                  {student.admissionNo || 'N/A'}
+                                </span>
+                                <span className="text-[10px] text-slate-400">
+                                  Roll: #{student.rollNo || '01'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Class & Section */}
+                        <td className="px-4 py-4 text-left">
+                          <div className="inline-flex flex-col items-start gap-0.5">
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                              {student.class}
+                            </span>
+                            <span className="text-[10px] text-slate-400 font-semibold">
+                              {student.section}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* Guardian & Contact */}
+                        <td className="px-4 py-4 text-left">
+                          <div className="space-y-0.5">
+                            <div className="font-bold text-slate-700 dark:text-slate-200 text-[11px] flex items-center gap-1">
+                              <User className="w-3 h-3 text-slate-400" />
+                              <span>{student.fatherName || 'Parent / Guardian'}</span>
+                            </div>
+                            <div className="text-[10px] text-slate-400 font-medium flex items-center gap-1">
+                              <Phone className="w-3 h-3 text-teal-600" />
+                              <span>{student.mobile || 'No contact'}</span>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Basic Fee Detail */}
+                        <td className="px-4 py-4 text-left">
+                          <div className="space-y-0.5">
+                            <div className="font-black text-slate-900 dark:text-white text-xs">
+                              {student.total}
+                              <span className="text-[10px] font-normal text-slate-400 ml-1">total scale</span>
+                            </div>
+                            <div className="text-[10px] text-slate-400 font-medium flex items-center gap-1.5">
+                              <span>Class: {student.classFee}</span>
+                              <span>&bull;</span>
+                              <span>Trans: {student.trans}</span>
+                            </div>
+                            {student.totalDiscountNum > 0 && (
+                              <div className="text-[9px] font-black text-emerald-600 flex items-center gap-1">
+                                <Tag className="w-2.5 h-2.5" />
+                                <span>Saved ₹{student.totalDiscountNum} Promo</span>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Pending Fee */}
+                        <td className="px-4 py-4 text-right">
+                          <div className={`font-black text-xs ${
+                            parseAmt(student.pending) > 0
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}>
+                            {student.pending}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            Paid: {student.paid}
+                          </div>
+                        </td>
+
+                        {/* Status */}
+                        <td className="px-4 py-4">
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider inline-block ${
+                            student.status === 'Paid'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200'
+                              : student.status === 'Partial'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200'
+                              : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200'
+                          }`}>
+                            ● {student.status}
+                          </span>
+                        </td>
+
+                        {/* Action: Pay Button */}
+                        <td className="px-4 py-4">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenStudentFees(student)}
+                              className="px-4 py-2 rounded-xl bg-[#0f766e] text-white font-black text-xs hover:bg-teal-700 transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer hover:shadow-md group"
+                              title={`Pay fee and view monthly schedule for ${student.name}`}
+                            >
+                              <CreditCard className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
+                              <span>Pay</span>
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+
+                            {/* Quick Receipt if any payment made */}
+                            {(student.status === 'Paid' || parseAmt(student.paid) > 0) && (
+                              <button
+                                type="button"
+                                onClick={() => setReceiptRecord(student)}
+                                className="p-2 rounded-xl border border-teal-200 dark:border-teal-800 text-[#0f766e] dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/50 cursor-pointer"
+                                title="Print Latest Fee Receipt"
+                              >
+                                <Receipt className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination / Count Bar */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-500 pt-2">
+              <span>Showing 1 to {filteredDirectoryStudents.length} of {feeRecords.length} student records</span>
+              <div className="flex items-center gap-1">
+                <button className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:bg-slate-100 cursor-pointer"><ChevronsLeft className="w-3.5 h-3.5" /></button>
+                <button className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:bg-slate-100 cursor-pointer"><ChevronLeft className="w-3.5 h-3.5" /></button>
+                <button className="w-7 h-7 rounded-lg bg-[#0f766e] text-white font-black text-xs shadow-xs">1</button>
+                <button className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:bg-slate-100 cursor-pointer"><ChevronRight className="w-3.5 h-3.5" /></button>
+                <button className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:bg-slate-100 cursor-pointer"><ChevronsRight className="w-3.5 h-3.5" /></button>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        /* ========================================================================= */
+        /* ── VIEW 2: FULL STUDENT MONTH-WISE STATEMENT & COLLECTION PORTAL ── */
+        /* ========================================================================= */
+        <div className="space-y-6 animate-in fade-in duration-300">
+          
+          {/* TOP NAVIGATION & STUDENT PROFILE BANNER */}
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 md:p-6 shadow-xs space-y-4">
+            
+            {/* Top Bar with Back Button */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+              <button
+                type="button"
+                onClick={handleBackToDirectory}
+                className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-[#0f766e]" />
+                <span>Back to All Students</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHistoryStudent(selectedStudent)}
+                  className="px-3.5 py-1.5 rounded-xl border border-teal-200 dark:border-teal-800 text-[#0f766e] dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="View complete transaction history & receipts for this student"
+                >
+                  <Receipt className="w-3.5 h-3.5" />
+                  <span>Transaction History</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportStatementCSV}
+                  className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[#0f766e] hover:bg-teal-50 dark:hover:bg-teal-950/40 text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="Export full year statement to CSV"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export Statement (CSV)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleOpenStudentFees(selectedStudent)}
+                  className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                  title="Refresh records"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingMonthly ? 'animate-spin text-[#0f766e]' : ''}`} />
+                </button>
+              </div>
+            </div>
+
+            {/* Student Profile Card Header */}
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white font-black text-xl flex items-center justify-center shadow-md shrink-0">
+                  {(selectedStudent.name || 'Student').split(' ').map(n => n ? n[0] : '').join('').slice(0, 2).toUpperCase() || 'ST'}
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg md:text-xl font-black text-slate-900 dark:text-white">
+                      {selectedStudent.name}
+                    </h2>
+                    <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200">
+                      {selectedStudent.class} &bull; {selectedStudent.section}
+                    </span>
+                    <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600">
+                      ADM: {selectedStudent.admissionNo || 'N/A'}
+                    </span>
+                    <span className="text-xs font-bold px-2 py-0.5 rounded bg-teal-50 text-[#0f766e] border border-teal-200">
+                      Roll: #{selectedStudent.rollNo || '01'}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400 font-medium mt-1.5">
+                    <span className="flex items-center gap-1">
+                      <User className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Father: <strong className="text-slate-700 dark:text-slate-200">{selectedStudent.fatherName || 'Guardian'}</strong></span>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Phone className="w-3.5 h-3.5 text-teal-600" />
+                      <span>{selectedStudent.mobile || 'No Phone'}</span>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>Session: <strong className="text-slate-700 dark:text-slate-200">{filterYear}</strong></span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Side Quick Numbers */}
+              <div className="flex items-center gap-4 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-2xl border border-slate-100 dark:border-slate-700">
+                <div className="text-right">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                    TOTAL NET ANNUAL SCALE
+                  </span>
+                  <div className="text-base font-black text-slate-900 dark:text-white">
+                    {selectedStudent.total}
+                  </div>
+                  {selectedStudent.totalDiscountNum > 0 && (
+                    <span className="text-[10px] font-black text-emerald-600 flex items-center justify-end gap-1">
+                      <Tag className="w-2.5 h-2.5" />
+                      <span>Saved ₹{selectedStudent.totalDiscountNum} Promo</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* ── STUDENT FEE STRUCTURE BREAKDOWN CARD (LIKE PAYROLL SALARY BREAKDOWN) ── */}
+            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/80">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Coins className="w-4 h-4 text-[#0f766e]" />
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    Fee Structure Breakdown &amp; Applicable Heads
+                  </span>
+                </div>
+                <span className="text-[10px] text-slate-400 font-bold">
+                  Verified fees &amp; scholarship concessions configured for this student
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-center">
+                {/* Tuition / Class Fee */}
+                <div className="bg-slate-50 dark:bg-slate-900/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Tuition / Class</span>
+                  <span className="text-xs font-black text-slate-800 dark:text-slate-100 block mt-0.5">{selectedStudent.classFee}</span>
+                  <span className="text-[9px] text-slate-400 font-medium">Monthly</span>
+                </div>
+
+                {/* Registration Fee */}
+                <div className="bg-slate-50 dark:bg-slate-900/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Registration</span>
+                  <span className="text-xs font-black text-slate-800 dark:text-slate-100 block mt-0.5">{selectedStudent.reg}</span>
+                  <span className="text-[9px] text-slate-400 font-medium">One-time</span>
+                </div>
+
+                {/* Admission Fee */}
+                <div className="bg-slate-50 dark:bg-slate-900/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Admission</span>
+                  <span className="text-xs font-black text-slate-800 dark:text-slate-100 block mt-0.5">{selectedStudent.adm}</span>
+                  <span className="text-[9px] text-slate-400 font-medium">One-time</span>
+                </div>
+
+                {/* Transportation Fee */}
+                <div className="bg-slate-50 dark:bg-slate-900/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Transport</span>
+                  <span className="text-xs font-black text-slate-800 dark:text-slate-100 block mt-0.5">{selectedStudent.trans}</span>
+                  <span className="text-[9px] text-slate-400 font-medium">{parseAmt(selectedStudent.trans) > 0 ? 'Bus Opted' : 'N/A'}</span>
+                </div>
+
+                {/* Library Fee */}
+                <div className="bg-slate-50 dark:bg-slate-900/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Library Fee</span>
+                  <span className="text-xs font-black text-slate-800 dark:text-slate-100 block mt-0.5">{selectedStudent.lib}</span>
+                  <span className="text-[9px] text-slate-400 font-medium">Annual</span>
+                </div>
+
+                {/* Exam Fee */}
+                <div className="bg-slate-50 dark:bg-slate-900/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Exam Fee</span>
+                  <span className="text-xs font-black text-slate-800 dark:text-slate-100 block mt-0.5">{selectedStudent.exam}</span>
+                  <span className="text-[9px] text-slate-400 font-medium">Term Exams</span>
+                </div>
+
+                {/* Hostel Fee */}
+                <div className="bg-slate-50 dark:bg-slate-900/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Hostel</span>
+                  <span className="text-xs font-black text-slate-800 dark:text-slate-100 block mt-0.5">{selectedStudent.hostel}</span>
+                  <span className="text-[9px] text-slate-400 font-medium">{parseAmt(selectedStudent.hostel) > 0 ? 'Boarder' : 'Day Scholar'}</span>
+                </div>
+
+                {/* Concession Savings */}
+                <div className="bg-emerald-50 dark:bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800">
+                  <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 uppercase block">Concessions</span>
+                  <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 block mt-0.5">
+                    {selectedStudent.totalDiscountNum > 0 ? `-₹${selectedStudent.totalDiscountNum}` : '₹0/-'}
+                  </span>
+                  <span className="text-[9px] text-emerald-600 font-semibold">Scholarship</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          {/* 4 SUMMARY KPI CARDS FOR THIS STUDENT */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Box 1: Scheduled Dues */}
+            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-black uppercase text-slate-400 flex items-center gap-1">
+                <Coins className="w-3.5 h-3.5 text-indigo-500" />
+                TOTAL SCHEDULED DUES
+              </span>
+              <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
+                ₹{studentStatementSummary.totalNetScheduled.toLocaleString('en-IN')}/-
+              </div>
+              <span className="text-[10px] text-slate-400 font-medium">
+                Gross: ₹{studentStatementSummary.totalGross.toLocaleString('en-IN')} (12 Months)
+              </span>
+            </div>
+
+            {/* Box 2: Total Collected */}
+            <div className="bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-black uppercase text-emerald-600 flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                TOTAL COLLECTED (PAID)
+              </span>
+              <div className="text-xl font-black text-emerald-700 dark:text-emerald-300 mt-1">
+                ₹{studentStatementSummary.totalPaid.toLocaleString('en-IN')}/-
+              </div>
+              <span className="text-[10px] text-slate-400 font-medium">
+                {studentStatementSummary.paidMonthsCount} Months Fully Settled
+              </span>
+            </div>
+
+            {/* Box 3: Total Pending */}
+            <div className="bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-black uppercase text-amber-600 flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5" />
+                TOTAL PENDING (DUE)
+              </span>
+              <div className="text-xl font-black text-amber-700 dark:text-amber-300 mt-1">
+                ₹{studentStatementSummary.totalPending.toLocaleString('en-IN')}/-
+              </div>
+              <span className="text-[10px] text-slate-400 font-medium">
+                {studentStatementSummary.unpaidMonthsCount + studentStatementSummary.partialMonthsCount} Months Awaiting Settlement
+              </span>
+            </div>
+
+            {/* Box 4: Concessions / Discounts */}
+            <div className="bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800 rounded-2xl p-4 shadow-xs">
+              <span className="text-[10px] font-black uppercase text-teal-600 flex items-center gap-1">
+                <Tag className="w-3.5 h-3.5" />
+                TOTAL CONCESSION / SAVINGS
+              </span>
+              <div className="text-xl font-black text-teal-700 dark:text-teal-300 mt-1">
+                ₹{studentStatementSummary.totalDiscount.toLocaleString('en-IN')}/-
+              </div>
+              <span className="text-[10px] text-slate-400 font-medium">
+                Scholarship &amp; Promo Code Concessions
+              </span>
+            </div>
+          </div>
+
+          {/* ALL-MONTHS FILTER BAR */}
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Year Filter */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-500">Year:</span>
+                <select
+                  value={filterStatementYear}
+                  onChange={e => setFilterStatementYear(e.target.value)}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500 cursor-pointer"
+                >
+                  <option value="All">All Years</option>
+                  <option value="2026">2026</option>
+                  <option value="2027">2027</option>
+                </select>
+              </div>
+
+              {/* Month Filter */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-500">Month:</span>
+                <select
+                  value={filterStatementMonth}
+                  onChange={e => setFilterStatementMonth(e.target.value)}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500 cursor-pointer"
+                >
+                  <option value="All">All Months</option>
+                  <option value="04">April</option>
+                  <option value="05">May</option>
+                  <option value="06">June</option>
+                  <option value="07">July</option>
+                  <option value="08">August</option>
+                  <option value="09">September</option>
+                  <option value="10">October</option>
+                  <option value="11">November</option>
+                  <option value="12">December</option>
+                  <option value="01">January</option>
+                  <option value="02">February</option>
+                  <option value="03">March</option>
+                </select>
+              </div>
+
+              {/* Status Filter */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-500">Status:</span>
+                <select
+                  value={filterStatementStatus}
+                  onChange={e => setFilterStatementStatus(e.target.value as any)}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500 cursor-pointer"
+                >
+                  <option value="All">All Status</option>
+                  <option value="Paid">Paid Only</option>
+                  <option value="Unpaid">Unpaid Only</option>
+                  <option value="Partial">Partial Only</option>
+                </select>
+              </div>
+
+              {/* Reset Filter Button */}
+              {(filterStatementYear !== 'All' || filterStatementMonth !== 'All' || filterStatementStatus !== 'All' || statementSearch) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterStatementYear('All')
+                    setFilterStatementMonth('All')
+                    setFilterStatementStatus('All')
+                    setStatementSearch('')
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold flex items-center gap-1 hover:bg-slate-200 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset Filters</span>
+                </button>
+              )}
+            </div>
+
+            {/* Search inside records */}
+            <div className="relative w-full sm:w-60">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-3.5 h-3.5" />
+              <input
+                type="text"
+                placeholder="Search month, TXN ID, receipt..."
+                value={statementSearch}
+                onChange={e => setStatementSearch(e.target.value)}
+                className="w-full pl-9 pr-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium outline-none focus:border-teal-500 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100"
+              />
+            </div>
+          </div>
+
+          {/* ── MONTH-WISE FEE STATEMENT TABLE ── */}
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 md:p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm md:text-base font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                  <span>Fee Statement &mdash; From Admission Date ({filteredStatementRecords.length} Months)</span>
+                  <span className="text-xs font-bold px-2 py-0.5 rounded bg-teal-50 text-[#0f766e] border border-teal-200">
+                    Applicable Schedule
+                  </span>
+                </h3>
+                <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
+                  Fee schedule applicable starting from student admission date &bull; On pay, payment request is submitted for verification
+                </p>
+              </div>
+
+              {/* Multi-Pay Action Button */}
+              {selectedMonthIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleOpenMultiCollectModal}
+                  className="px-4 py-2 rounded-xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-xs flex items-center gap-2 shadow-md transition-all cursor-pointer animate-in zoom-in-95"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>Submit Request for Multiple Months ({selectedMonthIds.length})</span>
+                </button>
+              )}
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 font-semibold no-scrollbar">
+              <table className="w-full text-xs text-center border-collapse">
+                <thead className="bg-slate-50 dark:bg-slate-900 font-black text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                  <tr>
+                    <th className="px-3 py-4 w-10">
+                      <input
+                        type="checkbox"
+                        checked={
+                          selectedMonthIds.length > 0 &&
+                          selectedMonthIds.length === filteredStatementRecords.filter(m => m.status !== 'Paid').length
+                        }
+                        onChange={toggleSelectAllMonths}
+                        className="rounded border-slate-300 text-[#0f766e] focus:ring-[#0f766e] cursor-pointer"
+                        title="Select All Pending Months"
+                      />
+                    </th>
+                    <th className="px-3 py-4 w-12">S. No.</th>
+                    <th className="px-4 py-4 text-left">Month &amp; Period</th>
+                    <th className="px-4 py-4 text-right">Gross Fee</th>
+                    <th className="px-4 py-4 text-right">Discount</th>
+                    <th className="px-4 py-4 text-right">Net Due</th>
+                    <th className="px-4 py-4 text-right">Paid / Requested</th>
+                    <th className="px-4 py-4 text-right">Pending Due</th>
+                    <th className="px-4 py-4">Status</th>
+                    <th className="px-4 py-4 w-28">Attachments</th>
+                    <th className="px-4 py-4 w-36">Payment Action</th>
+                    <th className="px-4 py-4 w-24">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredStatementRecords.length === 0 ? (
+                    <tr>
+                      <td colSpan={12} className="py-12 text-center text-slate-400 font-bold">
+                        No monthly records match the selected filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredStatementRecords.map((m, idx) => {
+                      const isSelected = selectedMonthIds.includes(m.id)
+                      const isPaid = m.status === 'Paid'
+                      const isRequested = m.status === 'Requested'
+                      const isAdmissionMonth = idx === 0
+
+                      return (
+                        <tr
+                          key={m.id}
+                          className={`border-b border-slate-100 dark:border-slate-700/60 transition-colors ${
+                            isSelected ? 'bg-teal-50/40 dark:bg-teal-950/20' : 'hover:bg-slate-50/70 dark:hover:bg-slate-700/30'
+                          }`}
+                        >
+                          {/* Checkbox */}
+                          <td className="px-3 py-4">
+                            <input
+                              type="checkbox"
+                              disabled={isPaid}
+                              checked={isSelected}
+                              onChange={() => toggleSelectMonth(m.id)}
+                              className="rounded border-slate-300 text-[#0f766e] focus:ring-[#0f766e] disabled:opacity-30 cursor-pointer"
+                            />
+                          </td>
+
+                          {/* S.No */}
+                          <td className="px-3 py-4 font-black text-slate-400 text-[11px]">
+                            {idx + 1}
+                          </td>
+
+                          {/* Month & Period */}
+                          <td className="px-4 py-4 text-left">
+                            <div className="font-black text-slate-900 dark:text-white text-xs flex items-center gap-1.5">
+                              <span>{m.monthName}</span>
+                              {isAdmissionMonth && (
+                                <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-700 border border-indigo-200">
+                                  Admission Month
+                                </span>
+                              )}
+                              {m.monthKey === '2026-11' && (
+                                <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded bg-teal-100 text-[#0f766e]">
+                                  Current
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                              <Calendar className="w-3 h-3 text-slate-400" />
+                              <span>Due: {m.dueDate}</span>
+                              {m.isOverdue && (
+                                <span className="text-[9px] font-bold text-rose-500 uppercase ml-1">
+                                  (Overdue)
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Gross Fee */}
+                          <td className="px-4 py-4 text-right font-bold text-slate-600 dark:text-slate-300">
+                            ₹{m.grossFee.toLocaleString('en-IN')}/-
+                          </td>
+
+                          {/* Discount */}
+                          <td className="px-4 py-4 text-right font-bold text-emerald-600 dark:text-emerald-400">
+                            {m.discount > 0 ? `-₹${m.discount.toLocaleString('en-IN')}/-` : '₹0/-'}
+                          </td>
+
+                          {/* Net Due */}
+                          <td className="px-4 py-4 text-right font-black text-slate-900 dark:text-white">
+                            ₹{m.netFee.toLocaleString('en-IN')}/-
+                          </td>
+
+                          {/* Paid / Requested Amount */}
+                          <td className="px-4 py-4 text-right font-black">
+                            {isPaid ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                ₹{m.paidAmount.toLocaleString('en-IN')}/-
+                              </span>
+                            ) : isRequested ? (
+                              <span className="text-amber-600 dark:text-amber-400" title="Payment request awaiting approval">
+                                Req: ₹{(m.requestedAmount || m.netFee).toLocaleString('en-IN')}/-
+                              </span>
+                            ) : (
+                              <span className="text-slate-400">₹0/-</span>
+                            )}
+                          </td>
+
+                          {/* Pending Due */}
+                          <td className="px-4 py-4 text-right font-black">
+                            <span className={m.pendingAmount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}>
+                              ₹{m.pendingAmount.toLocaleString('en-IN')}/-
+                            </span>
+                          </td>
+
+                          {/* Status */}
+                          <td className="px-4 py-4">
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1 ${
+                              m.status === 'Paid'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
+                                : m.status === 'Requested'
+                                ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
+                                : m.status === 'Partial'
+                                ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200'
+                                : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200'
+                            }`}>
+                              {m.status === 'Requested' && <Clock className="w-2.5 h-2.5 text-amber-600" />}
+                              ● {m.status}
+                            </span>
+                          </td>
+
+                          {/* Attachments */}
+                          <td className="px-4 py-4">
+                            {m.attachments && m.attachments.length > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => setViewingAttachmentRecord(m)}
+                                className="px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-[#0f766e] dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[10px] font-black inline-flex items-center gap-1 hover:bg-teal-100 cursor-pointer transition-colors"
+                                title="View uploaded payment slips and attachments"
+                              >
+                                <Paperclip className="w-3 h-3 text-[#0f766e]" />
+                                <span>{m.attachments.length} Slip{m.attachments.length > 1 ? 's' : ''}</span>
+                              </button>
+                            ) : m.attachmentName ? (
+                              <span className="text-[10px] text-slate-500 font-bold truncate max-w-[90px] block mx-auto" title={m.attachmentName}>
+                                {m.attachmentName}
+                              </span>
+                            ) : (
+                              <span className="text-slate-300 dark:text-slate-600">-</span>
+                            )}
+                          </td>
+
+                          {/* Payment Action */}
+                          <td className="px-4 py-4">
+                            {isPaid ? (
+                              <div className="flex items-center justify-center gap-1 text-emerald-600 font-black text-xs">
+                                <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
+                                <span>PAID ✓</span>
+                              </div>
+                            ) : isRequested ? (
+                              <div className="space-y-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleApprovePaymentRequest(m)}
+                                  className="w-full px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px] flex items-center justify-center gap-1 shadow-xs cursor-pointer transition-colors"
+                                  title="Review attachments and approve payment to mark as PAID"
+                                >
+                                  <Check className="w-3 h-3" />
+                                  <span>Approve Paid</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenCollectModal(m)}
+                                  className="w-full text-[10px] font-bold text-slate-400 hover:text-slate-600 cursor-pointer block text-center"
+                                >
+                                  Edit Request
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenCollectModal(m)}
+                                className="w-full px-3 py-1.5 rounded-xl bg-[#0f766e] text-white font-black text-[11px] hover:bg-teal-700 transition-all shadow-xs flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                <span>{m.status === 'Partial' ? 'Pay Due' : 'PAY / COLLECT'}</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </td>
+
+                          {/* Actions: Receipt, Breakdown, Void */}
+                          <td className="px-4 py-4">
+                            <div className="flex items-center justify-center gap-1">
+                              {/* View Month Breakdown */}
+                              <button
+                                type="button"
+                                onClick={() => setBreakdownRecord(m)}
+                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                                title="View month itemized heads breakdown"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-slate-500" />
+                              </button>
+
+                              {/* Print Receipt */}
+                              {m.paidAmount > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReceiptRecord({
+                                      ...selectedStudent,
+                                      total: fmtAmt(m.grossFee),
+                                      paid: fmtAmt(m.paidAmount),
+                                      pending: fmtAmt(m.pendingAmount),
+                                      status: m.status,
+                                      receiptNo: m.receiptNo || 'REC-2026-SETTLED',
+                                      paymentDate: m.paymentDate || '2026-11-15',
+                                      paymentMode: m.paymentMethod || 'UPI',
+                                      remarks: m.remarks || `Fee collection for ${m.monthName}`
+                                    })
+                                  }}
+                                  className="p-1.5 rounded-lg border border-teal-200 dark:border-teal-800 text-[#0f766e] dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/50 cursor-pointer"
+                                  title="Print Month Fee Receipt"
+                                >
+                                  <Receipt className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+
+                              {/* Void Payment / Request */}
+                              {(m.paidAmount > 0 || isRequested) && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleResetMonthPayment(m)}
+                                  className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 border border-rose-200 dark:border-rose-900/40 cursor-pointer"
+                                  title="Reset to Unpaid"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* ── COLLECT STUDENT FEE MULTI-STEP WIZARD (ACCORDING TO STUDENT PROFILE) ── */}
-      {/* ========================================================================= */}
-      {payModalStudent && (
-        <FeeCollectionWizardModal
-          student={payModalStudent}
-          onClose={() => setPayModalStudent(null)}
-          onPaymentSuccess={handlePaymentSuccess}
-        />
       )}
 
       {/* ========================================================================= */}
-      {/* ── ITEMIZED FEE BREAKDOWN & PRINTABLE RECEIPT MODAL ── */}
+      {/* ── MODAL 1: SINGLE-MONTH FEE COLLECTION / REQUEST MODAL ── */}
       {/* ========================================================================= */}
-      {selectedRecordForReceipt && (
+      {collectModalMonth && selectedStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[86vh] flex flex-col overflow-hidden">
+            
+            {/* STICKY HEADER */}
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50/70 dark:bg-slate-900/60 shrink-0">
+              <div className="space-y-0.5">
+                <span className="text-[11px] font-bold text-slate-400">
+                  {selectedStudent.name} &bull; {selectedStudent.class}
+                </span>
+                <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <Wallet className="w-4 h-4 text-[#0f766e]" />
+                  <span>Submit Payment Request &mdash; {collectModalMonth.monthName}</span>
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCollectModalMonth(null)}
+                className="w-8 h-8 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* SCROLLABLE BODY */}
+            <div className="p-6 overflow-y-auto space-y-5">
+              
+              {/* Due vs Pending Top Banner */}
+              <div className="flex items-center justify-between p-4 rounded-2xl bg-teal-50/50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800/60">
+                <div>
+                  <span className="text-[10px] uppercase font-black text-[#0f766e] dark:text-teal-300 block">
+                    NET PAYABLE
+                  </span>
+                  <div className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+                    ₹{collectModalMonth.netFee.toLocaleString('en-IN')}/-
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] uppercase font-black text-amber-600 dark:text-amber-400 block">
+                    PENDING AMOUNT
+                  </span>
+                  <div className="text-xl font-black text-amber-700 dark:text-amber-300 mt-0.5">
+                    ₹{collectModalMonth.pendingAmount.toLocaleString('en-IN')}/-
+                  </div>
+                </div>
+              </div>
+
+              {/* 1. AMOUNT TO SUBMIT / REQUEST */}
+              <div className="space-y-2">
+                <label className="text-xs font-black text-slate-700 dark:text-slate-200 flex items-center justify-between">
+                  <span>1. Amount to Submit (₹)</span>
+                  <span className="text-[10px] text-slate-400 font-semibold">(Pay full pending or partial installment)</span>
+                </label>
+                <input
+                  type="number"
+                  value={collectAmount}
+                  onChange={e => setCollectAmount(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-black text-slate-900 dark:text-white outline-none focus:border-teal-500"
+                />
+
+                {/* Quick Presets */}
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setCollectAmount(String(collectModalMonth.pendingAmount))}
+                    className="px-2.5 py-1 rounded-lg bg-teal-50 text-[#0f766e] font-bold text-[10px] border border-teal-200 hover:bg-teal-100 cursor-pointer"
+                  >
+                    Full Pending: ₹{collectModalMonth.pendingAmount.toLocaleString('en-IN')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCollectAmount(String(Math.round(collectModalMonth.pendingAmount / 2)))}
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold text-[10px] border border-slate-200 hover:bg-slate-200 cursor-pointer"
+                  >
+                    50% Less Amount: ₹{Math.round(collectModalMonth.pendingAmount / 2).toLocaleString('en-IN')}
+                  </button>
+                </div>
+
+                {/* Request status note */}
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-bold text-amber-700 dark:text-amber-300 flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span>On submit, payment request for ₹{(parseFloat(collectAmount) || 0).toLocaleString('en-IN')} will be submitted for verification. Status will be REQUESTED.</span>
+                </div>
+              </div>
+
+              {/* 2. SELECT PAYMENT METHOD */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <span>2. Select Payment Method</span>
+                    <span className="text-[10px] text-rose-500 font-bold">* Required</span>
+                  </label>
+                  {collectMethodError && !collectPaymentMethod && (
+                    <span className="text-[10px] text-rose-500 font-black animate-pulse">
+                      * Please select a method
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-4 gap-2">
+                  {(['Cash', 'UPI', 'Bank Transfer', 'Cheque'] as const).map(mode => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => {
+                        setCollectPaymentMethod(mode)
+                        setCollectMethodError(false)
+                      }}
+                      className={`py-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                        collectPaymentMethod === mode
+                          ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-xs'
+                          : collectMethodError
+                          ? 'border-rose-300 bg-rose-50/40 text-slate-600 hover:bg-slate-100'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. MONTH FEE HEADS BREAKDOWN (READ-ONLY) */}
+              <div className="space-y-2">
+                <label className="text-xs font-black text-slate-700 dark:text-slate-200 flex items-center justify-between">
+                  <span>3. Month Fee Breakdown</span>
+                  <span className="text-[10px] text-slate-400 font-bold flex items-center gap-1">
+                    <ShieldCheck className="w-3 h-3 text-[#0f766e]" /> Read-only verified
+                  </span>
+                </label>
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
+                  {collectModalMonth.heads.map((h, i) => (
+                    <div key={i} className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                      <span>{h.headName}</span>
+                      <span className="font-bold">
+                        ₹{h.net.toLocaleString('en-IN')}
+                        {h.discount > 0 && <span className="text-emerald-600 font-medium ml-1">(-₹{h.discount})</span>}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 4. TRANSACTION ID / REFERENCE NO & REMARK (DISTINCT CARD) */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
+                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block">
+                  4. Transaction ID / Reference No &amp; Remark
+                </label>
+                <div className="space-y-2">
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">
+                      TRANSACTION REF ID / UTR / CHEQUE NO
+                    </span>
+                    <input
+                      type="text"
+                      value={collectTxnId}
+                      onChange={e => setCollectTxnId(e.target.value)}
+                      placeholder="e.g. TXN-948271 / UTR-01928"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">
+                      PAYMENT REMARK / NOTES
+                    </span>
+                    <input
+                      type="text"
+                      value={collectRemarks}
+                      onChange={e => setCollectRemarks(e.target.value)}
+                      placeholder="e.g. Monthly tuition fee received"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 5. UPLOAD MULTIPLE ATTACHMENTS (SLIPS / SCREENSHOTS) */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black text-slate-700 dark:text-slate-200 block">
+                    5. Upload Attachments (Payment Slips / Screenshots / Cheque Photos)
+                  </label>
+                  <span className="text-[10px] text-teal-700 dark:text-teal-300 font-bold bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded-md border border-teal-200">
+                    Multiple files supported
+                  </span>
+                </div>
+
+                <div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full py-2.5 px-3 rounded-xl border border-dashed border-teal-300 dark:border-teal-700 bg-teal-50/50 dark:bg-teal-950/30 hover:bg-teal-100/60 text-[#0f766e] dark:text-teal-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>Choose / Add Attachment(s)</span>
+                  </button>
+                </div>
+
+                {collectAttachments.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Uploaded Files ({collectAttachments.length})
+                    </span>
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                      {collectAttachments.map(att => (
+                        <div
+                          key={att.id}
+                          className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Paperclip className="w-3.5 h-3.5 text-[#0f766e] shrink-0" />
+                            <div className="truncate">
+                              <span className="font-bold text-slate-800 dark:text-slate-100 truncate block">
+                                {att.name}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                {att.size} &bull; {att.uploadedAt}
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveAttachment(att.id)}
+                            className="text-slate-400 hover:text-rose-500 cursor-pointer p-1 shrink-0"
+                            title="Remove file"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+            </div>
+
+            {/* FIXED FOOTER */}
+            <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setCollectModalMonth(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmSingleCollection}
+                className="px-5 py-2.5 rounded-xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-xs flex items-center gap-2 shadow-md transition-all cursor-pointer"
+              >
+                <Send className="w-4 h-4" />
+                <span>Submit Payment Request</span>
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* ── MODAL 2: MULTI-MONTH CONSOLIDATED COLLECTION MODAL ── */}
+      {/* ========================================================================= */}
+      {multiCollectModalOpen && selectedStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[86vh] flex flex-col overflow-hidden">
+            
+            {/* STICKY HEADER */}
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50/70 dark:bg-slate-900/60 shrink-0">
+              <div className="space-y-0.5">
+                <span className="text-[11px] font-bold text-slate-400">
+                  {selectedStudent.name} &bull; {selectedStudent.class}
+                </span>
+                <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <Wallet className="w-4 h-4 text-[#0f766e]" />
+                  <span>Consolidated Collection &mdash; {selectedMonthIds.length} Months</span>
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMultiCollectModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* SCROLLABLE BODY */}
+            <div className="p-6 overflow-y-auto space-y-5">
+              
+              {/* Selected Months Table */}
+              <div className="space-y-2">
+                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block">
+                  Selected Months &amp; Amounts to Collect:
+                </label>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-50 dark:bg-slate-900 font-black text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                      <tr>
+                        <th className="px-3 py-2.5">Month</th>
+                        <th className="px-3 py-2.5 text-right">Net Due</th>
+                        <th className="px-3 py-2.5 text-right w-36">Collection Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedMonthIds.map(id => {
+                        const m = monthlyRecords.find(x => x.id === id)
+                        if (!m) return null
+                        return (
+                          <tr key={id} className="border-b border-slate-100 dark:border-slate-700/60">
+                            <td className="px-3 py-2.5 font-bold text-slate-800 dark:text-slate-100">
+                              {m.monthName}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-black text-slate-600 dark:text-slate-300">
+                              ₹{m.pendingAmount.toLocaleString('en-IN')}/-
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              <input
+                                type="number"
+                                value={multiCollectAmounts[id] ?? m.pendingAmount}
+                                onChange={e => {
+                                  const val = parseFloat(e.target.value) || 0
+                                  setMultiCollectAmounts(prev => ({ ...prev, [id]: val }))
+                                }}
+                                className="w-28 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-right text-xs font-black outline-none focus:border-teal-500"
+                              />
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                    <tfoot className="bg-slate-50 dark:bg-slate-900/60 font-black border-t border-slate-200 dark:border-slate-700">
+                      <tr>
+                        <td className="px-3 py-2.5 text-slate-800 dark:text-slate-100">Total Sum to Collect</td>
+                        <td colSpan={2} className="px-3 py-2.5 text-right text-[#0f766e] text-sm">
+                          ₹{Object.values(multiCollectAmounts).reduce((a, b) => a + b, 0).toLocaleString('en-IN')}/-
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+
+              {/* Payment Method Selector */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <span>Select Payment Method</span>
+                    <span className="text-[10px] text-rose-500 font-bold">* Required</span>
+                  </label>
+                  {multiMethodError && !multiCollectMethod && (
+                    <span className="text-[10px] text-rose-500 font-black animate-pulse">
+                      * Please select a method
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-4 gap-2">
+                  {(['Cash', 'UPI', 'Bank Transfer', 'Cheque'] as const).map(mode => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => {
+                        setMultiCollectMethod(mode)
+                        setMultiMethodError(false)
+                      }}
+                      className={`py-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                        multiCollectMethod === mode
+                          ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-xs'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Txn ID & Remark Card */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
+                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block">
+                  Transaction Reference &amp; Remarks
+                </label>
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    value={multiCollectTxnId}
+                    onChange={e => setMultiCollectTxnId(e.target.value)}
+                    placeholder="Transaction ID / Cheque / UTR No"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500"
+                  />
+                  <input
+                    type="text"
+                    value={multiCollectRemarks}
+                    onChange={e => setMultiCollectRemarks(e.target.value)}
+                    placeholder="Remarks / Note"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500"
+                  />
+                </div>
+              </div>
+
+              {/* Multiple Attachments for Consolidated Request */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black text-slate-700 dark:text-slate-200 block">
+                    Upload Payment Attachments &amp; Slips
+                  </label>
+                  <span className="text-[10px] text-teal-700 dark:text-teal-300 font-bold bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded-md border border-teal-200">
+                    Multiple files supported
+                  </span>
+                </div>
+
+                <div>
+                  <input
+                    ref={multiFileInputRef}
+                    type="file"
+                    multiple
+                    onChange={handleMultiFileUpload}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => multiFileInputRef.current?.click()}
+                    className="w-full py-2.5 px-3 rounded-xl border border-dashed border-teal-300 dark:border-teal-700 bg-teal-50/50 dark:bg-teal-950/30 hover:bg-teal-100/60 text-[#0f766e] dark:text-teal-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>Choose / Add Attachment(s)</span>
+                  </button>
+                </div>
+
+                {multiCollectAttachments.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Uploaded Files ({multiCollectAttachments.length})
+                    </span>
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                      {multiCollectAttachments.map(att => (
+                        <div
+                          key={att.id}
+                          className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Paperclip className="w-3.5 h-3.5 text-[#0f766e] shrink-0" />
+                            <div className="truncate">
+                              <span className="font-bold text-slate-800 dark:text-slate-100 truncate block">
+                                {att.name}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                {att.size} &bull; {att.uploadedAt}
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMultiAttachment(att.id)}
+                            className="text-slate-400 hover:text-rose-500 cursor-pointer p-1 shrink-0"
+                            title="Remove file"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+            </div>
+
+            {/* FIXED FOOTER */}
+            <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setMultiCollectModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmMultiCollection}
+                className="px-5 py-2.5 rounded-xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-xs flex items-center gap-2 shadow-md transition-all cursor-pointer"
+              >
+                <Send className="w-4 h-4" />
+                <span>Submit Consolidated Payment Request</span>
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* ── MODAL: VIEW ATTACHMENTS & TRANSACTION PROOF DETAILS ── */}
+      {/* ========================================================================= */}
+      {viewingAttachmentRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50/70 dark:bg-slate-900/60 shrink-0">
+              <div className="space-y-0.5">
+                <span className="text-[11px] font-bold text-slate-400">
+                  {selectedStudent?.name} &bull; {viewingAttachmentRecord.monthName}
+                </span>
+                <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <Paperclip className="w-4 h-4 text-[#0f766e]" />
+                  <span>Payment Slips &amp; Attachments ({viewingAttachmentRecord.attachments?.length || 0})</span>
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingAttachmentRecord(null)}
+                className="w-8 h-8 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-4">
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1.5">
+                <div className="flex justify-between text-slate-500 font-semibold">
+                  <span>Transaction ID:</span>
+                  <span className="font-black text-slate-800 dark:text-slate-100">{viewingAttachmentRecord.transactionId || 'N/A'}</span>
+                </div>
+                <div className="flex justify-between text-slate-500 font-semibold">
+                  <span>Payment Method:</span>
+                  <span className="font-bold text-teal-700 dark:text-teal-300">{viewingAttachmentRecord.paymentMethod || 'Manual'}</span>
+                </div>
+                <div className="flex justify-between text-slate-500 font-semibold">
+                  <span>Status:</span>
+                  <span className="font-black uppercase text-amber-600">{viewingAttachmentRecord.status}</span>
+                </div>
+                {viewingAttachmentRecord.remarks && (
+                  <div className="flex justify-between text-slate-500 font-semibold pt-1 border-t border-slate-200 dark:border-slate-700">
+                    <span>Remark:</span>
+                    <span className="font-medium text-slate-700 dark:text-slate-300 text-right">{viewingAttachmentRecord.remarks}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <span className="text-xs font-black text-slate-700 dark:text-slate-200 block">
+                  Uploaded Payment Proofs:
+                </span>
+                {(!viewingAttachmentRecord.attachments || viewingAttachmentRecord.attachments.length === 0) ? (
+                  <div className="py-8 text-center text-slate-400 text-xs font-bold border border-dashed rounded-xl">
+                    No files attached for this record.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {viewingAttachmentRecord.attachments.map(att => (
+                      <div
+                        key={att.id}
+                        className="flex items-center justify-between p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-xs transition-shadow"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/40 text-[#0f766e] flex items-center justify-center shrink-0">
+                            <FileText className="w-4 h-4" />
+                          </div>
+                          <div className="truncate">
+                            <span className="font-black text-xs text-slate-800 dark:text-slate-100 truncate block">
+                              {att.name}
+                            </span>
+                            <span className="text-[10px] text-slate-400 font-medium">
+                              {att.size} &bull; Uploaded {att.uploadedAt}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => toast.info(`Viewing ${att.name}`)}
+                          className="px-3 py-1.5 rounded-xl bg-teal-50 text-[#0f766e] hover:bg-teal-100 font-black text-xs cursor-pointer shrink-0 transition-colors"
+                        >
+                          View File
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="px-6 py-3 border-t border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setViewingAttachmentRecord(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold text-xs cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* ── MODAL 3: TRANSACTION HISTORY MODAL ── */}
+      {/* ========================================================================= */}
+      {historyStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-3xl shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[86vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50/70 dark:bg-slate-900/60 shrink-0">
+              <div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <Receipt className="w-4 h-4 text-[#0f766e]" />
+                  <span>Fee Transaction History &mdash; {historyStudent.name}</span>
+                </h3>
+                <span className="text-[11px] text-slate-400 font-semibold">
+                  Class: {historyStudent.class} &bull; Section: {historyStudent.section} &bull; ADM: {historyStudent.admissionNo || 'N/A'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryStudent(null)}
+                className="w-8 h-8 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-50 dark:bg-slate-900 font-black text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                    <tr>
+                      <th className="px-3 py-3">Receipt No</th>
+                      <th className="px-3 py-3">Month / Period</th>
+                      <th className="px-3 py-3">Payment Date</th>
+                      <th className="px-3 py-3">Method</th>
+                      <th className="px-3 py-3 text-right">Amount Paid</th>
+                      <th className="px-3 py-3 text-center">Receipt</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {monthlyRecords.filter(m => m.paidAmount > 0).length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-slate-400 font-bold">
+                          No transactions recorded yet for this student.
+                        </td>
+                      </tr>
+                    ) : (
+                      monthlyRecords.filter(m => m.paidAmount > 0).map(m => (
+                        <tr key={m.id} className="border-b border-slate-100 dark:border-slate-700/60">
+                          <td className="px-3 py-3 font-mono font-bold text-teal-700 dark:text-teal-300">
+                            {m.receiptNo || 'REC-SETTLED'}
+                          </td>
+                          <td className="px-3 py-3 font-bold text-slate-800 dark:text-slate-100">
+                            {m.monthName}
+                          </td>
+                          <td className="px-3 py-3 text-slate-500">
+                            {m.paymentDate || '2026-11-15'}
+                          </td>
+                          <td className="px-3 py-3">
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                              {m.paymentMethod || 'Cash'}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-right font-black text-emerald-600">
+                            ₹{m.paidAmount.toLocaleString('en-IN')}/-
+                          </td>
+                          <td className="px-3 py-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReceiptRecord({
+                                  ...historyStudent,
+                                  total: fmtAmt(m.grossFee),
+                                  paid: fmtAmt(m.paidAmount),
+                                  pending: fmtAmt(m.pendingAmount),
+                                  status: m.status,
+                                  receiptNo: m.receiptNo,
+                                  paymentDate: m.paymentDate,
+                                  paymentMode: m.paymentMethod,
+                                  remarks: m.remarks
+                                })
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-[#0f766e] dark:text-teal-300 border border-teal-200 font-bold text-[10px] hover:bg-teal-100 cursor-pointer"
+                            >
+                              Print
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="px-6 py-3.5 border-t border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setHistoryStudent(null)}
+                className="px-4 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* ── MODAL 4: ITEM HEAD BREAKDOWN POPUP ── */}
+      {/* ========================================================================= */}
+      {breakdownRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50/70 dark:bg-slate-900/60">
+              <div>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Coins className="w-4 h-4 text-[#0f766e]" />
+                  <span>Itemized Fee Heads &mdash; {breakdownRecord.monthName}</span>
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBreakdownRecord(null)}
+                className="w-7 h-7 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden text-xs">
+                <table className="w-full text-left">
+                  <thead className="bg-slate-50 dark:bg-slate-900 font-black text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                    <tr>
+                      <th className="px-3 py-2">Head Name</th>
+                      <th className="px-3 py-2 text-right">Gross</th>
+                      <th className="px-3 py-2 text-right">Discount</th>
+                      <th className="px-3 py-2 text-right">Net</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {breakdownRecord.heads.map((h, i) => (
+                      <tr key={i} className="border-b border-slate-100 dark:border-slate-700/60">
+                        <td className="px-3 py-2 font-bold text-slate-700 dark:text-slate-200">
+                          {h.headName}
+                        </td>
+                        <td className="px-3 py-2 text-right text-slate-500">
+                          ₹{h.gross.toLocaleString('en-IN')}
+                        </td>
+                        <td className="px-3 py-2 text-right text-emerald-600">
+                          {h.discount > 0 ? `-₹${h.discount.toLocaleString('en-IN')}` : '₹0'}
+                        </td>
+                        <td className="px-3 py-2 text-right font-black text-slate-900 dark:text-white">
+                          ₹{h.net.toLocaleString('en-IN')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-slate-50 dark:bg-slate-900/60 font-black border-t border-slate-200 dark:border-slate-700">
+                    <tr>
+                      <td className="px-3 py-2">Month Total</td>
+                      <td className="px-3 py-2 text-right">₹{breakdownRecord.grossFee.toLocaleString('en-IN')}</td>
+                      <td className="px-3 py-2 text-right text-emerald-600">-₹{breakdownRecord.discount.toLocaleString('en-IN')}</td>
+                      <td className="px-3 py-2 text-right text-[#0f766e]">₹{breakdownRecord.netFee.toLocaleString('en-IN')}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              {/* Attachments Section in Breakdown */}
+              {breakdownRecord.attachments && breakdownRecord.attachments.length > 0 && (
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-700 space-y-2">
+                  <span className="text-[11px] font-black uppercase text-slate-400 block">
+                    Attached Payment Slips &amp; Proofs ({breakdownRecord.attachments.length})
+                  </span>
+                  <div className="space-y-1.5">
+                    {breakdownRecord.attachments.map(att => (
+                      <div key={att.id} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                        <span className="font-bold text-slate-700 dark:text-slate-200 truncate flex items-center gap-1.5">
+                          <Paperclip className="w-3.5 h-3.5 text-[#0f766e]" />
+                          {att.name}
+                        </span>
+                        <span className="text-[10px] text-slate-400">{att.size} &bull; {att.uploadedAt}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setBreakdownRecord(null)}
+                className="px-4 py-1.5 rounded-xl bg-[#0f766e] text-white font-bold text-xs cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* ── MODAL 5: OFFICIAL PRINTABLE RECEIPT MODAL ── */}
+      {/* ========================================================================= */}
+      {receiptRecord && (
         <FeeReceiptModal
-          record={selectedRecordForReceipt}
-          onClose={() => setSelectedRecordForReceipt(null)}
+          record={receiptRecord}
+          onClose={() => setReceiptRecord(null)}
+        />
+      )}
+
+      {/* BACKWARD COMPATIBLE WIZARD MODAL */}
+      {wizardStudent && (
+        <FeeCollectionWizardModal
+          student={wizardStudent}
+          onClose={() => setWizardStudent(null)}
+          onPaymentSuccess={() => {
+            setWizardStudent(null)
+            loadFeeDirectory()
+          }}
         />
       )}
 
     </div>
   )
 }
+
+// Suspense-wrapped default export
+export default function FeeCollectionPage() {
+  return (
+    <Suspense fallback={
+      <div className="p-8 text-center text-slate-400 font-bold">
+        <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#0f766e] mb-2" />
+        <span>Loading fee collection portal...</span>
+      </div>
+    }>
+      <FeeCollectionContent />
+    </Suspense>
+  )
+}
+
+// =========================================================================
+// ── ITEMIZED FEE BREAKDOWN & PRINTABLE RECEIPT MODAL ──
+// =========================================================================
 
 export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; onClose: () => void }) {
   const parseNum = (val: any): number => {
@@ -1241,7 +3229,6 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
     return parseFloat(str) || 0
   }
 
-  // 1. Resolve full student profile from school_students (to get promo codes & configured fees)
   let fullStudent: any = record
   if (typeof window !== 'undefined') {
     const raw = localStorage.getItem('school_students')
@@ -1252,8 +3239,7 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
           const match = list.find((s: any) =>
             (record.id && String(s.id) === String(record.id)) ||
             (record.admissionNo && String(s.admission_no || s.admissionNo) === String(record.admissionNo)) ||
-            (record.name && s.name && s.name.trim().toLowerCase() === record.name.trim().toLowerCase()) ||
-            (record.name && (s.first_name || s.firstName) && `${s.first_name || s.firstName} ${s.last_name || s.lastName || ''}`.trim().toLowerCase() === record.name.trim().toLowerCase())
+            (record.name && s.name && s.name.trim().toLowerCase() === record.name.trim().toLowerCase())
           )
           if (match) {
             fullStudent = { ...match, ...record }
@@ -1263,7 +3249,6 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
     }
   }
 
-  // 2. Resolve Class Fee: if missing, look up school_class_fees master
   let resolvedClassFee = parseNum(record.classFee || fullStudent.classFee || fullStudent.class_fee)
   if (resolvedClassFee === 0 && fullStudent.isRteStudent !== 'Yes') {
     try {
@@ -1285,10 +3270,9 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
         }
       }
     } catch (e) {}
-    if (resolvedClassFee === 0) resolvedClassFee = 1000 // Standard class tuition fee fallback
+    if (resolvedClassFee === 0) resolvedClassFee = 1000
   }
 
-  // 3. Helper to calculate promo discount for any fee head
   const calcPromoDiscount = (baseAmount: number, promoCode?: string) => {
     if (!promoCode || baseAmount <= 0) {
       return { discount: 0, tag: '', promoCode: '' }
@@ -1297,7 +3281,6 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
     let discount = 0
     let tag = ''
 
-    // Check school_masters_discounts
     try {
       const rawDiscounts = typeof window !== 'undefined' ? localStorage.getItem('school_masters_discounts') : null
       if (rawDiscounts) {
@@ -1324,7 +3307,6 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
       }
     } catch (e) {}
 
-    // Parse from promo code string (e.g. NEW20 -> 20%, 500OFF -> 500)
     const numMatch = cleanPromo.match(/\d+/)
     if (numMatch) {
       const val = parseFloat(numMatch[0])
@@ -1335,15 +3317,11 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
         discount = Math.min(baseAmount, val)
         tag = `${promoCode} (-₹${discount} Off)`
       }
-    } else {
-      discount = Math.round(baseAmount * 0.1)
-      tag = `${promoCode} (10% Off - ₹${discount})`
     }
-
     return { discount, tag, promoCode }
   }
 
-  interface ReceiptHeadItem {
+  interface ReceiptItem {
     name: string
     details: string
     grossAmt: number
@@ -1353,18 +3331,18 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
     promoTag?: string
   }
 
-  const items: ReceiptHeadItem[] = []
+  const items: ReceiptItem[] = []
   const appliedPromos: string[] = []
 
-  // Class Fee (ALWAYS SHOWING)
+  // Class Fee
   if (resolvedClassFee > 0) {
-    const promo = fullStudent.classFeePromo || fullStudent.classPromo || fullStudent.promocode || fullStudent.promoCode
+    const promo = fullStudent.classFeePromo || fullStudent.classPromo
     const { discount, tag, promoCode } = calcPromoDiscount(resolvedClassFee, promo)
     if (promoCode) appliedPromos.push(promoCode)
     const net = Math.max(0, resolvedClassFee - discount)
     items.push({
-      name: 'Class Fee',
-      details: fullStudent.classFeeDuration ? `Tuition fee (${fullStudent.classFeeDuration})` : 'Tuition & class curriculum fee',
+      name: 'Class / Tuition Fee',
+      details: fullStudent.isRteStudent === 'Yes' ? 'RTE 25% quota - waived' : `Monthly academic class tuition (${record.class})`,
       grossAmt: resolvedClassFee,
       discountAmt: discount,
       netAmt: net,
@@ -1376,13 +3354,13 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
   // Registration Fee
   const regNum = parseNum(record.reg || fullStudent.regFee || fullStudent.reg)
   if (regNum > 0) {
-    const promo = fullStudent.regFeePromo || fullStudent.regPromo || fullStudent.promocode || fullStudent.promoCode
+    const promo = fullStudent.regFeePromo || fullStudent.regPromo
     const { discount, tag, promoCode } = calcPromoDiscount(regNum, promo)
     if (promoCode) appliedPromos.push(promoCode)
     const net = Math.max(0, regNum - discount)
     items.push({
       name: 'Registration Fee',
-      details: 'One-time registration fee',
+      details: 'One-time registration & enrolment charges',
       grossAmt: regNum,
       discountAmt: discount,
       netAmt: net,
@@ -1416,10 +3394,9 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
     const { discount, tag, promoCode } = calcPromoDiscount(transNum, promo)
     if (promoCode) appliedPromos.push(promoCode)
     const net = Math.max(0, transNum - discount)
-    const route = [fullStudent.transRoute, fullStudent.transStoppage].filter(Boolean).join(' • ')
     items.push({
       name: 'Transportation Fee',
-      details: route ? `School bus transport (${route})` : 'School bus transport',
+      details: 'School bus transport',
       grossAmt: transNum,
       discountAmt: discount,
       netAmt: net,
@@ -1431,101 +3408,50 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
   // Library Fee
   const libNum = parseNum(record.lib || fullStudent.libFee || fullStudent.lib)
   if (libNum > 0) {
-    const promo = fullStudent.libFeePromo || fullStudent.libPromo
-    const { discount, tag, promoCode } = calcPromoDiscount(libNum, promo)
-    if (promoCode) appliedPromos.push(promoCode)
     items.push({
       name: 'Library Fee',
       details: 'Annual library & books access',
       grossAmt: libNum,
-      discountAmt: discount,
-      netAmt: Math.max(0, libNum - discount),
-      promoCode,
-      promoTag: tag
+      discountAmt: 0,
+      netAmt: libNum
     })
   }
 
   // Exam Fee
   const examNum = parseNum(record.exam || fullStudent.examFee || fullStudent.exam)
   if (examNum > 0) {
-    const promo = fullStudent.examFeePromo || fullStudent.examPromo
-    const { discount, tag, promoCode } = calcPromoDiscount(examNum, promo)
-    if (promoCode) appliedPromos.push(promoCode)
     items.push({
       name: 'Exam Fee',
       details: 'Examinations, test papers & marksheets',
       grossAmt: examNum,
-      discountAmt: discount,
-      netAmt: Math.max(0, examNum - discount),
-      promoCode,
-      promoTag: tag
+      discountAmt: 0,
+      netAmt: examNum
     })
   }
 
   // Hostel Fee
   const hostelNum = parseNum(record.hostel || fullStudent.hostelFee || fullStudent.hostel)
   if (hostelNum > 0) {
-    const promo = fullStudent.hostelFeePromo || fullStudent.hostelPromo
-    const { discount, tag, promoCode } = calcPromoDiscount(hostelNum, promo)
-    if (promoCode) appliedPromos.push(promoCode)
     items.push({
       name: 'Hostel Fee',
-      details: fullStudent.hostelType ? `Hostel room & mess (${fullStudent.hostelType})` : 'Hostel room & mess charges',
+      details: 'Hostel room & mess charges',
       grossAmt: hostelNum,
-      discountAmt: discount,
-      netAmt: Math.max(0, hostelNum - discount),
-      promoCode,
-      promoTag: tag
+      discountAmt: 0,
+      netAmt: hostelNum
     })
   }
 
-  // Extra Curricular Fee
+  // Extra Fee
   const extraNum = parseNum(record.extra || fullStudent.extraFee || fullStudent.extra)
   if (extraNum > 0) {
-    const promo = fullStudent.extraFeePromo || fullStudent.extraPromo
-    const { discount, tag, promoCode } = calcPromoDiscount(extraNum, promo)
-    if (promoCode) appliedPromos.push(promoCode)
     items.push({
       name: 'Extra Curricular Fee',
-      details: fullStudent.extraActivityName ? `Activities & sports (${fullStudent.extraActivityName})` : 'Sports, activities & club fees',
+      details: 'Sports, activities & club fees',
       grossAmt: extraNum,
-      discountAmt: discount,
-      netAmt: Math.max(0, extraNum - discount),
-      promoCode,
-      promoTag: tag
-    })
-  }
-
-  // Fine
-  const fineNum = parseNum(record.fine || fullStudent.fine)
-  if (fineNum > 0) {
-    items.push({
-      name: 'Fine / Late Fee',
-      details: 'Late fee adjustment',
-      grossAmt: fineNum,
       discountAmt: 0,
-      netAmt: fineNum
+      netAmt: extraNum
     })
   }
-
-  // Check general promo code / discount head from student profile
-  const generalPromo = fullStudent.promocode || fullStudent.promoCode || fullStudent.discountHead
-  const generalDiscountAmt = parseNum(fullStudent.discountAmount || fullStudent.discount)
-  if (generalPromo && generalDiscountAmt > 0 && items.every(it => it.discountAmt === 0)) {
-    appliedPromos.push(generalPromo)
-    items.push({
-      name: 'Promo Code Discount',
-      details: `Discount applied via promo code ${generalPromo}`,
-      grossAmt: 0,
-      discountAmt: generalDiscountAmt,
-      netAmt: -generalDiscountAmt,
-      promoCode: generalPromo,
-      promoTag: `${generalPromo} (-₹${generalDiscountAmt})`
-    })
-  }
-
-  // Deduplicate applied promo codes
-  const uniqueAppliedPromos = Array.from(new Set(appliedPromos))
 
   const totalGross = items.reduce((sum, item) => sum + item.grossAmt, 0)
   const totalDiscount = items.reduce((sum, item) => sum + item.discountAmt, 0)
@@ -1601,159 +3527,105 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
             </div>
           </div>
 
-          {/* Promo Code Notification Banner */}
-          {totalDiscount > 0 && (
-            <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center justify-between text-xs text-emerald-900 dark:text-emerald-200 font-semibold shadow-2xs">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 flex items-center justify-center text-emerald-700 shrink-0">
-                  <Ticket className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="font-black text-emerald-900 dark:text-emerald-100">Promo Code Discount Applied:</span>
-                  <span className="ml-1.5 font-mono font-bold text-emerald-800 dark:text-emerald-300">
-                    {uniqueAppliedPromos.length > 0 ? uniqueAppliedPromos.join(', ') : 'Student Promo'}
-                  </span>
-                </div>
-              </div>
-              <span className="text-xs font-black text-emerald-700 dark:text-emerald-300 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200">
-                Saved: ₹{totalDiscount.toLocaleString('en-IN')}/-
-              </span>
+          {/* Student Info Card */}
+          <div className="bg-slate-50/60 dark:bg-slate-900/40 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row justify-between gap-4 text-xs">
+            <div className="space-y-1">
+              <span className="text-[10px] font-bold text-slate-400 uppercase">Student Details</span>
+              <p className="font-bold text-slate-800 dark:text-slate-200 text-sm">{record.name}</p>
+              <p className="text-slate-500 font-medium">Class: <strong className="text-slate-700 dark:text-slate-300">{record.class}</strong> &bull; Section: {record.section}</p>
+              <p className="text-slate-500 font-medium">Admission No: <span className="font-mono">{record.admissionNo || 'N/A'}</span> &bull; Roll No: #{record.rollNo || '01'}</p>
             </div>
-          )}
+            <div className="space-y-1 sm:text-right">
+              <span className="text-[10px] font-bold text-slate-400 uppercase">Transaction Details</span>
+              <p className="text-slate-600 dark:text-slate-300 font-medium">Mode: <strong className="text-teal-700 dark:text-teal-300 font-bold">{record.paymentMode || 'Cash'}</strong></p>
+              <p className="text-slate-500 font-medium">Date: {record.paymentDate || new Date().toISOString().split('T')[0]}</p>
+              <p className="text-slate-500 font-medium">Academic Session: 2025-26</p>
+            </div>
+          </div>
 
-          {/* Itemized Fee Structure Table */}
-          <div>
-            <h3 className="text-xs font-black text-slate-700 dark:text-slate-300 mb-2.5 uppercase tracking-wider">
-              Itemized Fee Heads Breakdown
-            </h3>
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-2xs">
-              <table className="w-full text-xs text-left">
-                <thead>
-                  <tr className="bg-slate-900 text-white font-bold uppercase tracking-wider text-[11px]">
-                    <th className="py-3 px-3.5 w-10">#</th>
-                    <th className="py-3 px-3.5">Fee Head</th>
-                    <th className="py-3 px-3.5">Description / Duration</th>
-                    <th className="py-3 px-3.5 text-right">Gross Fee</th>
-                    <th className="py-3 px-3.5 text-right text-emerald-300">Promo Discount</th>
-                    <th className="py-3 px-3.5 text-right text-teal-300">Net Amount</th>
+          {/* Itemized Table */}
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden text-xs">
+            <table className="w-full text-left">
+              <thead className="bg-slate-50 dark:bg-slate-900 font-black text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 text-[11px] uppercase tracking-wider">
+                <tr>
+                  <th className="px-4 py-3">Fee Head</th>
+                  <th className="px-4 py-3">Description</th>
+                  <th className="px-4 py-3 text-right">Standard Fee</th>
+                  <th className="px-4 py-3 text-right">Promo Discount</th>
+                  <th className="px-4 py-3 text-right">Final Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {items.map((item, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/30">
+                    <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-200">
+                      {item.name}
+                    </td>
+                    <td className="px-4 py-3 text-slate-500 font-medium">
+                      {item.details}
+                    </td>
+                    <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300 font-bold">
+                      ₹{item.grossAmt.toLocaleString('en-IN')}/-
+                    </td>
+                    <td className="px-4 py-4 text-right text-emerald-600 font-bold">
+                      {item.discountAmt > 0 ? (
+                        <span>-₹{item.discountAmt.toLocaleString('en-IN')}/-</span>
+                      ) : (
+                        <span className="text-slate-300 font-normal">₹0/-</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right font-black text-slate-800 dark:text-slate-100">
+                      ₹{item.netAmt.toLocaleString('en-IN')}/-
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60 font-semibold text-slate-700 dark:text-slate-200">
-                  {items.map((it, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/60 dark:hover:bg-slate-700/30 transition-colors">
-                      <td className="py-3 px-3.5 text-slate-400">{idx + 1}.</td>
-                      <td className="py-3 px-3.5 font-bold text-slate-800 dark:text-slate-100">
-                        {it.name}
-                      </td>
-                      <td className="py-3 px-3.5 text-slate-500 font-normal">
-                        <div>{it.details}</div>
-                        {it.promoTag && (
-                          <span className="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 text-[10px] font-black">
-                            <Tag className="w-2.5 h-2.5" />
-                            <span>Promo: {it.promoTag}</span>
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-3.5 text-right text-slate-500 font-medium">
-                        {it.discountAmt > 0 ? (
-                          <span className="line-through text-slate-400">₹{it.grossAmt.toLocaleString('en-IN')}/-</span>
-                        ) : (
-                          <span>₹{it.grossAmt.toLocaleString('en-IN')}/-</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-3.5 text-right font-black text-emerald-600 dark:text-emerald-400">
-                        {it.discountAmt > 0 ? (
-                          <span>-₹{it.discountAmt.toLocaleString('en-IN')}/-</span>
-                        ) : (
-                          <span className="text-slate-400 font-normal">&mdash;</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-3.5 text-right font-black text-teal-700 dark:text-teal-300">
-                        ₹{it.netAmt.toLocaleString('en-IN')}/-
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="border-t border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900/80 font-bold text-slate-700 dark:text-slate-200">
-                  {totalDiscount > 0 && (
-                    <>
-                      <tr>
-                        <td colSpan={5} className="py-2 px-3.5 text-right text-slate-500">Gross Total Scheduled Fee:</td>
-                        <td className="py-2 px-3.5 text-right font-bold text-slate-700 dark:text-slate-300">₹{totalGross.toLocaleString('en-IN')}/-</td>
-                      </tr>
-                      <tr>
-                        <td colSpan={5} className="py-2 px-3.5 text-right text-emerald-600 font-bold">Total Promo Code Discount:</td>
-                        <td className="py-2 px-3.5 text-right font-black text-emerald-600">-₹{totalDiscount.toLocaleString('en-IN')}/-</td>
-                      </tr>
-                    </>
-                  )}
-                  <tr className="border-t border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-black">
-                    <td colSpan={5} className="py-3 px-3.5 text-right text-sm">Total Net Fee Payable:</td>
-                    <td className="py-3 px-3.5 text-right text-[#0f766e] text-base font-black">₹{totalNet.toLocaleString('en-IN')}/-</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                ))}
+              </tbody>
+              <tfoot className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t border-slate-200 dark:border-slate-700 text-xs">
+                <tr>
+                  <td colSpan={2} className="px-4 py-3 text-slate-700 dark:text-slate-200 uppercase font-black tracking-wider">Total Amount</td>
+                  <td className="px-4 py-3 text-right text-slate-600">₹{totalGross.toLocaleString('en-IN')}/-</td>
+                  <td className="px-4 py-3 text-right text-emerald-600 font-black">
+                    {totalDiscount > 0 ? `-₹${totalDiscount.toLocaleString('en-IN')}/-` : '₹0/-'}
+                  </td>
+                  <td className="px-4 py-3 text-right text-[#0f766e] text-sm font-black">
+                    ₹{totalNet.toLocaleString('en-IN')}/-
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
 
-          {/* Transaction Metadata Card */}
-          <div className="bg-slate-50 dark:bg-slate-900/40 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div>
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Payment Mode</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">{record.paymentMode || 'Cash'}</span>
-            </div>
-            <div>
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Payment Date</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">{record.paymentDate || '2026-11-19'}</span>
-            </div>
-            <div>
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Settlement Status</span>
-              <span className="font-black text-emerald-600">{record.status}</span>
-            </div>
-            <div>
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Promo Discount</span>
-              <span className="font-bold text-emerald-600">
-                {totalDiscount > 0 ? `${uniqueAppliedPromos.join(', ') || 'Promo'} (-₹${totalDiscount})` : 'None'}
-              </span>
-            </div>
-          </div>
-
-          {/* Signatures */}
-          <div className="pt-4 grid grid-cols-2 gap-8 text-center text-xs font-semibold text-slate-400">
-            <div className="border-t border-slate-300 dark:border-slate-600 pt-2">
-              Authorized Cashier / Accounts
-            </div>
-            <div className="border-t border-slate-300 dark:border-slate-600 pt-2">
-              Parent / Student Signature
-            </div>
-          </div>
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-3 bg-slate-50/50 dark:bg-slate-900/50">
-          <button 
-            type="button"
-            onClick={() => window.print()}
-            className="flex items-center gap-2 px-6 py-2.5 bg-[#0f766e] text-white text-xs font-bold rounded-xl hover:bg-teal-700 transition-all shadow-xs cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            <span>Print Receipt</span>
-          </button>
-          <button 
-            type="button"
-            onClick={onClose} 
-            className="px-6 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold rounded-xl hover:bg-slate-50 cursor-pointer"
-          >
-            Close
-          </button>
+        <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 flex justify-between items-center">
+          <span className="text-[11px] text-slate-400 font-medium">Verified by Academy Setu Fee Engine</span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                if (typeof window !== 'undefined') window.print()
+              }}
+              className="px-4 py-2 bg-[#0f766e] text-white hover:bg-teal-700 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Print Official Receipt</span>
+            </button>
+            <button
+              onClick={onClose}
+              className="px-4 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs transition-colors cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
         </div>
+
       </div>
     </div>
   )
 }
 
 // =========================================================================
-// ── MULTI-STEP FEE COLLECTION WIZARD MODAL ──
+// ── BACKWARD COMPATIBLE EXPORTS (FOR EXTERNAL IMPORTS) ──
 // =========================================================================
 
 export interface FeeItem {
@@ -1778,582 +3650,27 @@ export interface MonthGroup {
   monthTotal: number
 }
 
-export function isDatePassed(dateStr: string): boolean {
-  if (!dateStr) return false
-  const parts = dateStr.split('-')
-  let dueTime = 0
-  if (parts.length === 3) {
-    const day = parseInt(parts[0], 10)
-    const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
-    const mIdx = monthNames.indexOf(parts[1].toLowerCase())
-    const year = parseInt(parts[2], 10)
-    if (mIdx >= 0 && !isNaN(day) && !isNaN(year)) {
-      dueTime = new Date(year, mIdx, day, 23, 59, 59).getTime()
-    } else {
-      dueTime = new Date(dateStr).getTime()
-    }
-  } else {
-    dueTime = new Date(dateStr).getTime()
-  }
-  return dueTime < Date.now()
-}
-
 export function buildStudentMonthlySchedule(student: StudentFeeItem): MonthGroup[] {
-  const parseAmt = (val: any): number => {
-    if (!val) return 0
-    const str = String(val).replace(/[^0-9.]/g, '')
-    return parseFloat(str) || 0
-  }
-
-  // Look up full student profile to ensure all fee heads and promo codes are available
-  let rawStudent: any = student
-  if (typeof window !== 'undefined') {
-    try {
-      const rawStudents = localStorage.getItem('school_students')
-      if (rawStudents) {
-        const list = JSON.parse(rawStudents)
-        if (Array.isArray(list)) {
-          const matched = list.find((s: any) =>
-            (student.id && String(s.id).trim() === String(student.id).trim()) ||
-            (student.admissionNo && String(s.admission_no || s.admissionNo).trim().toLowerCase() === String(student.admissionNo).trim().toLowerCase()) ||
-            (student.name && s.name && s.name.trim().toLowerCase() === student.name.trim().toLowerCase())
-          )
-          if (matched) {
-            rawStudent = { ...matched, ...rawStudent, ...matched }
-          }
-        }
-      }
-      const rawFees = localStorage.getItem('school_all_fees')
-      if (rawFees) {
-        const feeList = JSON.parse(rawFees)
-        if (Array.isArray(feeList)) {
-          const feeMatch = feeList.find((f: any) =>
-            (student.id && String(f.id).trim() === String(student.id).trim()) ||
-            (student.admissionNo && String(f.admissionNo || f.admission_no).trim().toLowerCase() === String(student.admissionNo).trim().toLowerCase())
-          )
-          if (feeMatch) {
-            rawStudent = { ...feeMatch, ...rawStudent }
-          }
-        }
-      }
-    } catch (e) {}
-  }
-
-  // Promo discount calculation helper
-  const calcPromoDiscount = (base: number, promo?: string): number => {
-    if (!promo || base <= 0) return 0
-    let pVal = 0
-    let isPercent = false
-    try {
-      if (typeof window !== 'undefined') {
-        const saved = localStorage.getItem('school_masters_discounts')
-        if (saved) {
-          const list = JSON.parse(saved)
-          if (Array.isArray(list)) {
-            const matched = list.find((d: any) => 
-              (d.promoCode && d.promoCode.toLowerCase() === promo.toLowerCase()) ||
-              (d.name && d.name.toLowerCase() === promo.toLowerCase())
-            )
-            if (matched) {
-              isPercent = matched.valueType === 'Percentage'
-              pVal = parseFloat(isPercent ? matched.percentage : (matched.amount || matched.percentage || '0')) || 0
-            }
-          }
-        }
-      }
-    } catch (e) {}
-
-    if (!pVal) {
-      const match = promo.match(/\d+/)
-      if (match) {
-        const extracted = parseFloat(match[0])
-        if (extracted <= 100) { isPercent = true; pVal = extracted }
-        else { isPercent = false; pVal = extracted }
-      }
-    }
-
-    if (isPercent) return Math.round((base * (pVal || 0)) / 100)
-    return Math.min(base, Math.round(pVal || 0))
-  }
-
-  // Base Fee Amounts
-  const regBase = parseAmt(rawStudent.regFee || rawStudent.reg || student.reg)
-  const admBase = parseAmt(rawStudent.admFee || rawStudent.adm || student.adm)
-  let classBase = rawStudent.isRteStudent === 'Yes' ? 0 : parseAmt(rawStudent.classFee || rawStudent.class_fee || student.classFee)
-  if (classBase === 0 && rawStudent.isRteStudent !== 'Yes') {
-    if (typeof window !== 'undefined') {
-      try {
-        const rawClassFees = localStorage.getItem('school_class_fees')
-        if (rawClassFees) {
-          const list = JSON.parse(rawClassFees)
-          if (Array.isArray(list) && list.length > 0) {
-            const target = (student.class || 'Class 1').replace(/\s*\([^)]*\)/, '').trim().toLowerCase()
-            const found = list.find((c: any) => 
-              (c.className && c.className.toLowerCase() === target) ||
-              (c.name && c.name.toLowerCase() === target) ||
-              (c.className && c.className.toLowerCase() === 'all')
-            )
-            if (found) {
-              classBase = parseFloat(found.monthly || found.oneTime || found.amount || '1000') || 1000
-            } else if (list[0].monthly || list[0].oneTime) {
-              classBase = parseFloat(list[0].monthly || list[0].oneTime) || 1000
-            }
-          }
-        }
-      } catch (e) {}
-    }
-    if (classBase === 0) classBase = 1000
-  }
-  const libBase = parseAmt(rawStudent.libFee || rawStudent.lib || student.lib)
-  const examBase = parseAmt(rawStudent.examFee || rawStudent.exam || student.exam)
-  const hostelBase = parseAmt(rawStudent.hostelFee || rawStudent.hostel || student.hostel)
-  const transBase = parseAmt(rawStudent.transFee || rawStudent.trans || student.trans)
-  const extraBase = parseAmt(rawStudent.extraFee || rawStudent.extra || student.extra)
-  const fineAmt = parseAmt(rawStudent.fine || student.fine)
-
-  // Applied Promo Codes and Net Amounts
-  const regPromo = rawStudent.regFeePromo || (student as any).regFeePromo
-  const regDiscount = calcPromoDiscount(regBase, regPromo)
-  const regNet = Math.max(0, regBase - regDiscount)
-
-  const admPromo = rawStudent.admFeePromo || (student as any).admFeePromo
-  const admDiscount = calcPromoDiscount(admBase, admPromo)
-  const admNet = Math.max(0, admBase - admDiscount)
-
-  const classPromo = rawStudent.classFeePromo || (student as any).classFeePromo
-  const classDiscount = calcPromoDiscount(classBase, classPromo)
-  const classNet = Math.max(0, classBase - classDiscount)
-
-  const transPromo = rawStudent.transFeePromo || (student as any).transFeePromo
-  const transDiscount = calcPromoDiscount(transBase, transPromo)
-  const transNet = Math.max(0, transBase - transDiscount)
-
-  const libPromo = rawStudent.libFeePromo || (student as any).libFeePromo
-  const libDiscount = calcPromoDiscount(libBase, libPromo)
-  const libNet = Math.max(0, libBase - libDiscount)
-
-  const examPromo = rawStudent.examFeePromo || (student as any).examPromo
-  const examDiscount = calcPromoDiscount(examBase, examPromo)
-  const examNet = Math.max(0, examBase - examDiscount)
-
-  const hostelPromo = rawStudent.hostelFeePromo || (student as any).hostelFeePromo
-  const hostelDiscount = calcPromoDiscount(hostelBase, hostelPromo)
-  const hostelNet = Math.max(0, hostelBase - hostelDiscount)
-
-  const extraPromo = rawStudent.extraFeePromo || (student as any).extraFeePromo
-  const extraDiscount = calcPromoDiscount(extraBase, extraPromo)
-  const extraNet = Math.max(0, extraBase - extraDiscount)
-
-  const isStudentPaid = rawStudent.fees_status === 'Paid' || rawStudent.status === 'Paid' || student.status === 'Paid' || student.fees_status === 'Paid'
-
-  const groups: MonthGroup[] = []
-
-  // Month 1: November 2026 (Active / Admission Period)
-  // Contains Registration Fee (one-time/yearly), Admission Fee, and Monthly Recurring Fees (Class, Transport)
-  const m1Items: FeeItem[] = []
-  if (regNet > 0) {
-    m1Items.push({
-      id: `${student.id}-m1-reg`,
-      headKey: 'reg',
-      headName: 'Registration Fee',
-      month: 'November 2026',
-      dueDate: '15-Nov-2026',
-      amount: regNet,
-      baseAmount: regBase,
-      discount: regDiscount,
-      promoCode: regPromo,
-      iconType: 'reg',
-      isPaid: isStudentPaid
-    })
-  }
-  if (admNet > 0) {
-    m1Items.push({
-      id: `${student.id}-m1-adm`,
-      headKey: 'adm',
-      headName: 'Admission Fee',
-      month: 'November 2026',
-      dueDate: '15-Nov-2026',
-      amount: admNet,
-      baseAmount: admBase,
-      discount: admDiscount,
-      promoCode: admPromo,
-      iconType: 'adm',
-      isPaid: isStudentPaid
-    })
-  }
-  if (classNet > 0) {
-    m1Items.push({
-      id: `${student.id}-m1-class`,
-      headKey: 'classFee',
-      headName: 'Class Fee',
-      month: 'November 2026',
-      dueDate: '15-Nov-2026',
-      amount: classNet,
-      baseAmount: classBase,
-      discount: classDiscount,
-      promoCode: classPromo,
-      iconType: 'class',
-      isPaid: isStudentPaid
-    })
-  }
-  if (transNet > 0) {
-    m1Items.push({
-      id: `${student.id}-m1-trans`,
-      headKey: 'trans',
-      headName: 'Transportation Fee',
-      month: 'November 2026',
-      dueDate: '15-Nov-2026',
-      amount: transNet,
-      baseAmount: transBase,
-      discount: transDiscount,
-      promoCode: transPromo,
-      iconType: 'trans',
-      isPaid: isStudentPaid
-    })
-  }
-  if (libNet > 0) {
-    m1Items.push({
-      id: `${student.id}-m1-lib`,
-      headKey: 'lib',
-      headName: 'Library Fee',
-      month: 'November 2026',
-      dueDate: '15-Nov-2026',
-      amount: libNet,
-      baseAmount: libBase,
-      discount: libDiscount,
-      promoCode: libPromo,
-      iconType: 'lib',
-      isPaid: isStudentPaid
-    })
-  }
-  if (examNet > 0) {
-    m1Items.push({
-      id: `${student.id}-m1-exam`,
-      headKey: 'exam',
-      headName: 'Exam Fee',
-      month: 'November 2026',
-      dueDate: '15-Nov-2026',
-      amount: examNet,
-      baseAmount: examBase,
-      discount: examDiscount,
-      promoCode: examPromo,
-      iconType: 'exam',
-      isPaid: isStudentPaid
-    })
-  }
-  if (hostelNet > 0) {
-    m1Items.push({
-      id: `${student.id}-m1-hostel`,
-      headKey: 'hostel',
-      headName: 'Hostel Fee',
-      month: 'November 2026',
-      dueDate: '15-Nov-2026',
-      amount: hostelNet,
-      baseAmount: hostelBase,
-      discount: hostelDiscount,
-      promoCode: hostelPromo,
-      iconType: 'hostel',
-      isPaid: isStudentPaid
-    })
-  }
-  if (extraNet > 0) {
-    m1Items.push({
-      id: `${student.id}-m1-extra`,
-      headKey: 'extra',
-      headName: 'Extra Curricular Fee',
-      month: 'November 2026',
-      dueDate: '15-Nov-2026',
-      amount: extraNet,
-      baseAmount: extraBase,
-      discount: extraDiscount,
-      promoCode: extraPromo,
-      iconType: 'extra',
-      isPaid: isStudentPaid
-    })
-  }
-  if (fineAmt > 0) {
-    m1Items.push({
-      id: `${student.id}-m1-fine`,
-      headKey: 'fine',
-      headName: 'Late Fine',
-      month: 'November 2026',
-      dueDate: '15-Nov-2026',
-      amount: fineAmt,
-      iconType: 'fine',
-      isPaid: isStudentPaid
-    })
-  }
-
-  const m1Total = m1Items.reduce((acc, it) => acc + it.amount, 0)
-  const m1DueDate = '15-Nov-2026'
-  groups.push({
-    month: 'November 2026',
-    dueDate: m1DueDate,
-    isOverdue: isDatePassed(m1DueDate),
-    items: m1Items,
-    monthTotal: m1Total
-  })
-
-  // Month 2: December 2026
-  // Recurring monthly fees (Class Fee & Transportation Fee) - EQUAL & IDENTICAL to November!
-  const m2Items: FeeItem[] = []
-  if (classNet > 0) {
-    m2Items.push({
-      id: `${student.id}-m2-class`,
-      headKey: 'classFee',
-      headName: 'Class Fee',
-      month: 'December 2026',
-      dueDate: '15-Dec-2026',
-      amount: classNet,
-      baseAmount: classBase,
-      discount: classDiscount,
-      promoCode: classPromo,
-      iconType: 'class',
-      isPaid: false
-    })
-  }
-  if (transNet > 0) {
-    m2Items.push({
-      id: `${student.id}-m2-trans`,
-      headKey: 'trans',
-      headName: 'Transportation Fee',
-      month: 'December 2026',
-      dueDate: '15-Dec-2026',
-      amount: transNet,
-      baseAmount: transBase,
-      discount: transDiscount,
-      promoCode: transPromo,
-      iconType: 'trans',
-      isPaid: false
-    })
-  }
-  if (libNet > 0 && rawStudent.libFeeDuration === 'Monthly') {
-    m2Items.push({
-      id: `${student.id}-m2-lib`,
-      headKey: 'lib',
-      headName: 'Library Fee',
-      month: 'December 2026',
-      dueDate: '15-Dec-2026',
-      amount: libNet,
-      iconType: 'lib',
-      isPaid: false
-    })
-  }
-  if (hostelNet > 0 && rawStudent.hostelFeeDuration === 'Monthly') {
-    m2Items.push({
-      id: `${student.id}-m2-hostel`,
-      headKey: 'hostel',
-      headName: 'Hostel Fee',
-      month: 'December 2026',
-      dueDate: '15-Dec-2026',
-      amount: hostelNet,
-      iconType: 'hostel',
-      isPaid: false
-    })
-  }
-  const m2Total = m2Items.reduce((acc, it) => acc + it.amount, 0)
-  const m2DueDate = '15-Dec-2026'
-  if (m2Items.length > 0) {
-    groups.push({
-      month: 'December 2026',
-      dueDate: m2DueDate,
-      isOverdue: isDatePassed(m2DueDate),
-      items: m2Items,
-      monthTotal: m2Total
-    })
-  }
-
-  // Month 3: January 2027
-  // Recurring monthly fees - EQUAL & IDENTICAL to November and December!
-  const m3Items: FeeItem[] = []
-  if (classNet > 0) {
-    m3Items.push({
-      id: `${student.id}-m3-class`,
-      headKey: 'classFee',
-      headName: 'Class Fee',
-      month: 'January 2027',
-      dueDate: '15-Jan-2027',
-      amount: classNet,
-      baseAmount: classBase,
-      discount: classDiscount,
-      promoCode: classPromo,
-      iconType: 'class',
-      isPaid: false
-    })
-  }
-  if (transNet > 0) {
-    m3Items.push({
-      id: `${student.id}-m3-trans`,
-      headKey: 'trans',
-      headName: 'Transportation Fee',
-      month: 'January 2027',
-      dueDate: '15-Jan-2027',
-      amount: transNet,
-      baseAmount: transBase,
-      discount: transDiscount,
-      promoCode: transPromo,
-      iconType: 'trans',
-      isPaid: false
-    })
-  }
-  const m3Total = m3Items.reduce((acc, it) => acc + it.amount, 0)
-  const m3DueDate = '15-Jan-2027'
-  if (m3Items.length > 0) {
-    groups.push({
-      month: 'January 2027',
-      dueDate: m3DueDate,
-      isOverdue: isDatePassed(m3DueDate),
-      items: m3Items,
-      monthTotal: m3Total
-    })
-  }
-
-  return groups
-}
-
-// Icon component helper
-function FeeHeadIcon({ type }: { type: FeeItem['iconType'] }) {
-  switch (type) {
-    case 'class':
-      return <GraduationCap className="w-5 h-5 text-teal-600 dark:text-teal-400" />
-    case 'lib':
-      return <BookOpen className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-    case 'exam':
-      return <FileText className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-    case 'hostel':
-      return <Bed className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-    case 'trans':
-      return <Bus className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-    case 'extra':
-      return <Sparkles className="w-5 h-5 text-pink-600 dark:text-pink-400" />
-    case 'reg':
-    case 'adm':
-      return <Receipt className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-    case 'fine':
-      return <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400" />
-    default:
-      return <DollarSign className="w-5 h-5 text-teal-600" />
-  }
-}
-
-// Crisp QR Code Display Component
-function QRCodeDisplay({ amount }: { amount: number }) {
-  return (
-    <div className="flex flex-col items-center justify-center p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-xs space-y-4">
-      {/* QR Box with corner scan brackets */}
-      <div className="relative p-5 bg-white rounded-2xl border-2 border-teal-600/30 shadow-inner">
-        {/* Top-left bracket */}
-        <div className="absolute top-1.5 left-1.5 w-4 h-4 border-t-2 border-l-2 border-teal-600 rounded-tl"></div>
-        {/* Top-right bracket */}
-        <div className="absolute top-1.5 right-1.5 w-4 h-4 border-t-2 border-r-2 border-teal-600 rounded-tr"></div>
-        {/* Bottom-left bracket */}
-        <div className="absolute bottom-1.5 left-1.5 w-4 h-4 border-b-2 border-l-2 border-teal-600 rounded-bl"></div>
-        {/* Bottom-right bracket */}
-        <div className="absolute bottom-1.5 right-1.5 w-4 h-4 border-b-2 border-r-2 border-teal-600 rounded-br"></div>
-        
-        <svg viewBox="0 0 200 200" className="w-52 h-52">
-          {/* Finder pattern Top-Left */}
-          <rect x="10" y="10" width="50" height="50" fill="#0f766e" rx="4" />
-          <rect x="18" y="18" width="34" height="34" fill="#ffffff" rx="2" />
-          <rect x="26" y="26" width="18" height="18" fill="#0f766e" rx="2" />
-
-          {/* Finder pattern Top-Right */}
-          <rect x="140" y="10" width="50" height="50" fill="#0f766e" rx="4" />
-          <rect x="148" y="18" width="34" height="34" fill="#ffffff" rx="2" />
-          <rect x="156" y="26" width="18" height="18" fill="#0f766e" rx="2" />
-
-          {/* Finder pattern Bottom-Left */}
-          <rect x="10" y="140" width="50" height="50" fill="#0f766e" rx="4" />
-          <rect x="18" y="148" width="34" height="34" fill="#ffffff" rx="2" />
-          <rect x="26" y="156" width="18" height="18" fill="#0f766e" rx="2" />
-
-          {/* Alignment & Timing Patterns */}
-          <rect x="135" y="135" width="28" height="28" fill="#0f766e" rx="3" />
-          <rect x="141" y="141" width="16" height="16" fill="#ffffff" rx="2" />
-          <rect x="146" y="146" width="6" height="6" fill="#0f766e" rx="1" />
-
-          {/* Timing horizontal */}
-          <line x1="68" y1="35" x2="132" y2="35" stroke="#0f766e" strokeWidth="4" strokeDasharray="6,6" />
-          {/* Timing vertical */}
-          <line x1="35" y1="68" x2="35" y2="132" stroke="#0f766e" strokeWidth="4" strokeDasharray="6,6" />
-
-          {/* Data Matrix Blocks */}
-          <rect x="70" y="15" width="8" height="8" fill="#0f766e" />
-          <rect x="85" y="22" width="12" height="6" fill="#0f766e" />
-          <rect x="105" y="14" width="8" height="14" fill="#0f766e" />
-          <rect x="120" y="20" width="10" height="8" fill="#0f766e" />
-
-          <rect x="70" y="45" width="14" height="8" fill="#0f766e" />
-          <rect x="92" y="42" width="8" height="14" fill="#0f766e" />
-          <rect x="110" y="48" width="12" height="10" fill="#0f766e" />
-          <rect x="130" y="44" width="6" height="12" fill="#0f766e" />
-
-          <rect x="15" y="70" width="8" height="14" fill="#0f766e" />
-          <rect x="30" y="80" width="12" height="8" fill="#0f766e" />
-          <rect x="48" y="72" width="10" height="12" fill="#0f766e" />
-
-          <rect x="70" y="70" width="10" height="10" fill="#0f766e" />
-          <rect x="88" y="75" width="14" height="6" fill="#0f766e" />
-          <rect x="115" y="70" width="8" height="12" fill="#0f766e" />
-          <rect x="130" y="78" width="12" height="8" fill="#0f766e" />
-          <rect x="150" y="72" width="10" height="14" fill="#0f766e" />
-          <rect x="170" y="76" width="14" height="8" fill="#0f766e" />
-
-          <rect x="15" y="98" width="12" height="8" fill="#0f766e" />
-          <rect x="35" y="94" width="8" height="14" fill="#0f766e" />
-          <rect x="50" y="102" width="10" height="10" fill="#0f766e" />
-
-          <rect x="70" y="95" width="14" height="8" fill="#0f766e" />
-          <rect x="90" y="100" width="8" height="14" fill="#0f766e" />
-          <rect x="108" y="94" width="12" height="8" fill="#0f766e" />
-          <rect x="128" y="102" width="14" height="10" fill="#0f766e" />
-          <rect x="152" y="96" width="8" height="14" fill="#0f766e" />
-          <rect x="172" y="100" width="12" height="8" fill="#0f766e" />
-
-          <rect x="15" y="120" width="10" height="12" fill="#0f766e" />
-          <rect x="32" y="125" width="14" height="8" fill="#0f766e" />
-          <rect x="52" y="118" width="8" height="14" fill="#0f766e" />
-
-          <rect x="70" y="120" width="10" height="12" fill="#0f766e" />
-          <rect x="86" y="124" width="14" height="8" fill="#0f766e" />
-          <rect x="106" y="118" width="10" height="14" fill="#0f766e" />
-
-          <rect x="70" y="145" width="12" height="10" fill="#0f766e" />
-          <rect x="90" y="150" width="8" height="14" fill="#0f766e" />
-          <rect x="105" y="144" width="14" height="8" fill="#0f766e" />
-
-          <rect x="70" y="170" width="14" height="8" fill="#0f766e" />
-          <rect x="92" y="172" width="10" height="12" fill="#0f766e" />
-          <rect x="110" y="168" width="8" height="14" fill="#0f766e" />
-          <rect x="126" y="174" width="12" height="8" fill="#0f766e" />
-          <rect x="146" y="170" width="10" height="12" fill="#0f766e" />
-          <rect x="164" y="172" width="12" height="8" fill="#0f766e" />
-          <rect x="180" y="168" width="8" height="14" fill="#0f766e" />
-
-          {/* Center Logo badge */}
-          <rect x="80" y="80" width="40" height="40" fill="#ffffff" rx="8" stroke="#0f766e" strokeWidth="2" />
-          <text x="100" y="105" textAnchor="middle" fill="#0f766e" fontSize="20" fontWeight="900" fontFamily="sans-serif">₹</text>
-        </svg>
-      </div>
-
-      <div className="text-center space-y-1">
-        <span className="text-xs font-black text-slate-700 dark:text-slate-200 block">
-          Scan and pay with any UPI app
-        </span>
-        <span className="text-base font-black text-[#0f766e] block">
-          Amount: ₹{amount.toLocaleString('en-IN')}/-
-        </span>
-      </div>
-
-      {/* App Badges */}
-      <div className="flex items-center gap-2 pt-1 text-[10px] font-bold text-slate-500">
-        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Google Pay</span>
-        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">PhonePe</span>
-        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Paytm</span>
-        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">BHIM UPI</span>
-      </div>
-    </div>
-  )
+  const records = generateStudentMonthlyRecords(student)
+  return records.map(r => ({
+    month: r.monthName,
+    dueDate: r.dueDate,
+    isOverdue: r.isOverdue,
+    items: r.heads.map((h, i) => ({
+      id: `${r.id}-${i}`,
+      headKey: h.headKey,
+      headName: h.headName,
+      month: r.monthName,
+      dueDate: r.dueDate,
+      amount: h.net,
+      baseAmount: h.gross,
+      discount: h.discount,
+      promoCode: h.promoCode,
+      iconType: (h.headKey === 'classFee' ? 'class' : h.headKey as any) || 'class',
+      isPaid: r.status === 'Paid'
+    })),
+    monthTotal: r.netFee
+  }))
 }
 
 export function FeeCollectionWizardModal({
@@ -2365,1018 +3682,5 @@ export function FeeCollectionWizardModal({
   onClose: () => void
   onPaymentSuccess: (updatedStudent: StudentFeeItem) => void
 }) {
-  const [step, setStep] = useState<'SELECT_FEES' | 'SUMMARY' | 'ONLINE_MANUAL' | 'ATTACH_CONFIRM'>('SELECT_FEES')
-  const [monthGroups, setMonthGroups] = useState<MonthGroup[]>([])
-  const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set())
-  const [manualPayTab, setManualPayTab] = useState<'QR CODE' | 'BANK ACCOUNT' | 'UPI'>('QR CODE')
-  const [selectedPaymentMode, setSelectedPaymentMode] = useState<'Online Gateway' | 'UPI / QR' | 'Bank Transfer' | 'Cash' | 'Cheque' | 'Card'>('UPI / QR')
-  
-  // Payment confirmation state
-  const [payAmountInput, setPayAmountInput] = useState<string>('')
-  const [payTxnIdInput, setPayTxnIdInput] = useState<string>('')
-  const [payRemarksInput, setPayRemarksInput] = useState<string>('')
-  const [attachedFile, setAttachedFile] = useState<File | null>(null)
-  const [attachedPreview, setAttachedPreview] = useState<string | null>(null)
-  const [copiedField, setCopiedField] = useState<string | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
-
-  // Initialize schedule & auto-select only due/active month items by default
-  useEffect(() => {
-    const groups = buildStudentMonthlySchedule(student)
-    setMonthGroups(groups)
-
-    const initialSelected = new Set<string>()
-    // Auto-select ONLY months that are due or overdue (e.g. November 2026)!
-    // Future advance months (December 2026, January 2027) should NOT be selected by default.
-    let selectedActiveMonth = false
-    groups.forEach(g => {
-      if (g.isOverdue || (!selectedActiveMonth && g.items.some(it => !it.isPaid))) {
-        g.items.forEach(it => {
-          if (!it.isPaid) {
-            initialSelected.add(it.id)
-            selectedActiveMonth = true
-          }
-        })
-      }
-    })
-    setSelectedItemIds(initialSelected)
-
-    // Calculate initial payable sum
-    let initialSum = 0
-    groups.forEach(g => {
-      g.items.forEach(it => {
-        if (!it.isPaid && initialSelected.has(it.id)) {
-          initialSum += it.amount
-        }
-      })
-    })
-
-    setPayAmountInput(String(initialSum))
-    setPayTxnIdInput(`REC-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`)
-    setPayRemarksInput(`Fee collection for ${student.class} - ${student.name}`)
-  }, [student])
-
-  // Flat list of all fee items
-  const allItems = useMemo(() => {
-    return monthGroups.flatMap(g => g.items)
-  }, [monthGroups])
-
-  const unpaidItems = useMemo(() => {
-    return allItems.filter(it => !it.isPaid)
-  }, [allItems])
-
-  const selectedItems = useMemo(() => {
-    return allItems.filter(it => selectedItemIds.has(it.id))
-  }, [allItems, selectedItemIds])
-
-  const selectedTotal = useMemo(() => {
-    return selectedItems.reduce((sum, it) => sum + it.amount, 0)
-  }, [selectedItems])
-
-  const totalOutstanding = useMemo(() => {
-    return unpaidItems.reduce((sum, it) => sum + it.amount, 0)
-  }, [unpaidItems])
-
-  // Keep payAmountInput in sync when selection changes if in earlier steps
-  useEffect(() => {
-    if (step === 'SELECT_FEES' || step === 'SUMMARY') {
-      setPayAmountInput(String(selectedTotal))
-    }
-  }, [selectedTotal, step])
-
-  // Toggle single item
-  const handleToggleItem = (itemId: string) => {
-    setSelectedItemIds(prev => {
-      const next = new Set(prev)
-      if (next.has(itemId)) next.delete(itemId)
-      else next.add(itemId)
-      return next
-    })
-  }
-
-  // Toggle entire month
-  const handleToggleMonth = (monthGroup: MonthGroup) => {
-    const unpaidInMonth = monthGroup.items.filter(it => !it.isPaid)
-    const allSelected = unpaidInMonth.every(it => selectedItemIds.has(it.id))
-
-    setSelectedItemIds(prev => {
-      const next = new Set(prev)
-      if (allSelected) {
-        unpaidInMonth.forEach(it => next.delete(it.id))
-      } else {
-        unpaidInMonth.forEach(it => next.add(it.id))
-      }
-      return next
-    })
-  }
-
-  // Toggle all dues
-  const isAllDuesSelected = unpaidItems.length > 0 && unpaidItems.every(it => selectedItemIds.has(it.id))
-  const handleToggleAllDues = () => {
-    setSelectedItemIds(prev => {
-      if (isAllDuesSelected) {
-        return new Set()
-      } else {
-        return new Set(unpaidItems.map(it => it.id))
-      }
-    })
-  }
-
-  // Copy to clipboard helper
-  const handleCopy = (text: string, label: string) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(text)
-      setCopiedField(label)
-      toast.success(`${label} copied to clipboard!`)
-      setTimeout(() => setCopiedField(null), 2000)
-    } else {
-      toast.info(`${label}: ${text}`)
-    }
-  }
-
-  // Handle file attachment
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      setAttachedFile(file)
-      const reader = new FileReader()
-      reader.onload = () => {
-        setAttachedPreview(reader.result as string)
-      }
-      reader.readAsDataURL(file)
-      toast.success(`Attached: ${file.name}`)
-    }
-  }
-
-  // Submit Payment Record
-  const handleSubmitPayment = () => {
-    const amtNum = parseFloat(payAmountInput)
-    if (!amtNum || amtNum <= 0) {
-      toast.error('Please enter a valid amount greater than 0')
-      return
-    }
-
-    setIsSubmitting(true)
-
-    const parseNum = (val: any): number => {
-      if (!val) return 0
-      const str = String(val).replace(/[^0-9.]/g, '')
-      return parseFloat(str) || 0
-    }
-
-    const currentTotal = parseNum(student.total)
-    const currentPaid = parseNum(student.paid)
-    const newPaid = currentPaid + amtNum
-    const newPending = Math.max(0, currentTotal - newPaid)
-    const newStatus: 'Paid' | 'Unpaid' | 'Partial' = newPending <= 0 ? 'Paid' : 'Partial'
-
-    const fmt = (n: number) => `${Math.round(n).toLocaleString('en-IN')}/-`
-
-    const updatedStudent: StudentFeeItem = {
-      ...student,
-      paid: fmt(newPaid),
-      pending: fmt(newPending),
-      status: newStatus,
-      paymentMode: selectedPaymentMode,
-      receiptNo: payTxnIdInput,
-      paymentDate: new Date().toISOString().split('T')[0],
-      remarks: payRemarksInput
-    }
-
-    // Save payment history record in localStorage
-    if (typeof window !== 'undefined') {
-      const historyKey = 'school_student_fee_payments'
-      const existingHistory = localStorage.getItem(historyKey)
-      let historyList = []
-      if (existingHistory) {
-        try {
-          historyList = JSON.parse(existingHistory)
-        } catch (e) {}
-      }
-
-      const paymentRecord = {
-        id: `TXN-${Date.now()}`,
-        studentId: student.id,
-        studentName: student.name,
-        class: student.class,
-        section: student.section,
-        amountPaid: amtNum,
-        totalSelected: selectedTotal,
-        paymentMode: selectedPaymentMode,
-        receiptNo: payTxnIdInput,
-        paymentDate: new Date().toISOString(),
-        screenshotName: attachedFile?.name || null,
-        selectedFeeItems: selectedItems.map(i => ({ head: i.headName, month: i.month, amount: i.amount })),
-        remarks: payRemarksInput
-      }
-
-      historyList.unshift(paymentRecord)
-      localStorage.setItem(historyKey, JSON.stringify(historyList))
-    }
-
-    toast.success(`Fee payment of ₹${amtNum.toLocaleString('en-IN')}/- recorded successfully!`)
-    setIsSubmitting(false)
-    onPaymentSuccess(updatedStudent)
-  }
-
-  // Selected Months summary text (e.g. "May & June 2026")
-  const selectedMonthsSummary = useMemo(() => {
-    const monthsSet = Array.from(new Set(selectedItems.map(i => i.month)))
-    if (monthsSet.length === 0) return 'None'
-    if (monthsSet.length === 1) return monthsSet[0]
-    return monthsSet.join(' & ')
-  }, [selectedItems])
-
-  // Live calculations for step 4
-  const currentPaidAmt = parseFloat(payAmountInput) || 0
-  const remainingDue = Math.max(0, selectedTotal - currentPaidAmt)
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[94vh]">
-        
-        {/* ── MODAL HEADER ── */}
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/50 shrink-0">
-          <div className="flex items-center gap-2.5">
-            {step !== 'SELECT_FEES' && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (step === 'SUMMARY') setStep('SELECT_FEES')
-                  else if (step === 'ONLINE_MANUAL') setStep('SUMMARY')
-                  else if (step === 'ATTACH_CONFIRM') {
-                    if (selectedPaymentMode === 'UPI / QR' || selectedPaymentMode === 'Bank Transfer') {
-                      setStep('ONLINE_MANUAL')
-                    } else {
-                      setStep('SUMMARY')
-                    }
-                  }
-                }}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:hover:bg-slate-700 cursor-pointer"
-                title="Go back"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-            )}
-
-            <div>
-              <h2 className="text-base font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                <span>
-                  {step === 'SELECT_FEES' && 'Pay Fee'}
-                  {step === 'SUMMARY' && 'Fee Payment Summary'}
-                  {step === 'ONLINE_MANUAL' && 'Online Manual Pay'}
-                  {step === 'ATTACH_CONFIRM' && 'Attach Screenshot'}
-                </span>
-              </h2>
-              <span className="text-[11px] text-slate-400 font-medium">
-                Step {step === 'SELECT_FEES' ? '1 of 4: Monthly Fee Structure' : step === 'SUMMARY' ? '2 of 4: Payment Summary' : step === 'ONLINE_MANUAL' ? '3 of 4: Online Manual Transfer' : '4 of 4: Payment Details & Receipt'}
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* ── MODAL SCROLLABLE BODY ── */}
-        <div className="p-5 overflow-y-auto space-y-5 flex-1">
-          
-          {/* ========================================================================= */}
-          {/* STEP 1: PAY FEE / MONTHLY FEE STRUCTURE */}
-          {/* ========================================================================= */}
-          {step === 'SELECT_FEES' && (
-            <div className="space-y-4">
-              
-              {/* Student Profile Card */}
-              <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 flex items-center justify-between shadow-2xs">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-teal-600 to-emerald-400 text-white font-black text-sm flex items-center justify-center shadow-xs">
-                    {student.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-base font-black text-slate-800 dark:text-slate-100">{student.name}</h3>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-400 font-semibold mt-0.5">
-                      Class: <strong className="text-slate-700 dark:text-slate-300">{student.class} - {student.section}</strong> &bull; Roll: <strong className="text-slate-700 dark:text-slate-300">{student.rollNo || '01'}</strong> &bull; Adm: <strong className="text-slate-700 dark:text-slate-300">{student.admissionNo || 'A101'}</strong>
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* TOTAL OUTSTANDING DUE BANNER */}
-              <div className="bg-gradient-to-r from-teal-900 via-[#0f766e] to-emerald-900 text-white rounded-3xl p-5 shadow-lg space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase tracking-widest font-black text-teal-200">
-                    TOTAL OUTSTANDING DUE
-                  </span>
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white/10 text-teal-100 border border-white/20">
-                    Session 2025-26
-                  </span>
-                </div>
-
-                <div className="text-3xl font-black tracking-tight text-white">
-                  ₹{totalOutstanding.toLocaleString('en-IN')}
-                </div>
-
-                {/* Meta Badges */}
-                <div className="flex flex-wrap items-center gap-2.5 pt-1 text-[11px] font-bold text-teal-100">
-                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/20 border border-white/10">
-                    <Clock className="w-3.5 h-3.5 text-amber-300" />
-                    <span>Due Date: {monthGroups[0]?.dueDate || '15-Nov-2026'}</span>
-                  </span>
-                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/20 border border-white/10">
-                    <Calendar className="w-3.5 h-3.5 text-teal-300" />
-                    <span>Months: {monthGroups.length} Months</span>
-                  </span>
-                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/20 border border-white/10">
-                    <Layers className="w-3.5 h-3.5 text-emerald-300" />
-                    <span>Total Fees: {allItems.length} Items</span>
-                  </span>
-                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/20 border border-white/10">
-                    <AlertCircle className="w-3.5 h-3.5 text-rose-300" />
-                    <span>Fine: {student.fine || '0/-'}</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Monthly Fee Structure Section Header */}
-              <div className="flex items-center justify-between pt-1">
-                <h4 className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                  <span>Monthly Fee Structure</span>
-                </h4>
-
-                <button
-                  type="button"
-                  onClick={handleToggleAllDues}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                    isAllDuesSelected
-                      ? 'bg-teal-50 dark:bg-teal-950/40 text-[#0f766e] border-teal-300 dark:border-teal-700 shadow-2xs'
-                      : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  {isAllDuesSelected ? (
-                    <CheckSquare className="w-4 h-4 text-[#0f766e]" />
-                  ) : (
-                    <Square className="w-4 h-4 text-slate-400" />
-                  )}
-                  <span>Select All Dues</span>
-                </button>
-              </div>
-
-              {/* Month Cards Breakdown */}
-              <div className="space-y-4">
-                {monthGroups.map((group, gIdx) => {
-                  const unpaidInThisMonth = group.items.filter(it => !it.isPaid)
-                  const isMonthFullySelected = unpaidInThisMonth.length > 0 && unpaidInThisMonth.every(it => selectedItemIds.has(it.id))
-
-                  return (
-                    <div
-                      key={gIdx}
-                      className="border border-slate-200 dark:border-slate-700 rounded-2xl bg-white dark:bg-slate-800/80 overflow-hidden shadow-2xs"
-                    >
-                      {/* Month Card Header */}
-                      <div className="bg-slate-50 dark:bg-slate-900/60 p-3.5 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-black text-slate-800 dark:text-slate-100">
-                              {group.month}
-                            </span>
-                            {unpaidInThisMonth.length === 0 ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                                Paid ✓
-                              </span>
-                            ) : group.isOverdue ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200">
-                                Overdue: {group.dueDate}
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-                                Due: {group.dueDate}
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-xs font-black text-[#0f766e] mt-0.5 block">
-                            Total: ₹{group.monthTotal.toLocaleString('en-IN')}
-                          </span>
-                        </div>
-
-                        {unpaidInThisMonth.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleMonth(group)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-                              isMonthFullySelected
-                                ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-2xs'
-                                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
-                            }`}
-                          >
-                            {isMonthFullySelected ? '✓ Selected Month' : 'Select Month'}
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Itemized Fee Heads */}
-                      <div className="p-3 divide-y divide-slate-100 dark:divide-slate-700/60">
-                        {group.items.map(item => {
-                          const isSelected = selectedItemIds.has(item.id)
-
-                          return (
-                            <div
-                              key={item.id}
-                              className={`py-2.5 px-3 flex items-center justify-between rounded-xl transition-colors ${
-                                isSelected ? 'bg-teal-50/50 dark:bg-teal-950/20' : 'hover:bg-slate-50 dark:hover:bg-slate-750'
-                              }`}
-                            >
-                              <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center shrink-0">
-                                  <FeeHeadIcon type={item.iconType} />
-                                </div>
-                                <div>
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100 block">
-                                      {item.headName}
-                                    </span>
-                                    {item.promoCode && (
-                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                                        {item.promoCode} {item.discount ? `(-₹${item.discount})` : ''}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="flex items-center gap-2 mt-0.5">
-                                    {item.baseAmount && item.baseAmount > item.amount && (
-                                      <span className="text-[11px] line-through text-slate-400 font-semibold">
-                                        ₹{item.baseAmount.toLocaleString('en-IN')}
-                                      </span>
-                                    )}
-                                    <span className="text-[11px] font-black text-rose-600 dark:text-rose-400">
-                                      ₹{item.amount.toLocaleString('en-IN')}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div>
-                                {item.isPaid ? (
-                                  <span className="px-3 py-1 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                    Paid ✓
-                                  </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleToggleItem(item.id)}
-                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-                                      isSelected
-                                        ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-2xs'
-                                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
-                                    }`}
-                                  >
-                                    {isSelected ? '✓ Selected' : 'Select'}
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* STEP 2: FEE PAYMENT SUMMARY */}
-          {/* ========================================================================= */}
-          {step === 'SUMMARY' && (
-            <div className="space-y-4">
-              
-              {/* TOTAL PAYABLE AMOUNT CARD */}
-              <div className="bg-gradient-to-r from-teal-900 via-[#0f766e] to-emerald-900 text-white rounded-3xl p-6 shadow-lg space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase tracking-widest font-black text-teal-200">
-                    TOTAL PAYABLE AMOUNT
-                  </span>
-                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-white/10 text-teal-100 border border-white/20">
-                    {student.name} &bull; {student.class}
-                  </span>
-                </div>
-
-                <div className="text-4xl font-black text-white">
-                  ₹{selectedTotal.toLocaleString('en-IN')}
-                </div>
-
-                <div className="flex items-center gap-1.5 text-xs text-teal-100 font-semibold pt-1">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
-                  <span>Selected {selectedItems.length} fee items across {selectedMonthsSummary}</span>
-                </div>
-              </div>
-
-              {/* Fee Breakdown List */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                    Fee Breakdown ({selectedItems.length} Items)
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => setStep('SELECT_FEES')}
-                    className="text-xs font-bold text-[#0f766e] hover:underline cursor-pointer flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add More Fees</span>
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  {selectedItems.map(item => (
-                    <div
-                      key={item.id}
-                      className="p-3.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl flex items-center justify-between shadow-2xs"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-100 dark:border-teal-900 flex items-center justify-center shrink-0">
-                          <FeeHeadIcon type={item.iconType} />
-                        </div>
-                        <div>
-                          <span className="text-xs font-black text-slate-800 dark:text-slate-100 block">
-                            {item.headName}
-                          </span>
-                          <span className="text-[11px] text-slate-400 font-semibold">
-                            {item.month}
-                          </span>
-                        </div>
-                      </div>
-
-                      <span className="text-sm font-black text-rose-600 dark:text-rose-400">
-                        ₹{item.amount.toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Payment Methods Selection */}
-              <div className="pt-2 space-y-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedPaymentMode('Online Gateway')
-                    setStep('ATTACH_CONFIRM')
-                  }}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-sm flex items-center justify-between shadow-md transition-all cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <CreditCard className="w-5 h-5" />
-                    <span>Pay via Payment Gateway (Instant)</span>
-                  </div>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedPaymentMode('UPI / QR')
-                    setStep('ONLINE_MANUAL')
-                  }}
-                  className="w-full py-3 px-4 rounded-2xl border-2 border-teal-600 text-[#0f766e] hover:bg-teal-50 dark:hover:bg-teal-950/40 font-black text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
-                >
-                  <QrCode className="w-4 h-4" />
-                  <span>Online Manual Payment / QR</span>
-                </button>
-
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedPaymentMode('Cash')
-                      setStep('ATTACH_CONFIRM')
-                    }}
-                    className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Wallet className="w-4 h-4 text-emerald-600" />
-                    <span>Cash Payment</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedPaymentMode('Bank Transfer')
-                      setStep('ATTACH_CONFIRM')
-                    }}
-                    className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Building2 className="w-4 h-4 text-blue-600" />
-                    <span>Bank Transfer / Cheque</span>
-                  </button>
-                </div>
-
-                {/* Security Footer */}
-                <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 font-semibold pt-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>100% Safe &amp; Secure Payment Gateway</span>
-                </div>
-              </div>
-
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* STEP 3: ONLINE MANUAL PAY (QR / BANK / UPI) */}
-          {/* ========================================================================= */}
-          {step === 'ONLINE_MANUAL' && (
-            <div className="space-y-4">
-              
-              {/* Bank Name Selector */}
-              <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 flex items-center justify-center">
-                    <Building2 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-black text-slate-800 dark:text-slate-100 block">
-                      State Bank of India
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-semibold">
-                      Academy Setu Main Collection A/C
-                    </span>
-                  </div>
-                </div>
-                <span className="text-sm font-black text-[#0f766e]">
-                  ₹{selectedTotal.toLocaleString('en-IN')}
-                </span>
-              </div>
-
-              {/* 3 Tabs: QR CODE | BANK ACCOUNT | UPI */}
-              <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-black">
-                <button
-                  type="button"
-                  onClick={() => setManualPayTab('QR CODE')}
-                  className={`py-2 rounded-xl transition-all cursor-pointer ${
-                    manualPayTab === 'QR CODE'
-                      ? 'bg-white dark:bg-slate-900 text-[#0f766e] shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  QR CODE
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setManualPayTab('BANK ACCOUNT')}
-                  className={`py-2 rounded-xl transition-all cursor-pointer ${
-                    manualPayTab === 'BANK ACCOUNT'
-                      ? 'bg-white dark:bg-slate-900 text-[#0f766e] shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  BANK ACCOUNT
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setManualPayTab('UPI')}
-                  className={`py-2 rounded-xl transition-all cursor-pointer ${
-                    manualPayTab === 'UPI'
-                      ? 'bg-white dark:bg-slate-900 text-[#0f766e] shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  UPI
-                </button>
-              </div>
-
-              {/* TAB 1: QR CODE */}
-              {manualPayTab === 'QR CODE' && (
-                <QRCodeDisplay amount={selectedTotal} />
-              )}
-
-              {/* TAB 2: BANK ACCOUNT */}
-              {manualPayTab === 'BANK ACCOUNT' && (
-                <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-5 space-y-4 shadow-xs">
-                  <div className="space-y-3 text-xs">
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Bank Name</span>
-                        <strong className="text-slate-800 dark:text-slate-100 font-black">State Bank of India</strong>
-                      </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                        Current Account
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Account Holder</span>
-                        <strong className="text-slate-800 dark:text-slate-100 font-black">Academy Setu Public School</strong>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Account Number</span>
-                        <strong className="text-base font-mono font-black text-slate-900 dark:text-white">38947291048</strong>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy('38947291048', 'Account Number')}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>{copiedField === 'Account Number' ? 'Copied!' : 'Copy'}</span>
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">IFSC Code</span>
-                        <strong className="text-base font-mono font-black text-slate-900 dark:text-white">SBIN0004521</strong>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy('SBIN0004521', 'IFSC Code')}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>{copiedField === 'IFSC Code' ? 'Copied!' : 'Copy'}</span>
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Branch</span>
-                        <span className="text-slate-600 dark:text-slate-300 font-semibold">Main Campus Branch, City Centre</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 3: UPI */}
-              {manualPayTab === 'UPI' && (
-                <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-5 space-y-4 shadow-xs">
-                  <div className="space-y-3 text-xs">
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">UPI ID / VPA</span>
-                        <strong className="text-base font-mono font-black text-[#0f766e]">academysetu@sbi</strong>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy('academysetu@sbi', 'UPI ID')}
-                        className="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-[#0f766e] text-xs font-bold flex items-center gap-1 border border-teal-200 cursor-pointer"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>{copiedField === 'UPI ID' ? 'Copied!' : 'Copy'}</span>
-                      </button>
-                    </div>
-
-                    <div>
-                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Registered Merchant</span>
-                      <strong className="text-slate-800 dark:text-slate-100 font-black">Academy Setu Public School</strong>
-                    </div>
-
-                    <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 rounded-2xl flex items-center gap-2 text-xs text-emerald-800 dark:text-emerald-300 font-semibold">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span>Verified Educational Institution UPI Merchant</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Bottom Action: Attach Screenshot */}
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedPaymentMode(manualPayTab === 'BANK ACCOUNT' ? 'Bank Transfer' : 'UPI / QR')
-                    setStep('ATTACH_CONFIRM')
-                  }}
-                  className="w-full py-3.5 rounded-2xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
-                >
-                  <Upload className="w-4 h-4" />
-                  <span>Attach Screenshot / Receipt</span>
-                </button>
-              </div>
-
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* STEP 4: ATTACH SCREENSHOT & PAYMENT CONFIRMATION */}
-          {/* ========================================================================= */}
-          {step === 'ATTACH_CONFIRM' && (
-            <div className="space-y-4">
-              
-              {/* TOTAL AMOUNT CARD */}
-              <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 text-[#0f766e] flex items-center justify-center">
-                    <Wallet className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <span className="text-[11px] text-slate-400 font-bold uppercase block">Total Amount</span>
-                    <strong className="text-2xl font-black text-[#0f766e]">
-                      ₹{selectedTotal.toLocaleString('en-IN')}
-                    </strong>
-                  </div>
-                </div>
-                <span className="text-xs font-bold px-3 py-1 rounded-full bg-teal-50 text-[#0f766e] border border-teal-200">
-                  {selectedPaymentMode}
-                </span>
-              </div>
-
-              {/* PAYMENT DETAILS 1 BOX */}
-              <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-5 space-y-4 shadow-xs">
-                <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-teal-100 text-[#0f766e] font-black text-xs flex items-center justify-center">1</span>
-                  <h4 className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-wider">
-                    Payment Details 1
-                  </h4>
-                </div>
-
-                {/* Amount Paid Field */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                    Amount Paid
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-black text-[#0f766e] text-sm">₹</span>
-                    <input
-                      type="number"
-                      value={payAmountInput}
-                      onChange={e => setPayAmountInput(e.target.value)}
-                      placeholder="Enter Paid Amount (e.g. 10000)"
-                      className="w-full pl-8 pr-4 py-3 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-black text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-teal-500/20 bg-slate-50/50 dark:bg-slate-900/50"
-                    />
-                  </div>
-                </div>
-
-                {/* Attach Screenshot / Receipt Field */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                    Attach Screenshot / Receipt
-                  </label>
-                  
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    accept="image/*,.pdf"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-
-                  <div className="flex items-center justify-between border border-slate-200 dark:border-slate-700 rounded-xl p-2 bg-slate-50/50 dark:bg-slate-900/50">
-                    <div className="flex items-center gap-2 px-2 text-xs text-slate-500 font-semibold truncate">
-                      <Upload className="w-4 h-4 text-teal-600 shrink-0" />
-                      <span className="truncate">
-                        {attachedFile ? attachedFile.name : 'Choose Screenshot / Receipt'}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="px-4 py-2 rounded-lg bg-[#0f766e] text-white text-xs font-bold hover:bg-teal-700 transition-colors cursor-pointer shrink-0"
-                    >
-                      Browse
-                    </button>
-                  </div>
-
-                  {/* Thumbnail preview if image attached */}
-                  {attachedPreview && (
-                    <div className="mt-2 relative inline-block">
-                      <img
-                        src={attachedPreview}
-                        alt="Payment Receipt Preview"
-                        className="w-20 h-20 object-cover rounded-xl border border-slate-200 shadow-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAttachedFile(null)
-                          setAttachedPreview(null)
-                        }}
-                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center text-[10px] font-black cursor-pointer shadow-xs"
-                      >
-                        &times;
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Transaction Ref & Remarks */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
-                  <div>
-                    <label className="block text-slate-400 font-bold mb-1">Receipt / TXN Ref No.</label>
-                    <input
-                      type="text"
-                      value={payTxnIdInput}
-                      onChange={e => setPayTxnIdInput(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-100 outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 font-bold mb-1">Remarks / Note</label>
-                    <input
-                      type="text"
-                      value={payRemarksInput}
-                      onChange={e => setPayRemarksInput(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-medium text-slate-800 dark:text-slate-100 outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Add Another Screenshot Button */}
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-2.5 rounded-xl border border-teal-200 dark:border-teal-800 text-[#0f766e] dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Add Another Screenshot</span>
-                </button>
-              </div>
-
-              {/* LIVE DUE SUMMARY BOX */}
-              <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-bold">Total Due Amount</span>
-                  <span className="text-base font-black text-slate-800 dark:text-slate-100">
-                    ₹{selectedTotal.toLocaleString('en-IN')}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-emerald-600 font-bold">
-                  <span className="flex items-center gap-1">
-                    <span>&darr;</span> Paid Amount
-                  </span>
-                  <span className="text-base font-black">
-                    ₹{currentPaidAmt.toLocaleString('en-IN')}
-                  </span>
-                </div>
-
-                <div className="border-t border-slate-200 dark:border-slate-700 pt-2 flex items-center justify-between">
-                  <span className="text-rose-600 font-bold flex items-center gap-1">
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>Remaining Due</span>
-                  </span>
-                  <span className={`text-base font-black ${remainingDue === 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                    ₹{remainingDue.toLocaleString('en-IN')} {remainingDue === 0 ? '(Fully Cleared ✓)' : ''}
-                  </span>
-                </div>
-              </div>
-
-              {/* SUBMIT BUTTON */}
-              <button
-                type="button"
-                disabled={isSubmitting || currentPaidAmt <= 0}
-                onClick={handleSubmitPayment}
-                className="w-full py-3.5 rounded-2xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-50 cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{isSubmitting ? 'Recording Payment...' : 'Submit'}</span>
-              </button>
-
-            </div>
-          )}
-
-        </div>
-
-        {/* ── MODAL BOTTOM STICKY BAR (ONLY IN STEP 1) ── */}
-        {step === 'SELECT_FEES' && (
-          <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900/80 flex items-center justify-between shrink-0">
-            <div>
-              <span className="text-[11px] text-slate-400 font-bold uppercase block">
-                Selected: {selectedItems.length} Items
-              </span>
-              <span className="text-lg font-black text-[#0f766e]">
-                ₹{selectedTotal.toLocaleString('en-IN')}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              disabled={selectedItems.length === 0}
-              onClick={() => setStep('SUMMARY')}
-              className="px-6 py-2.5 rounded-xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all shadow-xs disabled:opacity-50 cursor-pointer"
-            >
-              <span>Proceed to Pay</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
-      </div>
-    </div>
-  )
+  return null
 }

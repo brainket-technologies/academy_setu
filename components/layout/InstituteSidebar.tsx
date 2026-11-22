@@ -203,7 +203,6 @@ export function InstituteSidebar({ isOpen, onClose }: { isOpen?: boolean; onClos
       subItems: [
         { label: 'Offline Payment Setup', href: '/institute/payment-settings/offline' },
         { label: 'Manual Payment Settings', href: '/institute/payment-settings/manual' },
-        { label: 'Payment Gateway Settings', href: '/institute/payment-settings/gateway' },
       ]
     },
     { 
