@@ -1,66 +1,118 @@
 'use client'
 
-import React, { useState } from 'react'
-import { ArrowLeft, CheckCircle2, Upload } from 'lucide-react'
+import React, { useState, useEffect } from 'react'
+import { ArrowLeft, CheckCircle2, RefreshCw, Check } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { fetchIncomeCategories, saveIncome, IncomeCategoryItem } from '../../actions'
 
 export default function CreateIncomePage() {
   const router = useRouter()
+  const [categories, setCategories] = useState<IncomeCategoryItem[]>([])
+  const [loadingCats, setLoadingCats] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
 
-  // Income details form states (Screenshot 1)
+  // Income details form states
   const [incomeCategory, setIncomeCategory] = useState('')
   const [referenceNo, setReferenceNo] = useState('')
   const [receivedDate, setReceivedDate] = useState('')
 
-  const [paymentMode, setPaymentMode] = useState('')
+  const [paymentMode, setPaymentMode] = useState('Bank Transfer')
   const [totalAmount, setTotalAmount] = useState('')
-  const [bankRefId, setBankRefId] = useState('')
-
-  const [paymentAccount, setPaymentAccount] = useState('')
+  const [paymentAccount, setPaymentAccount] = useState('HDFC Bank Ltd')
   const [receivedFrom, setReceivedFrom] = useState('')
+  const [notes, setNotes] = useState('')
 
   const [toastMsg, setToastMsg] = useState('')
   const [toastOpen, setToastOpen] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    const init = async () => {
+      try {
+        const res = await fetchIncomeCategories()
+        if (res.success && res.data && res.data.length > 0) {
+          setCategories(res.data)
+          setIncomeCategory(res.data[0].name)
+        }
+      } catch (e) {
+        console.error(e)
+      } finally {
+        setLoadingCats(false)
+      }
+    }
+    init()
+
+    const now = new Date()
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    setReceivedDate(todayStr)
+    setReferenceNo(`INC-2026-${Math.floor(1000 + Math.random() * 9000)}`)
+  }, [])
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!incomeCategory || !referenceNo || !receivedDate || !paymentMode || !totalAmount || !paymentAccount || !receivedFrom) {
+    if (!incomeCategory || !referenceNo || !receivedDate || !paymentMode || !totalAmount || !receivedFrom) {
       alert('Please fill in all mandatory fields.')
       return
     }
 
-    // Save record to local storage
-    const newRecord = {
-      id: Date.now(),
-      transId: referenceNo,
-      incomeType: incomeCategory,
-      amount: `${parseInt(totalAmount).toLocaleString()}/-`,
-      paymentMode,
-      receivedDate: new Date(receivedDate).toLocaleDateString('en-GB'),
-      receivedFrom,
-      status: 'Paid'
+    const amtNum = parseFloat(totalAmount)
+    if (isNaN(amtNum) || amtNum <= 0) {
+      alert('Please enter a valid amount.')
+      return
     }
 
-    const saved = localStorage.getItem('school_incomes')
-    let currentLogs = []
-    if (saved) {
-      try {
-        currentLogs = JSON.parse(saved)
-      } catch (err) {
-        console.error(err)
+    setSubmitting(true)
+    try {
+      const res = await saveIncome({
+        transId: referenceNo,
+        category: incomeCategory,
+        amount: amtNum,
+        paymentMode,
+        incomeDate: receivedDate,
+        receivedFrom,
+        paymentAccount,
+        status: 'Paid',
+        notes
+      })
+
+      if (res.success) {
+        // Also sync local storage for legacy ledger components if present
+        try {
+          const newRecord = {
+            id: res.id || String(Date.now()),
+            transId: referenceNo,
+            incomeType: incomeCategory,
+            amount: `₹${Math.round(amtNum).toLocaleString('en-IN')}/-`,
+            paymentMode,
+            receivedDate,
+            receivedFrom,
+            status: 'Paid'
+          }
+          const saved = localStorage.getItem('school_incomes')
+          let currentLogs = []
+          if (saved) {
+            try { currentLogs = JSON.parse(saved) } catch (err) {}
+          }
+          localStorage.setItem('school_incomes', JSON.stringify([...currentLogs, newRecord]))
+        } catch (e) {
+          console.error(e)
+        }
+
+        setToastMsg('Income record logged successfully!')
+        setToastOpen(true)
+        setTimeout(() => {
+          setToastOpen(false)
+          router.push('/institute/income/all-income')
+        }, 1200)
+      } else {
+        alert(res.error || 'Failed to save income record')
       }
+    } catch (err: any) {
+      alert(err.message || 'Error submitting income record')
+    } finally {
+      setSubmitting(false)
     }
-    const updated = [...currentLogs, newRecord]
-    localStorage.setItem('school_incomes', JSON.stringify(updated))
-
-    setToastMsg('Income record logged successfully!')
-    setToastOpen(true)
-    setTimeout(() => {
-      setToastOpen(false)
-      router.push('/institute/income/all-income')
-    }, 1500)
   }
 
   return (
@@ -82,105 +134,134 @@ export default function CreateIncomePage() {
         </div>
       </div>
 
-      {/* Main Form container (Screenshot 1) */}
+      {/* Main Form container */}
       <form onSubmit={handleSubmit} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-8 shadow-sm space-y-8 text-xs font-semibold text-slate-700">
         
-        <div className="space-y-6">
+        <div className="space-y-4">
           <h3 className="text-xs font-black text-slate-800 border-b pb-2 uppercase tracking-wider text-[#1b3a60]">Income Details</h3>
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             
-            {/* Row 1 (Screenshot 1) */}
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-bold text-slate-700">Income Category *</label>
-              <select value={incomeCategory} onChange={e => setIncomeCategory(e.target.value)} className="w-full px-4 py-2.5 border rounded-lg bg-white outline-none font-semibold">
-                <option value="">Select a Type</option>
-                <option value="Utilities">Utilities</option>
-                <option value="Maintenance">Maintenance</option>
-                <option value="Transportation">Transportation</option>
-                <option value="Sports">Sports</option>
-                <option value="Office Supplies">Office Supplies</option>
-                <option value="Refreshment">Refreshment</option>
-                <option value="School Bus">School Bus</option>
-                <option value="Budget">Budget</option>
+              <select 
+                value={incomeCategory} 
+                onChange={e => setIncomeCategory(e.target.value)} 
+                className="w-full px-4 py-2.5 border rounded-xl bg-white outline-none font-semibold focus:border-teal-500"
+                required
+              >
+                {categories.map(c => (
+                  <option key={c.id} value={c.name}>{c.name}</option>
+                ))}
               </select>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-slate-700">Transaction ID * (Reference No.)</label>
-              <input type="text" placeholder="Enter Reference No." value={referenceNo} onChange={e => setReferenceNo(e.target.value)} className="w-full px-4 py-2.5 border rounded-lg font-bold outline-none" required />
+              <label className="text-xs font-bold text-slate-700">Transaction ID / Reference No. *</label>
+              <input 
+                type="text" 
+                placeholder="Enter Reference No." 
+                value={referenceNo} 
+                onChange={e => setReferenceNo(e.target.value)} 
+                className="w-full px-4 py-2.5 border rounded-xl font-bold outline-none focus:border-teal-500 font-mono" 
+                required 
+              />
             </div>
 
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-bold text-slate-700">Received Date *</label>
-              <input type="date" value={receivedDate} onChange={e => setReceivedDate(e.target.value)} className="w-full px-4 py-2 border rounded-lg font-bold outline-none" required />
+              <input 
+                type="date" 
+                value={receivedDate} 
+                onChange={e => setReceivedDate(e.target.value)} 
+                className="w-full px-4 py-2 border rounded-xl font-semibold outline-none focus:border-teal-500" 
+                required 
+              />
             </div>
 
-            {/* Row 2 (Screenshot 1) */}
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-bold text-slate-700">Payment Mode *</label>
-              <select value={paymentMode} onChange={e => setPaymentMode(e.target.value)} className="w-full px-4 py-2.5 border rounded-lg bg-white outline-none font-semibold">
-                <option value="">Select an Option</option>
-                <option value="Cash">Cash</option>
-                <option value="UPI">UPI</option>
-                <option value="RTGS">RTGS</option>
+              <select 
+                value={paymentMode} 
+                onChange={e => setPaymentMode(e.target.value)} 
+                className="w-full px-4 py-2.5 border rounded-xl bg-white outline-none font-semibold focus:border-teal-500"
+              >
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="UPI">UPI / NetBanking</option>
+                <option value="Cash">Cash Counter</option>
+                <option value="RTGS">RTGS / NEFT</option>
+                <option value="Cheque">Cheque</option>
               </select>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-slate-700">Total Amount *</label>
-              <input type="number" placeholder="Enter Amount" value={totalAmount} onChange={e => setTotalAmount(e.target.value)} className="w-full px-4 py-2.5 border rounded-lg font-bold outline-none" required />
+              <label className="text-xs font-bold text-slate-700">Total Amount (₹) *</label>
+              <input 
+                type="number" 
+                step="0.01" 
+                placeholder="Enter Amount" 
+                value={totalAmount} 
+                onChange={e => setTotalAmount(e.target.value)} 
+                className="w-full px-4 py-2.5 border rounded-xl font-black outline-none focus:border-teal-500 text-sm" 
+                required 
+              />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-slate-700">Transaction ID</label>
-              <input type="text" placeholder="Enter Transaction ID" value={bankRefId} onChange={e => setBankRefId(e.target.value)} className="w-full px-4 py-2.5 border rounded-lg font-bold outline-none" />
-            </div>
-
-            {/* Row 3 (Screenshot 1) */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-slate-700">Payment Account *</label>
-              <select value={paymentAccount} onChange={e => setPaymentAccount(e.target.value)} className="w-full px-4 py-2.5 border rounded-lg bg-white outline-none font-semibold">
-                <option value="">Select an Option</option>
-                <option value="Main Operating Account">Main Operating Account</option>
-                <option value="Petty Cash Ledger">Petty Cash Ledger</option>
+              <label className="text-xs font-bold text-slate-700">Deposited Bank / Account</label>
+              <select 
+                value={paymentAccount} 
+                onChange={e => setPaymentAccount(e.target.value)} 
+                className="w-full px-4 py-2.5 border rounded-xl bg-white outline-none font-semibold focus:border-teal-500"
+              >
+                <option value="HDFC Bank Ltd">HDFC Bank Ltd - Main Operating Account</option>
+                <option value="State Bank of India">State Bank of India - Collection Account</option>
+                <option value="Cash Counter">Cash Counter / Petty Cash</option>
               </select>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-slate-700">Received From</label>
-              <select value={receivedFrom} onChange={e => setReceivedFrom(e.target.value)} className="w-full px-4 py-2.5 border rounded-lg bg-white outline-none font-semibold">
-                <option value="">Select an Option</option>
-                <option value="Neeraj">Neeraj</option>
-                <option value="Sourabh">Sourabh</option>
-                <option value="Kamlesh">Kamlesh</option>
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-slate-700">Photo</label>
-              <div className="flex items-center border rounded-lg bg-slate-50 overflow-hidden">
-                <input type="text" placeholder="Upload a photo" readOnly className="flex-1 px-4 py-2.5 outline-none font-semibold text-slate-400 bg-transparent text-xs" />
-                <button type="button" className="p-2.5 border-l bg-slate-100 text-slate-500 hover:bg-slate-200"><Upload className="w-4 h-4" /></button>
-              </div>
+            <div className="flex flex-col gap-1.5 md:col-span-2">
+              <label className="text-xs font-bold text-slate-700">Received From (Payer / Organization) *</label>
+              <input 
+                type="text" 
+                placeholder="Enter donor, vendor, organization, or student family name..." 
+                value={receivedFrom} 
+                onChange={e => setReceivedFrom(e.target.value)} 
+                className="w-full px-4 py-2.5 border rounded-xl font-bold outline-none focus:border-teal-500" 
+                required 
+              />
             </div>
 
           </div>
         </div>
 
+        {/* Remarks / Narration */}
+        <div className="space-y-2">
+          <label className="text-xs font-bold text-slate-700">Narration / Voucher Notes</label>
+          <textarea 
+            rows={3} 
+            placeholder="Details of income source, receipt serial numbers, acknowledgment notes..." 
+            value={notes} 
+            onChange={e => setNotes(e.target.value)}
+            className="w-full px-4 py-2.5 border rounded-xl outline-none focus:border-teal-500 font-normal resize-none"
+          />
+        </div>
+
         {/* Submit Actions */}
-        <div className="flex justify-center gap-4 pt-6 border-t">
+        <div className="flex items-center justify-end gap-3 pt-4 border-t">
           <Link 
             href="/institute/income/all-income"
-            className="px-8 py-2.5 border border-slate-200 text-slate-500 rounded-xl font-bold hover:bg-slate-50 bg-white transition-colors text-center"
+            className="px-6 py-2.5 border border-slate-250 text-slate-600 rounded-xl font-bold hover:bg-slate-50 transition-colors"
           >
             Cancel
           </Link>
           <button 
             type="submit"
-            className="px-8 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold transition-all shadow-md"
+            disabled={submitting}
+            className="flex items-center gap-2 px-8 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white rounded-xl font-bold transition-all shadow-md cursor-pointer"
           >
-            Save
+            {submitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+            <span>Save & Log Income</span>
           </button>
         </div>
 

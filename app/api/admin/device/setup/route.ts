@@ -6,6 +6,7 @@ async function ensureDeviceSetupTable() {
     CREATE TABLE IF NOT EXISTS device_setup (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       device_type VARCHAR(255) DEFAULT '',
+      brand_name VARCHAR(255) DEFAULT '',
       name VARCHAR(255) NOT NULL,
       model VARCHAR(255) NOT NULL,
       created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -13,6 +14,7 @@ async function ensureDeviceSetupTable() {
     );
   `)
   await pool.query(`ALTER TABLE device_setup ADD COLUMN IF NOT EXISTS device_type VARCHAR(255) DEFAULT ''`)
+  await pool.query(`ALTER TABLE device_setup ADD COLUMN IF NOT EXISTS brand_name VARCHAR(255) DEFAULT ''`)
 }
 
 export async function GET(request: NextRequest) {
@@ -25,7 +27,7 @@ export async function GET(request: NextRequest) {
     const params: any[] = []
 
     if (search) {
-      query += ' WHERE name ILIKE $1 OR model ILIKE $1 OR COALESCE(device_type, \'\') ILIKE $1'
+      query += ' WHERE name ILIKE $1 OR model ILIKE $1 OR COALESCE(device_type, \'\') ILIKE $1 OR COALESCE(brand_name, \'\') ILIKE $1'
       params.push(`%${search}%`)
     }
 
@@ -43,7 +45,8 @@ export async function POST(request: NextRequest) {
   try {
     await ensureDeviceSetupTable()
     const body = await request.json()
-    const { device_type = '', name, model } = body
+    const { device_type = '', brand_name = '', brand = '', name, model } = body
+    const finalBrand = (brand_name || brand || '').trim()
 
     if (!device_type || !device_type.trim()) {
       return NextResponse.json({ success: false, error: 'Device Type is required' }, { status: 400 })
@@ -58,11 +61,23 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await pool.query(
-      `INSERT INTO device_setup (device_type, name, model, created_at, updated_at) 
-       VALUES ($1, $2, $3, NOW(), NOW()) 
+      `INSERT INTO device_setup (device_type, brand_name, name, model, created_at, updated_at) 
+       VALUES ($1, $2, $3, $4, NOW(), NOW()) 
        RETURNING *`,
-      [device_type.trim(), name.trim(), model.trim()]
+      [device_type.trim(), finalBrand, name.trim(), model.trim()]
     )
+
+    // Save brand to device_brands if provided
+    if (finalBrand) {
+      try {
+        await pool.query(
+          `INSERT INTO device_brands (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`,
+          [finalBrand]
+        )
+      } catch (e) {
+        // Ignore duplicate brand error
+      }
+    }
 
     return NextResponse.json({ success: true, data: result.rows[0] })
   } catch (error: any) {

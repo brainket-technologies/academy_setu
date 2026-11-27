@@ -3,6 +3,29 @@ import pool from '@/lib/db'
 import { ensureDeviceDb } from '@/lib/device-db'
 import { getSession } from '@/lib/session'
 
+export async function GET(request: NextRequest) {
+  try {
+    await ensureDeviceDb()
+    const session = await getSession('institute_session')
+    const instituteName = session?.name || 'Cosmopolitan Inter'
+
+    const res = await pool.query(`
+      SELECT *,
+        TO_CHAR(created_at, 'DD/MM/YYYY') AS created_at_formatted,
+        TO_CHAR(start_date, 'DD/MM/YYYY') AS start_date_formatted,
+        TO_CHAR(end_date, 'DD/MM/YYYY') AS end_date_formatted
+      FROM device_recharge_requests
+      WHERE school_name = $1
+      ORDER BY created_at DESC
+    `, [instituteName])
+
+    return NextResponse.json({ success: true, data: res.rows })
+  } catch (error: any) {
+    console.error('Fetch recharge requests error:', error)
+    return NextResponse.json({ success: false, error: error?.message || String(error) }, { status: 500 })
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     await ensureDeviceDb()
@@ -18,7 +41,7 @@ export async function POST(request: NextRequest) {
       simNo,
       simImei = '',
       planId,
-      paymentMode = 'Online / UPI',
+      paymentMode = 'Recharge Requisition',
       transactionId = '',
       description = ''
     } = body
@@ -76,7 +99,7 @@ export async function POST(request: NextRequest) {
     const amt = parseFloat(plan.amount)
     const tax = parseFloat(plan.tax_percent || 18)
     const total = parseFloat(plan.total_amount || amt * 1.18)
-    const txn = transactionId || `TXN-REQ-${Math.floor(1000000000 + Math.random() * 9000000000)}`
+    const txn = transactionId || `RCH-REQ-${Date.now()}`
 
     // 3. Insert into device_recharge_requests with verified = FALSE (so admin sees it to verify)
     const reqRes = await pool.query(`

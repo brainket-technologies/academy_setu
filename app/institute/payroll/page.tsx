@@ -25,6 +25,7 @@ import {
   PayrollItem,
   PayrollTransactionItem
 } from './actions'
+import PayrollSlipTemplate, { PayrollSlipData, PayrollSlipCustomization } from '@/components/payroll/PayrollSlipTemplate'
 
 function PayrollDashboardContent() {
   const searchParams = useSearchParams()
@@ -86,6 +87,27 @@ function PayrollDashboardContent() {
   // ── MODALS STATE ──
   const [payslipModalItem, setPayslipModalItem] = useState<PayrollItem | null>(null)
   const [breakdownModalItem, setBreakdownModalItem] = useState<PayrollItem | null>(null)
+  const [selectedSlipTemplate, setSelectedSlipTemplate] = useState<number>(1)
+  const [slipCustomization, setSlipCustomization] = useState<PayrollSlipCustomization>({})
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('payroll_slip_design')
+      if (saved) {
+        const parsed = parseInt(saved, 10)
+        if (parsed >= 1 && parsed <= 4) {
+          setSelectedSlipTemplate(parsed)
+        }
+      }
+      const savedCust = localStorage.getItem('payroll_slip_customization')
+      if (savedCust) {
+        const parsedCust = JSON.parse(savedCust)
+        setSlipCustomization(parsedCust)
+      }
+    } catch {
+      // Ignore
+    }
+  }, [])
 
   // Edit / Adjust Days & Salary Modal State
   const [editModalItem, setEditModalItem] = useState<PayrollItem | null>(null)
@@ -2887,204 +2909,162 @@ function PayrollDashboardContent() {
       {/* ========================================================================= */}
       {/* ── PAYSLIP PRINT MODAL ── */}
       {/* ========================================================================= */}
-      {payslipModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-2xl p-6 shadow-2xl relative space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-[#0f766e]" />
-                <h3 className="text-base font-black text-slate-800 dark:text-slate-100">
-                  Payslip &mdash; {formatMonthTitle(payslipModalItem.monthYear)}
-                </h3>
+      {payslipModalItem && (() => {
+        const slipData: PayrollSlipData = {
+          schoolName: 'COSMOPOLITAN INSTITUTE OF ACADEMICS',
+          schoolAddress: 'Campus Avenue, Sector 14, Educational Enclave, New Delhi - 110001',
+          schoolAffiliation: 'Affiliation No. 1930482 • Code: DEL-8812',
+          schoolPhone: '+91 98765 43210',
+          schoolEmail: 'accounts@cosmopolitan.edu.in',
+          monthYear: payslipModalItem.monthYear,
+          employeeName: payslipModalItem.name,
+          employeeId: payslipModalItem.employeeId || payslipModalItem.staffId,
+          designation: payslipModalItem.role,
+          department: payslipModalItem.department,
+          userType: payslipModalItem.userType,
+          bankName: payslipModalItem.bankName,
+          accountNo: payslipModalItem.accountNo,
+          ifscCode: payslipModalItem.ifscCode,
+          totalDays: payslipModalItem.totalDays,
+          presentDays: payslipModalItem.presentDays,
+          paidLeave: payslipModalItem.paidLeave,
+          absentDays: payslipModalItem.absentDays,
+          paidDays: payslipModalItem.paidDays,
+          basicSalary: payslipModalItem.basicSalary,
+          hra: payslipModalItem.hra,
+          allowances: Math.max(0, payslipModalItem.grossSalary - payslipModalItem.basicSalary),
+          grossSalary: payslipModalItem.grossSalary,
+          leaveDeduction: payslipModalItem.leaveDeduction,
+          totalDeductions: payslipModalItem.leaveDeduction,
+          netSalary: payslipModalItem.netSalary,
+          status: payslipModalItem.status,
+          paymentDate: payslipModalItem.paymentDate,
+          paymentMethod: payslipModalItem.paymentMethod,
+          transactionId: payslipModalItem.transactionId
+        }
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+            {/* Global print style for payslip */}
+            <style jsx global>{`
+              @media print {
+                body * {
+                  visibility: hidden !important;
+                }
+                #printable-payroll-slip, #printable-payroll-slip * {
+                  visibility: visible !important;
+                }
+                #printable-payroll-slip {
+                  position: fixed !important;
+                  left: 0 !important;
+                  top: 0 !important;
+                  width: 100% !important;
+                  margin: 0 !important;
+                  padding: 24px !important;
+                  background: #ffffff !important;
+                }
+              }
+            `}</style>
+
+            <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-3xl max-h-[92vh] flex flex-col p-6 shadow-2xl relative space-y-4 overflow-hidden">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700 flex-shrink-0">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-[#0f766e]" />
+                  <div>
+                    <h3 className="text-base font-black text-slate-800 dark:text-slate-100">
+                      Salary Slip &mdash; {formatMonthTitle(payslipModalItem.monthYear)}
+                    </h3>
+                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                      <span>{payslipModalItem.name} ({payslipModalItem.role})</span>
+                      <span>&bull;</span>
+                      <Link
+                        href="/institute/payroll/slip-design"
+                        className="text-teal-600 hover:underline font-semibold flex items-center gap-0.5"
+                      >
+                        Change Design
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {/* Template quick switcher */}
+                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-700/60 p-1 rounded-xl">
+                    <span className="text-[10px] font-bold text-slate-400 px-1.5 uppercase">Design:</span>
+                    {[
+                      { id: 1, label: 'T1' },
+                      { id: 2, label: 'T2' },
+                      { id: 3, label: 'T3' },
+                      { id: 4, label: 'T4' },
+                    ].map(t => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedSlipTemplate(t.id)
+                          try { localStorage.setItem('payroll_slip_design', t.id.toString()) } catch {}
+                        }}
+                        className={`w-7 h-7 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                          selectedSlipTemplate === t.id
+                            ? 'bg-teal-600 text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
+                        }`}
+                        title={`Template ${t.id}`}
+                      >
+                        {t.id}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="px-3 py-1.5 rounded-xl border border-teal-600 bg-teal-600 text-white font-bold text-xs flex items-center gap-1.5 hover:bg-teal-700 cursor-pointer shadow-xs"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Slip</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPayslipModalItem(null)}
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-xs flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print Slip</span>
-                </button>
+
+              {/* Scrollable Printable Slip Container */}
+              <div className="flex-1 overflow-y-auto pr-1">
+                <div id="printable-payroll-slip" className="w-full">
+                  <PayrollSlipTemplate 
+                    templateId={selectedSlipTemplate} 
+                    data={slipData} 
+                    previewMode={false} 
+                    customization={slipCustomization}
+                  />
+                </div>
+              </div>
+
+              {/* Modal footer info */}
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700 text-xs text-slate-400 flex-shrink-0">
+                <span className="flex items-center gap-1">
+                  <Info className="w-3.5 h-3.5 text-teal-600" />
+                  Using <b>Template {selectedSlipTemplate}</b>. To change your default template for all staff, visit <Link href="/institute/payroll/slip-design" className="text-teal-600 font-bold hover:underline">Payroll Slip Design</Link>.
+                </span>
                 <button
                   type="button"
                   onClick={() => setPayslipModalItem(null)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                  className="px-3 py-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 text-xs font-bold cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  Close
                 </button>
               </div>
             </div>
-
-            {/* Printable Payslip Card */}
-            <div className="border border-slate-200 dark:border-slate-700 rounded-2xl p-6 bg-slate-50/50 dark:bg-slate-900/40 space-y-4 print:border-none print:p-0">
-              {/* Institution Header */}
-              <div className="text-center pb-4 border-b border-slate-200 dark:border-slate-700 space-y-1">
-                <h2 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-wider">
-                  COSMOPOLITAN INSTITUTE OF ACADEMICS
-                </h2>
-                <p className="text-xs text-slate-500 font-medium">
-                  Monthly Salary Slip &bull; Period: {formatMonthTitle(payslipModalItem.monthYear)}
-                </p>
-              </div>
-
-              {/* Staff Details Matrix */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Employee Name</span>
-                  <span className="font-black text-slate-800 dark:text-slate-100">{payslipModalItem.name}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Employee ID</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-100">{payslipModalItem.employeeId || 'N/A'}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Role &amp; Dept</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-100">{payslipModalItem.role} ({payslipModalItem.department})</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">User Type</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-100">{payslipModalItem.userType}</span>
-                </div>
-              </div>
-
-              {/* Attendance Summary */}
-              <div className="grid grid-cols-4 gap-2 text-center text-xs">
-                <div className="bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
-                  <span className="text-[10px] text-slate-400 font-bold block">Total Days</span>
-                  <span className="font-black text-slate-800 dark:text-slate-200">{payslipModalItem.totalDays}</span>
-                </div>
-                <div className="bg-emerald-50 dark:bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800">
-                  <span className="text-[10px] text-emerald-600 font-bold block">Present Days</span>
-                  <span className="font-black text-emerald-700 dark:text-emerald-300">{payslipModalItem.presentDays}</span>
-                </div>
-                <div className="bg-indigo-50 dark:bg-indigo-950/40 p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800">
-                  <span className="text-[10px] text-indigo-600 font-bold block">Paid Leaves</span>
-                  <span className="font-black text-indigo-700 dark:text-indigo-300">{payslipModalItem.paidLeave}</span>
-                </div>
-                <div className="bg-teal-50 dark:bg-teal-950/40 p-2.5 rounded-xl border border-teal-200 dark:border-teal-800">
-                  <span className="text-[10px] text-teal-700 dark:text-teal-300 font-bold block">Paid Days</span>
-                  <span className="font-black text-teal-700 dark:text-teal-300">{payslipModalItem.paidDays}</span>
-                </div>
-              </div>
-
-              {/* Earnings & Deductions Breakdown */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                {/* Earnings */}
-                <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
-                  <div className="font-black text-slate-800 dark:text-slate-200 pb-1.5 border-b border-slate-100 dark:border-slate-700 flex justify-between">
-                    <span>Earnings</span>
-                    <span>Amount (₹)</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600 dark:text-slate-400 font-medium">
-                    <span>Basic Salary</span>
-                    <span>₹{payslipModalItem.basicSalary.toLocaleString('en-IN')}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600 dark:text-slate-400 font-medium">
-                    <span>Allowances &amp; Other</span>
-                    <span>₹{Math.max(0, payslipModalItem.grossSalary - payslipModalItem.basicSalary).toLocaleString('en-IN')}</span>
-                  </div>
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-700 flex justify-between font-black text-slate-900 dark:text-white">
-                    <span>Total Gross</span>
-                    <span>{payslipModalItem.formattedGrossSalary}</span>
-                  </div>
-                </div>
-
-                {/* Deductions */}
-                <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
-                  <div className="font-black text-slate-800 dark:text-slate-200 pb-1.5 border-b border-slate-100 dark:border-slate-700 flex justify-between">
-                    <span>Deductions</span>
-                    <span>Amount (₹)</span>
-                  </div>
-                  <div className="flex justify-between text-rose-600 font-medium">
-                    <span>Leave / Absent Deduction</span>
-                    <span>{payslipModalItem.formattedLeaveDeduction}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-400 font-medium">
-                    <span>Tax / Other</span>
-                    <span>₹0</span>
-                  </div>
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-700 flex justify-between font-black text-rose-600">
-                    <span>Total Deductions</span>
-                    <span>{payslipModalItem.formattedLeaveDeduction}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Net Payable Banner */}
-              <div className="bg-gradient-to-r from-teal-50 to-emerald-50 dark:from-teal-950/40 dark:to-emerald-950/40 border border-teal-200 dark:border-teal-800 rounded-xl p-4 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] font-black uppercase text-teal-700 dark:text-teal-300 tracking-wider">
-                    Net Salary Disbursed
-                  </span>
-                  <div className="text-xl font-black text-teal-800 dark:text-teal-200">
-                    {payslipModalItem.formattedNetSalary}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
-                    payslipModalItem.status === 'Paid'
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-rose-600 text-white'
-                  }`}>
-                    {payslipModalItem.status}
-                  </span>
-                  {payslipModalItem.paymentDate && (
-                    <div className="text-[10px] text-slate-500 font-bold mt-1">
-                      Date: {payslipModalItem.paymentDate}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Transaction & Disbursement Receipt Details */}
-              {payslipModalItem.transactionId && (
-                <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
-                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2">
-                    <span className="font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                      <Receipt className="w-3.5 h-3.5 text-[#0f766e]" />
-                      <span>Payment Transaction Details</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyTxn(payslipModalItem.transactionId!)}
-                      className="font-mono font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded border border-teal-200 hover:bg-teal-100 flex items-center gap-1 cursor-pointer"
-                      title="Copy Transaction ID"
-                    >
-                      <span>{payslipModalItem.transactionId}</span>
-                      <Copy className="w-2.5 h-2.5" />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-slate-600 dark:text-slate-400 font-medium">
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-bold block">Payment Method</span>
-                      <span className="font-bold text-slate-800 dark:text-slate-200">{payslipModalItem.paymentMethod || 'Bank Transfer'}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-bold block">Disbursement Date</span>
-                      <span className="font-bold text-slate-800 dark:text-slate-200">{payslipModalItem.paymentDate || 'Recorded'}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-bold block">Amount Disbursed</span>
-                      <span className="font-black text-teal-700 dark:text-teal-300">{payslipModalItem.formattedPaidAmount || payslipModalItem.formattedNetSalary}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Signatures */}
-              <div className="pt-6 grid grid-cols-2 gap-8 text-center text-xs font-semibold text-slate-400">
-                <div className="border-t border-slate-300 dark:border-slate-600 pt-2">
-                  Authorized Signatory
-                </div>
-                <div className="border-t border-slate-300 dark:border-slate-600 pt-2">
-                  Employee Signature
-                </div>
-              </div>
-            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {/* ========================================================================= */}
       {/* ── TRANSACTION DETAILS & PAYMENT RECEIPT MODAL ── */}

@@ -32,12 +32,14 @@ import {
 } from '@/components/tc/TCTemplates'
 import { fetchTCTemplates, deleteTCTemplate, setDefaultTCTemplate, TCTemplateData } from '../actions'
 
+const currentYear = new Date().getFullYear()
+
 const DEFAULT_SEED_TEMPLATES: TCTemplateData[] = [
   {
     id: 1,
     title: 'Indian CBSE Official Transfer Certificate',
-    subtitle: 'Official 25-point CBSE compliance format with crest, declaration & rubber seal',
-    prefix: 'TC/2026/',
+    subtitle: 'Official 16-point CBSE compliance format with crest & declaration',
+    prefix: `TC/${currentYear}/`,
     startNo: '1001',
     classes: ['Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'],
     designId: 1,
@@ -61,7 +63,7 @@ const DEFAULT_SEED_TEMPLATES: TCTemplateData[] = [
     id: 2,
     title: 'Modern Wave School Transfer Certificate',
     subtitle: 'Golden wave header, cursive script typography & spacious academic records',
-    prefix: 'STC/2026/',
+    prefix: `STC/${currentYear}/`,
     startNo: '2001',
     classes: ['Class 9', 'Class 10', 'Class 11', 'Class 12'],
     designId: 2,
@@ -83,8 +85,8 @@ const DEFAULT_SEED_TEMPLATES: TCTemplateData[] = [
   {
     id: 3,
     title: 'State Board Traditional SLC (दाखिला खारिज)',
-    subtitle: 'Official Ledger Register format with Sanskrit invocation, PEN, APAAR & DIOS seal',
-    prefix: 'SLC/2026/',
+    subtitle: 'Official Ledger Register format with Sanskrit invocation, PEN & APAAR',
+    prefix: `SLC/${currentYear}/`,
     startNo: '5001',
     classes: ['Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8'],
     designId: 3,
@@ -107,7 +109,7 @@ const DEFAULT_SEED_TEMPLATES: TCTemplateData[] = [
     id: 4,
     title: 'Modern Digital Smart TC (NEP 2020)',
     subtitle: 'Attested student photo frame, dynamic QR code verification & 1D barcode',
-    prefix: 'DTC/2026/',
+    prefix: `DTC/${currentYear}/`,
     startNo: '8001',
     classes: ['All Classes'],
     designId: 4,
@@ -210,6 +212,12 @@ export default function TCSetupPage() {
 
   // Render the selected full-size template inside the preview modal
   const renderTemplateFull = (tpl: TCTemplateData) => {
+    const rawPrefix = tpl.prefix || 'TC/'
+    const cleanPrefix = rawPrefix.replace(/\/\d{4}\//, `/${currentYear}/`)
+    const prefixWithYear = cleanPrefix.includes(String(currentYear))
+      ? cleanPrefix
+      : (cleanPrefix.endsWith('/') ? `${cleanPrefix}${currentYear}/` : `${cleanPrefix}/${currentYear}/`)
+
     const props: TCCustomProps = {
       title: tpl.title,
       subtitle: tpl.subtitle,
@@ -222,19 +230,22 @@ export default function TCSetupPage() {
       affiliationBoard: tpl.affiliationBoard || 'Central Board of Secondary Education',
       affiliationNo: tpl.affiliationNo || '2130048',
       udiseCode: tpl.udiseCode || '09123456789',
-      tcNo: `${tpl.prefix || 'TC/2026/'}${tpl.startNo || '1042'}`,
+      tcNo: `${prefixWithYear}${tpl.startNo || '1042'}`,
       serialNo: '408',
       admissionNo: 'ADM/2018/092',
       studentName: 'Aarav Sharma',
       fatherName: 'Rajesh Sharma',
       motherName: 'Sunita Sharma',
       principalName: tpl.principalName || 'Dr. S. K. Mukherjee',
-      principalSignLabel: tpl.principalSignLabel || 'Principal (With School Seal)',
+      principalSignLabel: tpl.principalSignLabel || 'Signature of the Principal',
       teacherSignLabel: tpl.teacherSignLabel || 'Class Teacher',
       preparedBySignLabel: tpl.preparedBySignLabel || 'Prepared By',
       checkedBySignLabel: tpl.checkedBySignLabel || 'Checked By',
       showWatermark: tpl.showWatermark !== false,
-      showQrCode: tpl.showQrCode !== false
+      showQrCode: tpl.showQrCode !== false,
+      showLogo: tpl.showLogo !== false,
+      showPhoto: tpl.showPhoto !== false,
+      showStamp: false
     }
 
     switch (Number(tpl.designId)) {
@@ -348,7 +359,7 @@ export default function TCSetupPage() {
             {
               id: 1,
               title: 'Template 1: Indian CBSE Standard (Image 2)',
-              desc: 'Official CBSE board format with crest, 25 points, declaration paragraph & rubber seal',
+              desc: 'Official CBSE board format with crest, 16 points and declaration paragraph',
               color: '#1E3A8A'
             },
             {
@@ -360,7 +371,7 @@ export default function TCSetupPage() {
             {
               id: 3,
               title: 'Template 3: State Board SLC (दाखिला खारिज)',
-              desc: 'Traditional Indian Ledger Register table, Sanskrit invocation, PEN, APAAR & DIOS seal',
+              desc: 'Traditional Indian Ledger Register table, Sanskrit invocation, PEN & APAAR',
               color: '#660033'
             },
             {
@@ -396,7 +407,7 @@ export default function TCSetupPage() {
                       title: tpl.title,
                       designId: tpl.id,
                       themeColor: tpl.color,
-                      prefix: 'TC/2026/',
+                      prefix: `TC/${currentYear}/`,
                       startNo: '1001',
                       classes: ['All Classes']
                     }

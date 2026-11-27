@@ -32,7 +32,7 @@ export default function CreateLedgerEntryPage() {
       referenceId: '123456',
       txnId,
       amount: `${parseInt(amount).toLocaleString()}/-`,
-      txnType: creditBy === 'Expenses' ? 'DR' : 'CR',
+      txnType: (creditBy === 'Expenses' || creditBy === 'Payroll') ? 'DR' : 'CR',
       entryType: creditBy,
       paymentMode,
       date: new Date(txnDate).toLocaleDateString('en-GB') + ' 11:00 AM',
@@ -67,7 +67,7 @@ export default function CreateLedgerEntryPage() {
         id: Date.now(),
         txnId,
         amount: `${parseInt(amount).toLocaleString()}/-`,
-        txnType: creditBy === 'Expenses' ? 'DR' : 'CR',
+        txnType: (creditBy === 'Expenses' || creditBy === 'Payroll') ? 'DR' : 'CR',
         mode: paymentMode,
         date: new Date(txnDate).toLocaleDateString('en-GB') + ' 11:00 AM'
       }
@@ -144,6 +144,7 @@ export default function CreateLedgerEntryPage() {
             <select value={creditBy} onChange={e => setCreditBy(e.target.value)} className="w-full px-4 py-2.5 border rounded-lg bg-white outline-none font-semibold">
               <option value="">Select an Option</option>
               <option value="Fee">Fee</option>
+              <option value="Payroll">Payroll</option>
               <option value="Expenses">Expenses</option>
               <option value="Income">Income</option>
             </select>

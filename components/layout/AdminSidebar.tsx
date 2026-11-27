@@ -88,6 +88,7 @@ export function AdminSidebar({ isOpen, onClose }: { isOpen?: boolean; onClose?: 
       icon: MessageSquare, label: 'SMS', href: '#',
       subItems: [
         { label: 'SMS Order', href: '/admin/sms' },
+        { label: 'SMS Plan', href: '/admin/sms/plans' },
         { label: 'Template Request', href: '/admin/sms/templates' }
       ]
     },

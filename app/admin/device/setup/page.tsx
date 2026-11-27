@@ -8,6 +8,7 @@ import { DeleteConfirmationModal } from '@/components/DeleteConfirmationModal'
 interface DeviceSetup {
   id: string
   device_type: string
+  brand_name?: string
   name: string
   model: string
 }
@@ -20,6 +21,7 @@ interface TypeItem {
 export default function DeviceSetupPage() {
   const [devices, setDevices] = useState<DeviceSetup[]>([])
   const [deviceTypes, setDeviceTypes] = useState<TypeItem[]>([])
+  const [brandsList, setBrandsList] = useState<{ id: string; name: string }[]>([])
   const [initialLoading, setInitialLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
 
@@ -29,6 +31,7 @@ export default function DeviceSetupPage() {
   
   // Form States
   const [deviceType, setDeviceType] = useState('')
+  const [brandName, setBrandName] = useState('')
   const [name, setName] = useState('')
   const [model, setModel] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -36,6 +39,18 @@ export default function DeviceSetupPage() {
   // Delete States
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
+
+  const fetchBrands = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/device/brands')
+      const data = await res.json()
+      if (data.success && Array.isArray(data.data)) {
+        setBrandsList(data.data)
+      }
+    } catch (err) {
+      console.error('Error fetching brands:', err)
+    }
+  }, [])
 
   const fetchDeviceTypes = useCallback(async () => {
     try {
@@ -72,7 +87,8 @@ export default function DeviceSetupPage() {
   useEffect(() => {
     fetchDevices('', true)
     fetchDeviceTypes()
-  }, [fetchDevices, fetchDeviceTypes])
+    fetchBrands()
+  }, [fetchDevices, fetchDeviceTypes, fetchBrands])
 
   // Debounced search without full table unmounting
   useEffect(() => {
@@ -86,11 +102,13 @@ export default function DeviceSetupPage() {
     if (device) {
       setSelectedDevice(device)
       setDeviceType(device.device_type || '')
+      setBrandName(device.brand_name || '')
       setName(device.name)
       setModel(device.model)
     } else {
       setSelectedDevice(null)
       setDeviceType(deviceTypes[0]?.name || '')
+      setBrandName('')
       setName('')
       setModel('')
     }
@@ -113,6 +131,7 @@ export default function DeviceSetupPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           device_type: deviceType.trim(),
+          brand_name: brandName.trim(),
           name: name.trim(), 
           model: model.trim() 
         })
@@ -129,6 +148,7 @@ export default function DeviceSetupPage() {
         } else {
           setDevices(prev => [data.data, ...prev])
         }
+        fetchBrands()
       } else {
         toast.error(data.error || 'Failed to save device')
       }
@@ -207,6 +227,7 @@ export default function DeviceSetupPage() {
                 <tr>
                   <th className="px-6 py-4 w-16 text-center">S.No.</th>
                   <th className="px-6 py-4">Device Type</th>
+                  <th className="px-6 py-4">Brand Name</th>
                   <th className="px-6 py-4">Device Name</th>
                   <th className="px-6 py-4">Device Model</th>
                   <th className="px-6 py-4 text-center w-28">Action</th>
@@ -220,6 +241,15 @@ export default function DeviceSetupPage() {
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-400">
                         {device.device_type || 'General'}
                       </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      {device.brand_name ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+                          {device.brand_name}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400 dark:text-slate-500 text-xs italic">Standard</span>
+                      )}
                     </td>
                     <td className="px-6 py-4 font-semibold text-slate-800 dark:text-slate-200">{device.name}</td>
                     <td className="px-6 py-4">{device.model}</td>
@@ -278,6 +308,24 @@ export default function DeviceSetupPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
+                  Brand Name
+                </label>
+                <input
+                  type="text"
+                  list="brands-setup-list"
+                  placeholder="e.g. ZKTeco, Teltonika, Concox, Matrix"
+                  value={brandName}
+                  onChange={e => setBrandName(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-transparent dark:text-white"
+                />
+                <datalist id="brands-setup-list">
+                  {brandsList.map(b => (
+                    <option key={b.id || b.name} value={b.name} />
+                  ))}
+                </datalist>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">

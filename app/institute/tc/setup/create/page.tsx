@@ -53,11 +53,13 @@ import { getInstituteAddedClasses } from '@/lib/institute-classes'
 import { fetchInstituteName } from '@/app/institute/actions'
 import { fetchCurrentInstitutionDetails } from '@/app/institute/id-card/actions'
 
+const currentYear = new Date().getFullYear()
+
 const TC_TITLE_PRESETS = [
   {
     title: 'Indian CBSE Official Transfer Certificate',
-    subtitle: 'Official 25-point CBSE compliance format with crest, declaration & rubber seal',
-    prefix: 'TC/2026/',
+    subtitle: 'Official 16-point CBSE compliance format with crest & declaration',
+    prefix: `TC/${currentYear}/`,
     startNo: '1001',
     designId: 1,
     color: '#1E3A8A'
@@ -65,15 +67,15 @@ const TC_TITLE_PRESETS = [
   {
     title: 'Modern Wave School Transfer Certificate',
     subtitle: 'Golden wave header, cursive script typography & spacious academic records',
-    prefix: 'STC/2026/',
+    prefix: `STC/${currentYear}/`,
     startNo: '2001',
     designId: 2,
     color: '#005D5B'
   },
   {
     title: 'State Board Traditional SLC (दाखिला खारिज)',
-    subtitle: 'Official Ledger Register format with Sanskrit invocation, PEN, APAAR & DIOS seal',
-    prefix: 'SLC/2026/',
+    subtitle: 'Official Ledger Register format with Sanskrit invocation, PEN & APAAR',
+    prefix: `SLC/${currentYear}/`,
     startNo: '5001',
     designId: 3,
     color: '#660033'
@@ -81,7 +83,7 @@ const TC_TITLE_PRESETS = [
   {
     title: 'Modern Digital Smart TC (NEP 2020)',
     subtitle: 'Attested student photo frame, dynamic QR code verification & 1D barcode',
-    prefix: 'DTC/2026/',
+    prefix: `DTC/${currentYear}/`,
     startNo: '8001',
     designId: 4,
     color: '#0F766E'
@@ -91,7 +93,6 @@ const TC_TITLE_PRESETS = [
 const TC_VISIBILITY_FIELDS = [
   'Institute Logo',
   'Candidate Photo',
-  'Official Seal',
   'Verification QR Code',
   'School Address',
   'Watermark'
@@ -107,7 +108,7 @@ function TCSetupCreateContent() {
   // Top Parameters
   const [templateTitle, setTemplateTitle] = useState('Indian CBSE Official Transfer Certificate')
   const [subtitle, setSubtitle] = useState('Official Institutional Transfer & Clearance Document')
-  const [prefix, setPrefix] = useState('TC/2026/')
+  const [prefix, setPrefix] = useState(`TC/${currentYear}/`)
   const [startNo, setStartNo] = useState('1001')
 
   // Affiliation & School Parameters
@@ -167,7 +168,7 @@ function TCSetupCreateContent() {
   }
 
   // Official Seal & Date of Issue
-  const [showStamp, setShowStamp] = useState(true)
+  const [showStamp, setShowStamp] = useState(false)
   const [sealLabel, setSealLabel] = useState('COSMOPOLITAN INTER COLLEGE')
   const [stampSize, setStampSize] = useState<number>(76)
 
@@ -500,6 +501,11 @@ function TCSetupCreateContent() {
   }
 
   // Active Preview Props for Canvas
+  const cleanPrefix = (prefix || 'TC/').replace(/\/\d{4}\//, `/${currentYear}/`)
+  const prefixWithYear = cleanPrefix.includes(String(currentYear))
+    ? cleanPrefix
+    : (cleanPrefix.endsWith('/') ? `${cleanPrefix}${currentYear}/` : `${cleanPrefix}/${currentYear}/`)
+
   const previewProps: TCCustomProps = {
     title: templateTitle || 'TRANSFER CERTIFICATE',
     subtitle: subtitle || 'Official Institutional Transfer Document',
@@ -513,7 +519,7 @@ function TCSetupCreateContent() {
     affiliationNo,
     udiseCode,
     schoolLogo,
-    tcNo: `${prefix}${startNo}`,
+    tcNo: `${prefixWithYear}${startNo}`,
     serialNo: '408',
     admissionNo: 'ADM/2018/092',
     studentName: sampleStudentName,
@@ -534,7 +540,7 @@ function TCSetupCreateContent() {
     showQrCode,
     showLogo,
     showPhoto,
-    showStamp,
+    showStamp: false,
     logoSize,
     schoolNameFontSize,
     titleFontSize,
@@ -935,9 +941,9 @@ function TCSetupCreateContent() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { id: 1, name: 'Template 1: Indian CBSE Standard (Image 2)', desc: 'Official CBSE board layout with school crest, 25 numbered rows, compliance declaration & rubber stamp' },
+              { id: 1, name: 'Template 1: Indian CBSE Standard (Image 2)', desc: 'Official CBSE board layout with school crest, 16 numbered rows and compliance declaration' },
               { id: 2, name: 'Template 2: Modern Wave Certificate (Image 1)', desc: 'Golden wave ribbon header, elegant cursive calligraphy title, clean spaced records & bottom notch' },
-              { id: 3, name: 'Template 3: State Board Traditional SLC', desc: 'खाता पंजिका प्रारूप with Sanskrit invocation, S.R. Volume, PEN, APAAR & DIOS seal' },
+              { id: 3, name: 'Template 3: State Board Traditional SLC', desc: 'खाता पंजिका प्रारूप with Sanskrit invocation, S.R. Volume, PEN & APAAR' },
               { id: 4, name: 'Template 4: Modern Digital Smart TC', desc: 'Attested student photo frame, dynamic QR code verification & 1D barcode' },
             ].map(item => {
               const isSelected = selectedDesign === item.id
@@ -1479,147 +1485,42 @@ function TCSetupCreateContent() {
           </div>
 
           {/* Interactive Canvas Viewport */}
-          <div className="w-full min-h-[660px] bg-slate-100 dark:bg-slate-900/80 rounded-2xl p-6 sm:p-10 flex items-center justify-center overflow-x-auto border border-slate-200 dark:border-slate-700 shadow-inner">
+          <div className="w-full min-h-[700px] bg-slate-100 dark:bg-slate-900/80 rounded-2xl p-4 sm:p-8 pb-14 flex items-start justify-center overflow-auto border border-slate-200 dark:border-slate-700 shadow-inner">
             <div 
-              style={{ transform: `scale(${previewScale})`, transformOrigin: 'center center' }} 
-              className="flex items-center justify-center transition-transform duration-200 shrink-0 my-8 py-4"
+              style={{ 
+                width: `${Math.round(794 * previewScale)}px`, 
+                height: `${Math.round(1123 * previewScale)}px`,
+                position: 'relative',
+                flexShrink: 0
+              }}
+              className="transition-all duration-200 my-4 shadow-xl rounded-sm"
             >
-              {selectedDesign === 1 && <TCTemplate1 {...previewProps} />}
-              {selectedDesign === 2 && <TCTemplate2 {...previewProps} />}
-              {selectedDesign === 3 && <TCTemplate3 {...previewProps} />}
-              {selectedDesign === 4 && <TCTemplate4 {...previewProps} />}
-            </div>
-          </div>
-        </section>
-
-        {/* ─── 6. TRANSFER CERTIFICATE DETAILS & STUDENT RECORDS ─── */}
-        <section>
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-              6
-            </div>
-            <h2 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
-              <FileText className="w-4 h-4 text-blue-600" />
-              <span>Transfer Certificate Details &amp; Sample Student Records</span>
-            </h2>
-            <div className="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
-          </div>
-
-          <div className="space-y-5 bg-slate-50 dark:bg-slate-900/40 p-5 rounded-2xl border border-slate-200 dark:border-slate-700">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Sample Student Name</label>
-                <input
-                  type="text"
-                  value={sampleStudentName}
-                  onChange={e => setSampleStudentName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500 shadow-xs"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Father&apos;s Name</label>
-                <input
-                  type="text"
-                  value={sampleFatherName}
-                  onChange={e => setSampleFatherName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500 shadow-xs"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Mother&apos;s Name</label>
-                <input
-                  type="text"
-                  value={sampleMotherName}
-                  onChange={e => setSampleMotherName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500 shadow-xs"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Date of Birth (Figures)</label>
-                <input
-                  type="text"
-                  value={sampleDob}
-                  onChange={e => setSampleDob(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500 shadow-xs"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5 md:col-span-2">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Date of Birth (In Words)</label>
-                <input
-                  type="text"
-                  value={sampleDobWords}
-                  onChange={e => setSampleDobWords(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500 shadow-xs"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Class Last Studied</label>
-                <input
-                  type="text"
-                  value={sampleClass}
-                  onChange={e => setSampleClass(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500 shadow-xs"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Reason for Leaving School</label>
-                <input
-                  type="text"
-                  value={sampleReason}
-                  onChange={e => setSampleReason(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500 shadow-xs"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">General Conduct</label>
-                <input
-                  type="text"
-                  value={sampleConduct}
-                  onChange={e => setSampleConduct(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500 shadow-xs"
-                />
-              </div>
-            </div>
-
-            {/* School Profile Details */}
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-700">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2">School Contact Details (Printed in Header):</span>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">School Name</label>
-                  <input
-                    type="text"
-                    value={schoolName}
-                    onChange={e => setSchoolName(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500 shadow-xs"
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">School Address</label>
-                  <input
-                    type="text"
-                    value={schoolAddress}
-                    onChange={e => setSchoolAddress(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:border-blue-500 shadow-xs"
-                  />
-                </div>
+              <div 
+                style={{ 
+                  width: '794px', 
+                  height: '1123px', 
+                  transform: `scale(${previewScale})`, 
+                  transformOrigin: 'top left',
+                  position: 'absolute',
+                  top: 0,
+                  left: 0
+                }}
+              >
+                {selectedDesign === 1 && <TCTemplate1 {...previewProps} />}
+                {selectedDesign === 2 && <TCTemplate2 {...previewProps} />}
+                {selectedDesign === 3 && <TCTemplate3 {...previewProps} />}
+                {selectedDesign === 4 && <TCTemplate4 {...previewProps} />}
               </div>
             </div>
           </div>
         </section>
 
-        {/* ─── 7. SIGNATURES & STAMP CONFIGURATION (SEPARATE SECTION) ─── */}
+        {/* ─── 6. SIGNATURES & AUTHORITY CONFIGURATION ─── */}
         <section className="space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <div className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                7
+                6
               </div>
               <div>
                 <h2 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
@@ -2109,95 +2010,7 @@ function TCSetupCreateContent() {
           </div>
 
           {/* Certificate Credentials & Verification Seals Sub-Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-            {/* Official Rubber Seal / Stamp */}
-            <div className={`p-4 rounded-2xl border transition-all ${
-              showStamp 
-                ? 'bg-white dark:bg-slate-800 border-blue-200 dark:border-blue-800/80 shadow-xs ring-1 ring-blue-500/10' 
-                : 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 opacity-75'
-            }`}>
-              <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100 dark:border-slate-700/60">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black text-slate-800 dark:text-slate-100">Official Rubber Stamp / Seal</span>
-                  <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
-                    showStamp 
-                      ? 'bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300' 
-                      : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
-                  }`}>
-                    {showStamp ? 'ON' : 'OFF'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowStamp(!showStamp)}
-                  className={`w-10 h-5.5 rounded-full relative transition-colors cursor-pointer ${showStamp ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'}`}
-                >
-                  <div className={`w-4.5 h-4.5 bg-white rounded-full absolute top-0.5 transition-all shadow-sm ${showStamp ? 'left-5' : 'left-0.5'}`} />
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Seal Crest Text</label>
-                  <input
-                    type="text"
-                    value={sealLabel}
-                    onChange={e => setSealLabel(e.target.value)}
-                    disabled={!showStamp}
-                    placeholder="COSMOPOLITAN INTER COLLEGE"
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-400 focus:border-blue-500 transition-all shadow-2xs uppercase"
-                  />
-                </div>
-
-                <div className="space-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-700/60">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-500 font-semibold">Official Seal Diameter:</span>
-                    <span className="font-mono font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded text-[10px]">
-                      {stampSize} px
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-4 gap-1 p-1 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200/60 dark:border-slate-700">
-                    {[
-                      { label: 'S (56px)', size: 56 },
-                      { label: 'M (68px)', size: 68 },
-                      { label: 'L (76px)', size: 76 },
-                      { label: 'XL (88px)', size: 88 }
-                    ].map(p => (
-                      <button
-                        key={p.label}
-                        type="button"
-                        onClick={() => setStampSize(p.size)}
-                        className={`py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer ${
-                          stampSize === p.size
-                            ? 'bg-blue-600 text-white shadow-2xs'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                        }`}
-                      >
-                        {p.label.split(' ')[0]}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-2 pt-0.5">
-                    <input
-                      type="range"
-                      min="48"
-                      max="100"
-                      step="2"
-                      value={stampSize}
-                      onChange={e => setStampSize(Number(e.target.value))}
-                      disabled={!showStamp}
-                      className="w-full accent-blue-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg cursor-pointer"
-                    />
-                  </div>
-                </div>
-
-                <div className="p-2 rounded-xl bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200/50 dark:border-blue-800/40 text-[10px] text-blue-800 dark:text-blue-300 flex items-center gap-1.5">
-                  <Award className="w-3.5 h-3.5 shrink-0 text-blue-600" />
-                  <span>Vector 300 DPI Institutional Rubber Seal with themed circular border</span>
-                </div>
-              </div>
-            </div>
-
+          <div className="pt-2">
             {/* Date of Issue */}
             <div className={`p-4 rounded-2xl border transition-all ${
               showIssueDate 
@@ -2252,12 +2065,12 @@ function TCSetupCreateContent() {
           </div>
         </section>
 
-        {/* ─── 8. FIELDS VISIBILITY & DISPLAY OPTIONS ─── */}
+        {/* ─── 7. FIELDS VISIBILITY & DISPLAY OPTIONS ─── */}
         <section>
           <div className="flex items-center justify-between gap-4 mb-4">
             <div className="flex items-center gap-4">
               <div className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                8
+                7
               </div>
               <h2 className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-blue-600" />
@@ -2303,25 +2116,7 @@ function TCSetupCreateContent() {
               {showPhoto && <Check className="w-3.5 h-3.5 text-blue-600 stroke-[3] shrink-0" />}
             </label>
 
-            {/* 3. Rubber Stamp */}
-            <label className={`flex items-center justify-between gap-2.5 p-2.5 rounded-xl border cursor-pointer select-none text-xs transition-all ${
-              showStamp 
-                ? 'bg-blue-50/80 dark:bg-blue-950/30 border-blue-300 dark:border-blue-700 text-blue-950 dark:text-blue-200 font-bold shadow-2xs ring-1 ring-blue-400/20' 
-                : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 hover:border-slate-300'
-            }`}>
-              <div className="flex items-center gap-2 min-w-0">
-                <input
-                  type="checkbox"
-                  checked={showStamp}
-                  onChange={e => setShowStamp(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 shrink-0 cursor-pointer"
-                />
-                <span className="truncate">Rubber Stamp</span>
-              </div>
-              {showStamp && <Check className="w-3.5 h-3.5 text-blue-600 stroke-[3] shrink-0" />}
-            </label>
-
-            {/* 4. QR Code */}
+            {/* 3. QR Code */}
             <label className={`flex items-center justify-between gap-2.5 p-2.5 rounded-xl border cursor-pointer select-none text-xs transition-all ${
               showQrCode 
                 ? 'bg-blue-50/80 dark:bg-blue-950/30 border-blue-300 dark:border-blue-700 text-blue-950 dark:text-blue-200 font-bold shadow-2xs ring-1 ring-blue-400/20' 

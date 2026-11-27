@@ -106,11 +106,16 @@ export function InstituteSidebar({ isOpen, onClose }: { isOpen?: boolean; onClos
         { label: 'Hostel Fee', href: '/institute/fees-setup/hostel-fee' },
         { label: 'Extra Curricular Fee', href: '/institute/fees-setup/extra-curricular-fee' },
         { label: 'Transportation Fee', href: '/institute/fees-setup/transportation-fee' },
-        { label: 'Fee Receipt Design', href: '/institute/fees-setup/fee-receipt-design' },
         { label: 'Fee Settings', href: '/institute/fees-setup/settings' },
       ]
     },
-    { icon: Wallet, label: 'Fees Collection', href: '/institute/fees-collection' },
+    { 
+      icon: Wallet, label: 'Fees Collection', href: '#',
+      subItems: [
+        { label: 'Fees Collection', href: '/institute/fees-collection' },
+        { label: 'Fee Receipt Design', href: '/institute/fees-collection/invoice-design' },
+      ]
+    },
     { 
       icon: CreditCard, label: 'ID Card', href: '#',
       subItems: [
@@ -179,6 +184,7 @@ export function InstituteSidebar({ isOpen, onClose }: { isOpen?: boolean; onClos
       icon: Banknote, label: 'Payroll', href: '#',
       subItems: [
         { label: 'Manage Payroll', href: '/institute/payroll' },
+        { label: 'Payroll Slip Design', href: '/institute/payroll/slip-design' },
       ]
     },
     { 
@@ -201,8 +207,11 @@ export function InstituteSidebar({ isOpen, onClose }: { isOpen?: boolean; onClos
     { 
       icon: Settings, label: 'Payment Settings', href: '#',
       subItems: [
-        { label: 'Offline Payment Setup', href: '/institute/payment-settings/offline' },
-        { label: 'Manual Payment Settings', href: '/institute/payment-settings/manual' },
+        { label: 'Bank Accounts', href: '/institute/payment-settings/banks' },
+        { label: 'Cash', href: '/institute/payment-settings/offline' },
+        { label: 'Bank Transfer Verifier', href: '/institute/payment-settings/manual' },
+        { label: 'Payment Gateway', href: '/institute/payment-settings/gateway' },
+        { label: 'Online Manual', href: '/institute/payment-settings/online-manual' },
       ]
     },
     { 
@@ -226,13 +235,19 @@ export function InstituteSidebar({ isOpen, onClose }: { isOpen?: boolean; onClos
     { icon: Clock, label: 'Time Table', href: '/institute/time-table' },
     { icon: Smartphone, label: 'Mobile App User', href: '/institute/mobile-app-user' },
     { icon: Bell, label: 'Notification', href: '/institute/notification' },
-    { icon: MessageSquare, label: 'Text SMS', href: '/institute/sms' },
     { icon: Megaphone, label: 'Notice on App', href: '/institute/notice' },
+    { 
+      icon: MessageSquare, label: 'SMS Service', href: '#',
+      subItems: [
+        { label: 'Text SMS', href: '/institute/sms' },
+        { label: 'Order SMS', href: '/institute/sms/orders' },
+        { label: 'SMS Settings', href: '/institute/message-service/sms' },
+      ]
+    },
     { 
       icon: Mail, label: 'Message Service', href: '#',
       subItems: [
         { label: 'App Notification', href: '/institute/message-service/app-notification' },
-        { label: 'SMS', href: '/institute/message-service/sms' },
         { label: 'WhatsApp', href: '/institute/message-service/whatsapp' },
         { label: 'Email Setup', href: '/institute/message-service/email-setup' },
       ]
@@ -260,6 +275,7 @@ export function InstituteSidebar({ isOpen, onClose }: { isOpen?: boolean; onClos
       subItems: [
         { label: 'Questions', href: '/institute/online-quiz/questions' },
         { label: 'Quiz / Test', href: '/institute/online-quiz/quiz-test' },
+        { label: 'Student Exam Portal 🌐', href: '/exam' },
       ]
     },
     { icon: FileText, label: 'Offline / Weekly Test', href: '/institute/offline-test' },

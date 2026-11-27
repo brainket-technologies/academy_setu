@@ -224,7 +224,7 @@ export async function saveTCTemplate(data: TCTemplateData) {
       `, [
         data.title,
         data.subtitle || 'Official Institutional Transfer Document',
-        data.prefix || 'TC/2026/',
+        data.prefix || `TC/${new Date().getFullYear()}/`,
         data.startNo || '1001',
         data.classes || [],
         data.designId || 1,
@@ -309,7 +309,7 @@ export async function saveTCTemplate(data: TCTemplateData) {
         institutionId,
         data.title,
         data.subtitle || 'Official Institutional Transfer Document',
-        data.prefix || 'TC/2026/',
+        data.prefix || `TC/${new Date().getFullYear()}/`,
         data.startNo || '1001',
         data.classes || [],
         data.designId || 1,

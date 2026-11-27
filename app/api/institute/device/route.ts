@@ -13,6 +13,10 @@ export async function GET(request: NextRequest) {
 
     await pool.query(`ALTER TABLE institute_devices ADD COLUMN IF NOT EXISTS recharge_status VARCHAR(50) DEFAULT 'None'`)
     await pool.query(`ALTER TABLE institute_devices ADD COLUMN IF NOT EXISTS pending_plan_name VARCHAR(255) DEFAULT ''`)
+    await pool.query(`ALTER TABLE institute_devices ADD COLUMN IF NOT EXISTS contact_person VARCHAR(255) DEFAULT ''`)
+    await pool.query(`ALTER TABLE institute_devices ADD COLUMN IF NOT EXISTS contact_mobile VARCHAR(50) DEFAULT ''`)
+    await pool.query(`ALTER TABLE institute_devices ADD COLUMN IF NOT EXISTS delivery_address TEXT DEFAULT ''`)
+    await pool.query(`ALTER TABLE institute_devices ADD COLUMN IF NOT EXISTS remarks TEXT DEFAULT ''`)
 
     // 1. Fetch available plans / devices from main admin (device_plans)
     let plansQuery = `SELECT * FROM device_plans WHERE status = 'Active'`
@@ -97,6 +101,10 @@ export async function GET(request: NextRequest) {
           status: row.status || 'Active',
           rechargeStatus: row.recharge_status || 'None',
           pendingPlanName: row.pending_plan_name || '',
+          contactPerson: row.contact_person || '',
+          contactMobile: row.contact_mobile || '',
+          deliveryAddress: row.delivery_address || '',
+          remarks: row.remarks || '',
           imageUrl: row.image_url || '',
           validFrom: row.valid_from_formatted || new Date(row.valid_from).toLocaleDateString('en-GB'),
           validTo: row.valid_to_formatted || new Date(row.valid_to).toLocaleDateString('en-GB'),
@@ -127,23 +135,27 @@ export async function POST(request: NextRequest) {
       deviceType,
       deviceModel = '',
       brand = 'Academy Setu Tech',
-      simNo,
+      simNo = '',
       simImei = '',
-      deviceSrNo,
+      deviceSrNo = '',
       planName = 'Standard Plan',
       durationDays = 365,
       amount = 0,
       taxPercent = 18,
       totalAmount = 0,
-      paymentMode = 'Online / UPI',
+      paymentMode = 'Requisition Request',
       transactionId = '',
-      imageUrl = ''
+      imageUrl = '',
+      contactPerson = '',
+      contactMobile = '',
+      deliveryAddress = '',
+      remarks = ''
     } = body
 
-    if (!deviceName || !deviceType || !simNo || !deviceSrNo) {
+    if (!deviceName || !deviceType) {
       return NextResponse.json({
         success: false,
-        error: 'Device Name, Device Type, SIM No., and Serial / IMEI No. are required.'
+        error: 'Device Name and Device Type are required to submit a device request.'
       }, { status: 400 })
     }
 
@@ -156,21 +168,28 @@ export async function POST(request: NextRequest) {
     const validTo = new Date()
     validTo.setDate(validTo.getDate() + duration)
 
-    // Insert into institute_devices
+    const finalSimNo = (simNo || '').trim() || 'Pending Assignment'
+    const finalSimImei = (simImei || '').trim() || 'Pending Assignment'
+    const finalDeviceSrNo = (deviceSrNo || '').trim() || `REQ-${Math.floor(100000 + Math.random() * 900000)}`
+    const finalTxn = (transactionId || '').trim() || `REQ-${Date.now()}`
+
+    // Insert into institute_devices as a Request awaiting admin approval
     const result = await pool.query(`
       INSERT INTO institute_devices 
       (
         institute_id, institute_name, device_name, device_type, device_model, brand,
         sim_no, sim_imei, device_sr_no, plan_name, duration_days, amount, tax_percent,
         total_amount, payment_mode, transaction_id, payment_status, status, image_url,
-        valid_from, valid_to, created_at, updated_at
+        valid_from, valid_to, contact_person, contact_mobile, delivery_address, remarks,
+        created_at, updated_at
       )
       VALUES 
       (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11, $12, $13,
-        $14, $15, $16, 'Paid', 'Active', $17,
-        $18, $19, NOW(), NOW()
+        $14, $15, $16, 'Requested', 'Pending Approval', $17,
+        $18, $19, $20, $21, $22, $23,
+        NOW(), NOW()
       )
       RETURNING *,
         GREATEST(0, (valid_to - CURRENT_DATE)::int) AS expiry_days,
@@ -183,19 +202,23 @@ export async function POST(request: NextRequest) {
       deviceType.trim(),
       deviceModel.trim(),
       brand.trim(),
-      simNo.trim(),
-      simImei.trim() || `IMEI-${Date.now()}`,
-      deviceSrNo.trim(),
+      finalSimNo,
+      finalSimImei,
+      finalDeviceSrNo,
       planName.trim(),
       duration,
       amt,
       tax,
       total,
       paymentMode,
-      transactionId.trim() || `TXN-${Math.floor(1000000000 + Math.random() * 9000000000)}`,
+      finalTxn,
       imageUrl,
       validFrom,
-      validTo
+      validTo,
+      contactPerson.trim(),
+      contactMobile.trim(),
+      deliveryAddress.trim(),
+      remarks.trim()
     ])
 
     const created = result.rows[0]
@@ -218,16 +241,16 @@ export async function POST(request: NextRequest) {
       `, [
         instituteName,
         deviceName.trim(),
-        deviceSrNo.trim(),
+        finalDeviceSrNo,
         deviceType.trim(),
         imageUrl,
         `${duration} Days`,
         amt,
-        created.transaction_id,
+        finalTxn,
         brand.trim(),
-        `Purchased ${planName}`,
-        created.sim_imei,
-        simNo.trim(),
+        `New Device Requisition: ${deviceName.trim()} • Plan: ${planName.trim()}${remarks ? ` (${remarks.trim()})` : ''}`,
+        finalSimImei,
+        finalSimNo,
         tax,
         total,
         validFrom,

@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react'
+import Link from 'next/link'
 import {
   Search, Upload, Filter, Plus, MoreHorizontal, ChevronLeft, ChevronRight,
   ChevronsLeft, ChevronsRight, Receipt, Printer, X, Check, CheckCircle2,
@@ -8,12 +9,14 @@ import {
   AlertCircle, Building2, User, Phone, FileText, Trash2, GraduationCap, BookOpen,
   Bed, Bus, Sparkles, ShieldCheck, QrCode, Copy, Image as ImageIcon, CheckCheck,
   Calendar, Layers, CheckSquare, Square, Ticket, Tag, Percent, RefreshCw, UploadCloud,
-  Eye, CheckCircle, Mail, MapPin, Coins, Paperclip, Send
+  Eye, CheckCircle, Mail, MapPin, Coins, Paperclip, Send, Landmark, Sliders, School, Stamp
 } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { fetchStudents } from '@/app/institute/students/actions'
 import { calculateFinalFee } from '@/components/students/AddStudentWizard'
+import { recordCashCollection, fetchCashReceivers, fetchOnlineManualSettings, fetchBankAccounts } from '@/app/institute/payment-settings/actions'
+import { OfficialStampSeal } from './invoice-design/page'
 
 // =========================================================================
 // ── TYPE DEFINITIONS ──
@@ -26,6 +29,15 @@ export interface FeeAttachment {
   type?: string
   uploadedAt: string
   dataUrl?: string
+}
+
+export interface PaymentDetailEntry {
+  id: string
+  amount: string
+  txnId: string
+  remarks?: string
+  attachment?: FeeAttachment | null
+  previewUrl?: string
 }
 
 export interface StudentFeeItem {
@@ -515,12 +527,33 @@ function FeeCollectionContent() {
   // Single Month Collect Modal
   const [collectModalMonth, setCollectModalMonth] = useState<StudentMonthlyRecord | null>(null)
   const [collectAmount, setCollectAmount] = useState<string>('')
-  const [collectPaymentMethod, setCollectPaymentMethod] = useState<string>('')
+  const [collectPaymentMethod, setCollectPaymentMethod] = useState<string>('UPI')
   const [collectTxnId, setCollectTxnId] = useState<string>('')
   const [collectRemarks, setCollectRemarks] = useState<string>('')
   const [collectAttachments, setCollectAttachments] = useState<FeeAttachment[]>([])
   const [collectMethodError, setCollectMethodError] = useState<boolean>(false)
+  const [collectStep, setCollectStep] = useState<'PAY_FEE' | 'SUMMARY' | 'ONLINE_MANUAL' | 'ATTACH_SCREENSHOT' | 'CASH_COUNTER' | 'GATEWAY'>('PAY_FEE')
+  const [manualTab, setManualTab] = useState<'QR' | 'BANK' | 'UPI'>('QR')
+  const [monthExpanded, setMonthExpanded] = useState<boolean>(true)
+  const [copiedField, setCopiedField] = useState<string | null>(null)
+  const [paymentEntries, setPaymentEntries] = useState<PaymentDetailEntry[]>([
+    {
+      id: 'entry-1',
+      amount: '',
+      txnId: '',
+      remarks: '',
+      attachment: null,
+      previewUrl: ''
+    }
+  ])
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Cash Receiver & Online Manual Payment Configuration states
+  const [activeReceivers, setActiveReceivers] = useState<any[]>([])
+  const [selectedReceiverName, setSelectedReceiverName] = useState<string>('Aman Kuar')
+  const [onlineManualInfo, setOnlineManualInfo] = useState<any>(null)
+  const [availableBanks, setAvailableBanks] = useState<any[]>([])
+  const [selectedDirectBankId, setSelectedDirectBankId] = useState<string>('')
 
   // Multi Month Collect Modal
   const [multiCollectModalOpen, setMultiCollectModalOpen] = useState(false)
@@ -738,6 +771,25 @@ function FeeCollectionContent() {
 
   useEffect(() => {
     loadFeeDirectory()
+    fetchCashReceivers().then(res => {
+      if (res.success && res.data && res.data.length > 0) {
+        setActiveReceivers(res.data)
+        setSelectedReceiverName(res.data[0].receiverName)
+      }
+    }).catch(e => console.error(e))
+
+    fetchOnlineManualSettings().then(res => {
+      if (res.success && res.data) {
+        setOnlineManualInfo(res.data)
+      }
+    }).catch(e => console.error(e))
+
+    fetchBankAccounts().then(res => {
+      if (res.success && res.data && res.data.length > 0) {
+        setAvailableBanks(res.data)
+        setSelectedDirectBankId(res.data[0].id)
+      }
+    }).catch(e => console.error(e))
   }, [])
 
   // Check URL query param ?studentId=... or ?student_id=... on load or when feeRecords change
@@ -940,11 +992,26 @@ function FeeCollectionContent() {
   // ── SINGLE-MONTH COLLECT / REQUEST MODAL ACTIONS ──
   const handleOpenCollectModal = (record: StudentMonthlyRecord) => {
     setCollectModalMonth(record)
-    setCollectAmount(String(record.pendingAmount > 0 ? record.pendingAmount : record.netFee))
-    setCollectPaymentMethod('') // Default unselected
+    const initialAmt = String(record.pendingAmount > 0 ? record.pendingAmount : record.netFee)
+    setCollectAmount(initialAmt)
+    setCollectPaymentMethod('UPI')
     setCollectMethodError(false)
-    setCollectTxnId(`REQ-${Math.floor(100000 + Math.random() * 900000)}`)
+    setCollectStep('PAY_FEE')
+    setManualTab('QR')
+    setMonthExpanded(true)
+    const initialTxn = `REQ-${Math.floor(100000 + Math.random() * 900000)}`
+    setCollectTxnId(initialTxn)
     setCollectRemarks(`Fee payment request for ${record.monthName}`)
+    setPaymentEntries([
+      {
+        id: `entry-${Date.now()}`,
+        amount: initialAmt,
+        txnId: initialTxn,
+        remarks: `Fee payment request for ${record.monthName}`,
+        attachment: null,
+        previewUrl: ''
+      }
+    ])
     setCollectAttachments(record.attachments && record.attachments.length > 0 ? [...record.attachments] : (record.attachmentName ? [{
       id: 'att-1',
       name: record.attachmentName,
@@ -952,6 +1019,81 @@ function FeeCollectionContent() {
       type: 'image/png',
       uploadedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }] : []))
+  }
+
+  const handleAddPaymentEntry = () => {
+    const curTotal = paymentEntries.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0)
+    const pendingTotal = collectModalMonth?.pendingAmount || 0
+    const rem = Math.max(0, pendingTotal - curTotal)
+    setPaymentEntries(prev => [
+      ...prev,
+      {
+        id: `entry-${Date.now()}-${prev.length + 1}`,
+        amount: rem > 0 ? String(rem) : '',
+        txnId: `REQ-${Math.floor(100000 + Math.random() * 900000)}`,
+        remarks: `Fee installment ${prev.length + 1} for ${collectModalMonth?.monthName || 'fees'}`,
+        attachment: null,
+        previewUrl: ''
+      }
+    ])
+  }
+
+  const handleRemovePaymentEntry = (id: string) => {
+    if (paymentEntries.length <= 1) return
+    setPaymentEntries(prev => prev.filter(e => e.id !== id))
+  }
+
+  const handleUpdatePaymentEntry = (id: string, field: keyof PaymentDetailEntry, val: any) => {
+    setPaymentEntries(prev => prev.map(e => e.id === id ? { ...e, [field]: val } : e))
+  }
+
+  const handleEntryFileUpload = (id: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const file = e.target.files[0]
+      const previewUrl = URL.createObjectURL(file)
+      const att: FeeAttachment = {
+        id: `att-${Date.now()}`,
+        name: file.name,
+        size: file.size < 1024 * 1024 
+          ? `${Math.round(file.size / 1024)} KB` 
+          : `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+        type: file.type || 'image/png',
+        uploadedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        dataUrl: previewUrl
+      }
+      setPaymentEntries(prev => prev.map(item => item.id === id ? { ...item, attachment: att, previewUrl } : item))
+      e.target.value = ''
+    }
+  }
+
+  const handleRemoveEntryAttachment = (id: string) => {
+    setPaymentEntries(prev => prev.map(item => item.id === id ? { ...item, attachment: null, previewUrl: '' } : item))
+  }
+
+  const handleCopyFieldValue = (val: string, label: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(val)
+      setCopiedField(label)
+      toast.success(`Copied ${label}!`)
+      setTimeout(() => setCopiedField(null), 2000)
+    }
+  }
+
+  const renderHeadIcon = (name: string) => {
+    const n = name.toLowerCase()
+    if (n.includes('tuition') || n.includes('class')) {
+      return <GraduationCap className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+    }
+    if (n.includes('trans') || n.includes('bus') || n.includes('van')) {
+      return <Bus className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+    }
+    if (n.includes('lib') || n.includes('book')) {
+      return <BookOpen className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+    }
+    if (n.includes('hostel') || n.includes('room') || n.includes('bed')) {
+      return <Bed className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+    }
+    return <FileText className="w-5 h-5 text-teal-600 dark:text-teal-400" />
   }
 
   // Multi-attachment file upload
@@ -986,11 +1128,30 @@ function FeeCollectionContent() {
       return
     }
 
-    const payNum = parseFloat(collectAmount) || 0
+    const totalFromEntries = paymentEntries.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0)
+    const payNum = totalFromEntries > 0 ? totalFromEntries : (parseFloat(collectAmount) || 0)
     if (payNum <= 0) {
       toast.error('Please enter a valid amount to request')
       return
     }
+
+    const allAttachments: FeeAttachment[] = []
+    paymentEntries.forEach(entry => {
+      if (entry.attachment) allAttachments.push(entry.attachment)
+    })
+    collectAttachments.forEach(att => {
+      if (!allAttachments.some(a => a.id === att.id)) allAttachments.push(att)
+    })
+
+    const allTxnIds = paymentEntries
+      .map(e => e.txnId?.trim())
+      .filter(Boolean)
+      .join(', ') || collectTxnId || `REQ-${Math.floor(100000 + Math.random() * 900000)}`
+
+    const allRemarks = paymentEntries
+      .map(e => e.remarks?.trim())
+      .filter(Boolean)
+      .join('; ') || collectRemarks || `Fee payment request for ${collectModalMonth.monthName}`
 
     const newPayDate = new Date().toISOString().split('T')[0]
 
@@ -1002,10 +1163,10 @@ function FeeCollectionContent() {
           requestedAmount: payNum,
           status: 'Requested' as const,
           paymentMethod: collectPaymentMethod,
-          transactionId: collectTxnId || `REQ-${Math.floor(100000 + Math.random() * 900000)}`,
-          remarks: collectRemarks || `Fee payment request for ${m.monthName}`,
-          attachments: collectAttachments,
-          attachmentName: collectAttachments.map(a => a.name).join(', '),
+          transactionId: allTxnIds,
+          remarks: allRemarks,
+          attachments: allAttachments,
+          attachmentName: allAttachments.map(a => a.name).join(', '),
           paymentDate: newPayDate
         }
       }
@@ -1013,6 +1174,23 @@ function FeeCollectionContent() {
     })
 
     setMonthlyRecords(updatedMonthly)
+
+    // If Cash collection, route directly to Bank Transfer Verifier queue
+    if (collectPaymentMethod === 'Cash') {
+      const chosenReceiver = activeReceivers.find(r => r.receiverName === selectedReceiverName) || activeReceivers[0]
+      recordCashCollection({
+        receiverName: chosenReceiver?.receiverName || 'Aman Kuar',
+        receiverRole: chosenReceiver?.receiverRole || 'Senior Accountant',
+        studentName: selectedStudent.name,
+        studentId: String(selectedStudent.id),
+        receiptNo: `REC-2026-${Date.now().toString().slice(-5)}`,
+        feeType: collectModalMonth.heads[0]?.headName || 'Monthly Class Fee',
+        amount: payNum,
+        bankName: chosenReceiver?.bankName || 'HDFC Bank Ltd',
+        bankAccountNo: chosenReceiver?.bankAccountNo || '50100492817263',
+        notes: collectRemarks || `Desk counter cash collection for ${collectModalMonth.monthName}`
+      }).catch(err => console.error('recordCashCollection error:', err))
+    }
 
     // Persist monthly records
     const studentId = String(selectedStudent.id)
@@ -2372,274 +2550,1049 @@ function FeeCollectionContent() {
       )}
 
       {/* ========================================================================= */}
-      {/* ── MODAL 1: SINGLE-MONTH FEE COLLECTION / REQUEST MODAL ── */}
+      {/* ── MODAL 1: SINGLE-MONTH FEE COLLECTION / REQUEST MODAL (MULTI-STEP FLOW) ── */}
       {/* ========================================================================= */}
-      {collectModalMonth && selectedStudent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[86vh] flex flex-col overflow-hidden">
-            
-            {/* STICKY HEADER */}
-            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50/70 dark:bg-slate-900/60 shrink-0">
-              <div className="space-y-0.5">
-                <span className="text-[11px] font-bold text-slate-400">
-                  {selectedStudent.name} &bull; {selectedStudent.class}
-                </span>
-                <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <Wallet className="w-4 h-4 text-[#0f766e]" />
-                  <span>Submit Payment Request &mdash; {collectModalMonth.monthName}</span>
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCollectModalMonth(null)}
-                className="w-8 h-8 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      {collectModalMonth && selectedStudent && (() => {
+        const activeBank = availableBanks.find(b => b.id === selectedDirectBankId) || availableBanks[0] || {
+          id: 'bank-default',
+          bankName: 'State Bank of India',
+          accountHolderName: 'Desklyn Education Academy',
+          accountNo: '0341101990',
+          ifscCode: 'IFSC0341101990',
+          upiId: 'academysetu@okbic',
+          branchName: 'Main Branch'
+        }
 
-            {/* SCROLLABLE BODY */}
-            <div className="p-6 overflow-y-auto space-y-5">
+        const totalPaidCalculated = paymentEntries.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0)
+        const totalDueAmount = collectModalMonth.pendingAmount
+        const remainingDueCalculated = Math.max(0, totalDueAmount - totalPaidCalculated)
+        const effectiveAmount = totalPaidCalculated > 0 ? totalPaidCalculated : (parseFloat(collectAmount) || totalDueAmount)
+
+        const upiUri = `upi://pay?pa=${encodeURIComponent(activeBank.upiId || 'academysetu@okbic')}&pn=${encodeURIComponent(activeBank.accountHolderName || 'Desklyn Education Academy')}&am=${encodeURIComponent(String(effectiveAmount))}&cu=INR&tn=${encodeURIComponent(`Fee payment for ${collectModalMonth.monthName}`)}`
+        const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(upiUri)}`
+
+        const handleStepBack = () => {
+          if (collectStep === 'PAY_FEE') setCollectModalMonth(null)
+          else if (collectStep === 'SUMMARY') setCollectStep('PAY_FEE')
+          else if (collectStep === 'ONLINE_MANUAL') setCollectStep('SUMMARY')
+          else if (collectStep === 'ATTACH_SCREENSHOT') setCollectStep('ONLINE_MANUAL')
+          else if (collectStep === 'CASH_COUNTER') setCollectStep('SUMMARY')
+          else if (collectStep === 'GATEWAY') setCollectStep('SUMMARY')
+        }
+
+        const stepTitle = 
+          collectStep === 'PAY_FEE' ? 'Pay Fee' :
+          collectStep === 'SUMMARY' ? 'Fee Payment Summary' :
+          collectStep === 'ONLINE_MANUAL' ? 'Online Manual Pay' :
+          collectStep === 'ATTACH_SCREENSHOT' ? 'Attach Screenshot' :
+          collectStep === 'CASH_COUNTER' ? 'Cash Payment (Counter Desk)' :
+          'Payment Gateway'
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+            <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] flex flex-col overflow-hidden text-slate-800 dark:text-slate-100 font-sans">
               
-              {/* Due vs Pending Top Banner */}
-              <div className="flex items-center justify-between p-4 rounded-2xl bg-teal-50/50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800/60">
-                <div>
-                  <span className="text-[10px] uppercase font-black text-[#0f766e] dark:text-teal-300 block">
-                    NET PAYABLE
-                  </span>
-                  <div className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                    ₹{collectModalMonth.netFee.toLocaleString('en-IN')}/-
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-[10px] uppercase font-black text-amber-600 dark:text-amber-400 block">
-                    PENDING AMOUNT
-                  </span>
-                  <div className="text-xl font-black text-amber-700 dark:text-amber-300 mt-0.5">
-                    ₹{collectModalMonth.pendingAmount.toLocaleString('en-IN')}/-
-                  </div>
-                </div>
-              </div>
-
-              {/* 1. AMOUNT TO SUBMIT / REQUEST */}
-              <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-200 flex items-center justify-between">
-                  <span>1. Amount to Submit (₹)</span>
-                  <span className="text-[10px] text-slate-400 font-semibold">(Pay full pending or partial installment)</span>
-                </label>
-                <input
-                  type="number"
-                  value={collectAmount}
-                  onChange={e => setCollectAmount(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-black text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                />
-
-                {/* Quick Presets */}
-                <div className="flex items-center gap-2 pt-1">
+              {/* TOP APP BAR (TEAL - MATCHING APP DESIGN) */}
+              <div className="px-4 py-3.5 bg-[#0f766e] text-white flex items-center justify-between shrink-0 shadow-xs">
+                <div className="flex items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setCollectAmount(String(collectModalMonth.pendingAmount))}
-                    className="px-2.5 py-1 rounded-lg bg-teal-50 text-[#0f766e] font-bold text-[10px] border border-teal-200 hover:bg-teal-100 cursor-pointer"
+                    onClick={handleStepBack}
+                    className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer transition-colors"
+                    title="Back"
                   >
-                    Full Pending: ₹{collectModalMonth.pendingAmount.toLocaleString('en-IN')}
+                    <ArrowLeft className="w-4 h-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setCollectAmount(String(Math.round(collectModalMonth.pendingAmount / 2)))}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold text-[10px] border border-slate-200 hover:bg-slate-200 cursor-pointer"
-                  >
-                    50% Less Amount: ₹{Math.round(collectModalMonth.pendingAmount / 2).toLocaleString('en-IN')}
-                  </button>
+                  <h3 className="text-base font-black tracking-wide">
+                    {stepTitle}
+                  </h3>
                 </div>
 
-                {/* Request status note */}
-                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-bold text-amber-700 dark:text-amber-300 flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-amber-500 shrink-0" />
-                  <span>On submit, payment request for ₹{(parseFloat(collectAmount) || 0).toLocaleString('en-IN')} will be submitted for verification. Status will be REQUESTED.</span>
-                </div>
-              </div>
-
-              {/* 2. SELECT PAYMENT METHOD */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                    <span>2. Select Payment Method</span>
-                    <span className="text-[10px] text-rose-500 font-bold">* Required</span>
-                  </label>
-                  {collectMethodError && !collectPaymentMethod && (
-                    <span className="text-[10px] text-rose-500 font-black animate-pulse">
-                      * Please select a method
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-4 gap-2">
-                  {(['Cash', 'UPI', 'Bank Transfer', 'Cheque'] as const).map(mode => (
+                <div className="flex items-center gap-1.5">
+                  {collectStep === 'PAY_FEE' && (
                     <button
-                      key={mode}
                       type="button"
                       onClick={() => {
-                        setCollectPaymentMethod(mode)
-                        setCollectMethodError(false)
+                        setReceiptRecord({
+                          ...selectedStudent,
+                          total: fmtAmt(collectModalMonth.grossFee),
+                          paid: fmtAmt(collectModalMonth.paidAmount),
+                          pending: fmtAmt(collectModalMonth.pendingAmount),
+                          status: collectModalMonth.status,
+                          receiptNo: collectModalMonth.receiptNo || 'REC-ESTIMATE',
+                          paymentDate: collectModalMonth.dueDate,
+                          paymentMode: 'Online/Cash',
+                          remarks: `Estimate fee summary for ${collectModalMonth.monthName}`
+                        })
                       }}
-                      className={`py-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
-                        collectPaymentMethod === mode
-                          ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-xs'
-                          : collectMethodError
-                          ? 'border-rose-300 bg-rose-50/40 text-slate-600 hover:bg-slate-100'
-                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100'
-                      }`}
+                      className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer transition-colors"
+                      title="View Receipt / Estimate"
                     >
-                      {mode}
+                      <Receipt className="w-4 h-4" />
                     </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* 3. MONTH FEE HEADS BREAKDOWN (READ-ONLY) */}
-              <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-200 flex items-center justify-between">
-                  <span>3. Month Fee Breakdown</span>
-                  <span className="text-[10px] text-slate-400 font-bold flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3 text-[#0f766e]" /> Read-only verified
-                  </span>
-                </label>
-                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
-                  {collectModalMonth.heads.map((h, i) => (
-                    <div key={i} className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                      <span>{h.headName}</span>
-                      <span className="font-bold">
-                        ₹{h.net.toLocaleString('en-IN')}
-                        {h.discount > 0 && <span className="text-emerald-600 font-medium ml-1">(-₹{h.discount})</span>}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* 4. TRANSACTION ID / REFERENCE NO & REMARK (DISTINCT CARD) */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block">
-                  4. Transaction ID / Reference No &amp; Remark
-                </label>
-                <div className="space-y-2">
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">
-                      TRANSACTION REF ID / UTR / CHEQUE NO
-                    </span>
-                    <input
-                      type="text"
-                      value={collectTxnId}
-                      onChange={e => setCollectTxnId(e.target.value)}
-                      placeholder="e.g. TXN-948271 / UTR-01928"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">
-                      PAYMENT REMARK / NOTES
-                    </span>
-                    <input
-                      type="text"
-                      value={collectRemarks}
-                      onChange={e => setCollectRemarks(e.target.value)}
-                      placeholder="e.g. Monthly tuition fee received"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* 5. UPLOAD MULTIPLE ATTACHMENTS (SLIPS / SCREENSHOTS) */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-200 block">
-                    5. Upload Attachments (Payment Slips / Screenshots / Cheque Photos)
-                  </label>
-                  <span className="text-[10px] text-teal-700 dark:text-teal-300 font-bold bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded-md border border-teal-200">
-                    Multiple files supported
-                  </span>
-                </div>
-
-                <div>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    onChange={handleFileUpload}
-                    className="hidden"
-                  />
+                  )}
                   <button
                     type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-full py-2.5 px-3 rounded-xl border border-dashed border-teal-300 dark:border-teal-700 bg-teal-50/50 dark:bg-teal-950/30 hover:bg-teal-100/60 text-[#0f766e] dark:text-teal-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    onClick={() => setCollectModalMonth(null)}
+                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition-colors"
+                    title="Close"
                   >
-                    <Upload className="w-4 h-4" />
-                    <span>Choose / Add Attachment(s)</span>
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
+              </div>
 
-                {collectAttachments.length > 0 && (
-                  <div className="space-y-1.5 pt-1">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                      Uploaded Files ({collectAttachments.length})
-                    </span>
-                    <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
-                      {collectAttachments.map(att => (
-                        <div
-                          key={att.id}
-                          className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Paperclip className="w-3.5 h-3.5 text-[#0f766e] shrink-0" />
-                            <div className="truncate">
-                              <span className="font-bold text-slate-800 dark:text-slate-100 truncate block">
-                                {att.name}
-                              </span>
-                              <span className="text-[10px] text-slate-400">
-                                {att.size} &bull; {att.uploadedAt}
+              {/* SCROLLABLE BODY */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-4 no-scrollbar bg-slate-50/50 dark:bg-slate-950/40">
+                
+                {/* ─────────────────────────────────────────────────────────── */}
+                {/* STEP 1: PAY FEE (SCREENSHOT 2) */}
+                {/* ─────────────────────────────────────────────────────────── */}
+                {collectStep === 'PAY_FEE' && (
+                  <>
+                    {/* Student Profile Card */}
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-full bg-teal-100 dark:bg-teal-900/60 text-[#0f766e] dark:text-teal-300 flex items-center justify-center font-black text-sm shrink-0">
+                        <User className="w-6 h-6 text-teal-700 dark:text-teal-300" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-base font-black text-slate-900 dark:text-white truncate">
+                            {selectedStudent.name}
+                          </h4>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-black flex items-center gap-1">
+                            <Check className="w-3 h-3 stroke-[3]" /> Active
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/50 text-[#0f766e] dark:text-teal-300 border border-teal-200 dark:border-teal-800/60">
+                            Class {selectedStudent.class}{selectedStudent.section ? ` - ${selectedStudent.section}` : ''}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            Roll: {selectedStudent.rollNo || '01'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/60">
+                            Adm: {selectedStudent.admissionNo || 'A101'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Hero Card (Deep Teal Gradient) */}
+                    <div className="bg-gradient-to-br from-[#0f766e] via-[#0d6b63] to-[#084d47] text-white rounded-3xl p-5 shadow-lg relative overflow-hidden">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] uppercase tracking-wider text-teal-100 font-black">
+                          TOTAL OUTSTANDING DUE
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-rose-500/90 text-white text-[10px] font-black flex items-center gap-1 shadow-xs">
+                          <Clock className="w-3 h-3" />
+                          <span>Overdue: {collectModalMonth.dueDate || '15-May-2026'}</span>
+                        </span>
+                      </div>
+
+                      <div className="text-4xl font-black mt-2 tracking-tight">
+                        ₹ {collectModalMonth.pendingAmount.toLocaleString('en-IN')}
+                      </div>
+
+                      <div className="mt-4 bg-teal-950/40 border border-teal-500/30 rounded-2xl p-2.5 grid grid-cols-3 divide-x divide-teal-600/40 text-center">
+                        <div className="px-1">
+                          <span className="text-[10px] text-teal-200/80 block font-medium">Months Due</span>
+                          <strong className="text-xs font-black block mt-0.5">1 Month</strong>
+                        </div>
+                        <div className="px-1">
+                          <span className="text-[10px] text-teal-200/80 block font-medium">Total Fees</span>
+                          <strong className="text-xs font-black block mt-0.5">{collectModalMonth.heads.length} Items</strong>
+                        </div>
+                        <div className="px-1">
+                          <span className="text-[10px] text-teal-200/80 block font-medium">Fine Included</span>
+                          <strong className="text-xs font-black block mt-0.5">₹0</strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Select All Dues row */}
+                    <div className="flex items-center justify-between px-1">
+                      <div className="flex items-center gap-2">
+                        <div className="w-5 h-5 rounded-full border-2 border-[#0f766e] bg-teal-50 dark:bg-teal-950 flex items-center justify-center text-[#0f766e]">
+                          <div className="w-2.5 h-2.5 rounded-full bg-[#0f766e]" />
+                        </div>
+                        <span className="text-xs font-black text-slate-800 dark:text-slate-100">
+                          Select All Dues
+                        </span>
+                      </div>
+                      <span className="text-[11px] italic text-slate-400 font-medium">
+                        Select fees below to pay
+                      </span>
+                    </div>
+
+                    {/* Monthly Fee Structure */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between px-1">
+                        <h5 className="text-sm font-black text-slate-900 dark:text-white">
+                          Monthly Fee Structure
+                        </h5>
+                        <span className="px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 text-[#0f766e] dark:text-teal-300 text-[10px] font-black border border-teal-200 dark:border-teal-800">
+                          1 Month
+                        </span>
+                      </div>
+
+                      {/* Month Card */}
+                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-[#0f766e] shrink-0">
+                              <Calendar className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <h6 className="text-sm font-black text-slate-900 dark:text-white">
+                                {collectModalMonth.monthName}
+                              </h6>
+                              <span className="text-[11px] text-rose-500 font-bold flex items-center gap-1 mt-0.5">
+                                <Clock className="w-3 h-3" /> Overdue: {collectModalMonth.dueDate || '15-May-2026'}
                               </span>
                             </div>
                           </div>
+
+                          <div className="text-right">
+                            <div className="text-base font-black text-rose-600 dark:text-rose-400">
+                              ₹{collectModalMonth.pendingAmount.toLocaleString('en-IN')}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setMonthExpanded(!monthExpanded)}
+                              className="text-[11px] font-black text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer mt-0.5"
+                            >
+                              {monthExpanded ? 'Hide ∧' : 'Show ∨'}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
+                          <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                            {collectModalMonth.monthName} Fees
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950 text-[#0f766e] dark:text-teal-300 text-[10px] font-black">
+                            {collectModalMonth.heads.length}/{collectModalMonth.heads.length}
+                          </span>
+                        </div>
+
+                        {monthExpanded && (
+                          <div className="space-y-2 pt-2 border-t border-dashed border-slate-200 dark:border-slate-800">
+                            <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 block">
+                              FEE BREAKDOWN
+                            </span>
+                            <div className="space-y-1.5">
+                              {collectModalMonth.heads.map((h, i) => (
+                                <div
+                                  key={i}
+                                  className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2.5 flex items-center justify-between border border-slate-100 dark:border-slate-800"
+                                >
+                                  <div className="flex items-center gap-2.5">
+                                    <div className="w-8 h-8 rounded-lg bg-teal-100/60 dark:bg-teal-950/60 flex items-center justify-center shrink-0">
+                                      {renderHeadIcon(h.headName)}
+                                    </div>
+                                    <div>
+                                      <span className="text-xs font-black text-slate-800 dark:text-slate-200 block">
+                                        {h.headName}
+                                      </span>
+                                      {h.discount > 0 && (
+                                        <span className="text-[10px] text-emerald-600 font-bold">
+                                          Discount: -₹{h.discount}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <span className="text-xs font-black text-rose-600 dark:text-rose-400">
+                                    ₹{h.net.toLocaleString('en-IN')}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Sticky Bottom Floating Bar */}
+                    <div className="sticky bottom-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-3 pb-1 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                      <div className="text-center">
+                        <span className="text-[10px] text-slate-400 font-black uppercase tracking-wider block">
+                          Total Payable
+                        </span>
+                        <span className="text-2xl font-black text-slate-900 dark:text-white">
+                          ₹{(parseFloat(collectAmount) || collectModalMonth.pendingAmount).toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setCollectStep('SUMMARY')}
+                        className="w-full py-3.5 rounded-2xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99] cursor-pointer"
+                      >
+                        <span>Proceed To Pay</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {/* ─────────────────────────────────────────────────────────── */}
+                {/* STEP 2: FEE PAYMENT SUMMARY (SCREENSHOT 3) */}
+                {/* ─────────────────────────────────────────────────────────── */}
+                {collectStep === 'SUMMARY' && (
+                  <>
+                    {/* Hero Card */}
+                    <div className="bg-gradient-to-br from-[#0f766e] via-[#0d6b63] to-[#084d47] text-white rounded-3xl p-5 shadow-lg relative overflow-hidden">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] uppercase tracking-wider text-teal-100 font-black">
+                          TOTAL PAYABLE AMOUNT
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-teal-950/50 border border-teal-500/40 text-teal-100 text-[10px] font-bold">
+                          {selectedStudent.name} &bull; Class {selectedStudent.class}
+                        </span>
+                      </div>
+
+                      <div className="text-4xl font-black mt-2 tracking-tight">
+                        ₹ {(parseFloat(collectAmount) || collectModalMonth.pendingAmount).toLocaleString('en-IN')}
+                      </div>
+
+                      <div className="mt-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-950/40 border border-teal-500/30 text-[11px] font-bold text-teal-100">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Selected {collectModalMonth.heads.length} fee items across {collectModalMonth.monthName}</span>
+                      </div>
+                    </div>
+
+                    {/* Fee Breakdown */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between px-1">
+                        <h5 className="text-sm font-black text-slate-900 dark:text-white">
+                          Fee Breakdown
+                        </h5>
+                        <span className="px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 text-[#0f766e] dark:text-teal-300 text-[10px] font-black border border-teal-200 dark:border-teal-800">
+                          {collectModalMonth.heads.length} Items
+                        </span>
+                      </div>
+
+                      <div className="space-y-2">
+                        {collectModalMonth.heads.map((h, i) => (
+                          <div
+                            key={i}
+                            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 flex items-center justify-between shadow-xs"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center shrink-0">
+                                {renderHeadIcon(h.headName)}
+                              </div>
+                              <div>
+                                <h6 className="text-sm font-black text-slate-800 dark:text-slate-100">
+                                  {h.headName}
+                                </h6>
+                                <span className="text-[11px] text-slate-400 font-semibold block mt-0.5">
+                                  {collectModalMonth.monthName}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <span className="text-sm font-black text-rose-600 dark:text-rose-400">
+                                ₹{h.net.toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="space-y-2.5 pt-2">
+                      {/* Button 1: Pay via Payment Gateway */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCollectPaymentMethod('Payment Gateway')
+                          setCollectStep('GATEWAY')
+                        }}
+                        className="w-full py-3.5 rounded-2xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.99] cursor-pointer"
+                      >
+                        <CreditCard className="w-4 h-4" />
+                        <span>Pay via Payment Gateway (Instant)</span>
+                        <ArrowRight className="w-4 h-4 ml-auto" />
+                      </button>
+
+                      {/* Button 2: Online Manual Payment / QR */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCollectPaymentMethod('UPI')
+                          setCollectStep('ONLINE_MANUAL')
+                        }}
+                        className="w-full py-3.5 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#0f766e] text-[#0f766e] dark:text-teal-400 hover:bg-teal-50/50 dark:hover:bg-teal-950/30 font-black text-sm flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.99] cursor-pointer"
+                      >
+                        <QrCode className="w-4 h-4" />
+                        <span>Online Manual Payment / QR</span>
+                      </button>
+
+                      {/* Button 3: Cash Payment (Counter Desk) */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCollectPaymentMethod('Cash')
+                          setCollectStep('CASH_COUNTER')
+                        }}
+                        className="w-full py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                      >
+                        <Coins className="w-4 h-4 text-amber-600" />
+                        <span>Cash Payment (Counter Desk) &rarr;</span>
+                      </button>
+
+                      {/* Trust badge */}
+                      <div className="pt-2 text-center flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-400">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                        <span>100% Safe &amp; Secure Payment Gateway</span>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* ─────────────────────────────────────────────────────────── */}
+                {/* STEP 3: ONLINE MANUAL PAY (SCREENSHOTS 4, 5, 6) */}
+                {/* ─────────────────────────────────────────────────────────── */}
+                {collectStep === 'ONLINE_MANUAL' && (
+                  <>
+                    {/* Top Wallet Card */}
+                    <div className="bg-teal-50/80 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800/60 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
+                      <div className="w-12 h-12 rounded-xl bg-teal-100 dark:bg-teal-900/60 flex items-center justify-center text-[#0f766e] dark:text-teal-300 shrink-0">
+                        <Wallet className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+                          Total Amount
+                        </span>
+                        <div className="text-2xl font-black text-[#0f766e] dark:text-teal-300">
+                          ₹{(parseFloat(collectAmount) || collectModalMonth.pendingAmount).toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bank Name Selector */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black text-slate-700 dark:text-slate-200 block px-1">
+                        Bank Name
+                      </label>
+                      <div className="relative">
+                        <Landmark className="w-4 h-4 text-teal-600 absolute left-3.5 top-3 pointer-events-none" />
+                        <select
+                          value={selectedDirectBankId || activeBank.id}
+                          onChange={e => setSelectedDirectBankId(e.target.value)}
+                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500 cursor-pointer shadow-xs"
+                        >
+                          {availableBanks.length > 0 ? (
+                            availableBanks.map(b => (
+                              <option key={b.id} value={b.id}>
+                                {b.bankName} - A/C: {b.accountNo}
+                              </option>
+                            ))
+                          ) : (
+                            <>
+                              <option value="bank-1">State Bank of India - A/C: 0341101990</option>
+                              <option value="bank-2">HDFC Bank Ltd - A/C: 50100492817263</option>
+                              <option value="bank-3">ICICI Bank Ltd - A/C: 104928172635</option>
+                              <option value="bank-4">Punjab National Bank - A/C: 0928000100281</option>
+                            </>
+                          )}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* 3 Channel Tabs */}
+                    <div className="grid grid-cols-3 gap-2 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-2xl">
+                      {(['QR', 'BANK', 'UPI'] as const).map(tab => (
+                        <button
+                          key={tab}
+                          type="button"
+                          onClick={() => setManualTab(tab)}
+                          className={`py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                            manualTab === tab
+                              ? 'bg-[#0f766e] text-white shadow-xs'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                          }`}
+                        >
+                          {tab === 'QR' ? 'QR CODE' : tab === 'BANK' ? 'BANK ACCOUNT' : 'UPI'}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Tab 1: QR CODE */}
+                    {manualTab === 'QR' && (
+                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 text-center space-y-3.5 shadow-xs animate-in fade-in duration-150">
+                        <h6 className="text-sm font-black text-slate-900 dark:text-white">
+                          Scan &amp; Pay QR Code
+                        </h6>
+                        
+                        <div className="w-56 h-56 mx-auto bg-white p-3 rounded-2xl border-2 border-slate-100 dark:border-slate-800 shadow-md flex items-center justify-center">
+                          <img
+                            src={qrCodeUrl}
+                            alt="UPI QR Code"
+                            className="w-full h-full object-contain"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none'
+                            }}
+                          />
+                        </div>
+
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          Scan using GPay, PhonePe, Paytm or any UPI App
+                        </p>
+
+                        <div className="flex items-center justify-center gap-2 pt-1">
                           <button
                             type="button"
-                            onClick={() => handleRemoveAttachment(att.id)}
-                            className="text-slate-400 hover:text-rose-500 cursor-pointer p-1 shrink-0"
-                            title="Remove file"
+                            onClick={() => handleCopyFieldValue(activeBank.upiId || 'academysetu@okbic', 'UPI ID')}
+                            className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            <Copy className="w-3.5 h-3.5 text-teal-600" />
+                            <span>UPI: {activeBank.upiId || 'academysetu@okbic'}</span>
                           </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Tab 2: BANK ACCOUNT */}
+                    {manualTab === 'BANK' && (
+                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3.5 shadow-xs animate-in fade-in duration-150">
+                        <h6 className="text-sm font-black text-slate-900 dark:text-white">
+                          Bank Account Details
+                        </h6>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          {/* Account No */}
+                          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                            <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                              Account No.
+                            </span>
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-black font-mono text-slate-800 dark:text-slate-100">
+                                {activeBank.accountNo}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyFieldValue(activeBank.accountNo, 'Account No')}
+                                className="p-1 text-teal-600 hover:text-teal-700 cursor-pointer"
+                                title="Copy Account No"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* IFSC Code */}
+                          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                            <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                              IFSC Code
+                            </span>
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-black font-mono text-slate-800 dark:text-slate-100">
+                                {activeBank.ifscCode}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyFieldValue(activeBank.ifscCode, 'IFSC Code')}
+                                className="p-1 text-teal-600 hover:text-teal-700 cursor-pointer"
+                                title="Copy IFSC"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Account Holder Name */}
+                        <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                          <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                            Account Holder Name
+                          </span>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-black text-slate-800 dark:text-slate-100">
+                              {activeBank.accountHolderName || 'Desklyn Education Academy'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyFieldValue(activeBank.accountHolderName || 'Desklyn Education Academy', 'Account Holder Name')}
+                              className="p-1 text-teal-600 hover:text-teal-700 cursor-pointer"
+                              title="Copy Holder Name"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Bank Name */}
+                        <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                          <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                            Bank Name
+                          </span>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-black text-slate-800 dark:text-slate-100">
+                              {activeBank.bankName}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyFieldValue(activeBank.bankName, 'Bank Name')}
+                              className="p-1 text-teal-600 hover:text-teal-700 cursor-pointer"
+                              title="Copy Bank Name"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Tab 3: UPI */}
+                    {manualTab === 'UPI' && (
+                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3.5 shadow-xs animate-in fade-in duration-150">
+                        <h6 className="text-sm font-black text-slate-900 dark:text-white">
+                          UPI Payment Details
+                        </h6>
+
+                        {/* UPI ID */}
+                        <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                          <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                            UPI ID
+                          </span>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-black font-mono text-teal-700 dark:text-teal-300">
+                              {activeBank.upiId || 'academysetu@okbic'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyFieldValue(activeBank.upiId || 'academysetu@okbic', 'UPI ID')}
+                              className="p-1 text-teal-600 hover:text-teal-700 cursor-pointer"
+                              title="Copy UPI ID"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Banking Name */}
+                        <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                          <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                            Banking Name
+                          </span>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-black text-slate-800 dark:text-slate-100">
+                              {activeBank.accountHolderName || 'Desklyn Education Academy'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyFieldValue(activeBank.accountHolderName || 'Desklyn Education Academy', 'Banking Name')}
+                              className="p-1 text-teal-600 hover:text-teal-700 cursor-pointer"
+                              title="Copy Banking Name"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Verified Badge */}
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                          <span>Verified for Instant Payment Transfer</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Bottom Button: Attach Screenshot */}
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setCollectStep('ATTACH_SCREENSHOT')}
+                        className="w-full py-3.5 rounded-2xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99] cursor-pointer"
+                      >
+                        <FileText className="w-4 h-4" />
+                        <span>Attach Screenshot</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {/* ─────────────────────────────────────────────────────────── */}
+                {/* STEP 4: ATTACH SCREENSHOT (SCREENSHOT 7) */}
+                {/* ─────────────────────────────────────────────────────────── */}
+                {collectStep === 'ATTACH_SCREENSHOT' && (
+                  <>
+                    {/* Top Wallet Card */}
+                    <div className="bg-teal-50/80 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800/60 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
+                      <div className="w-12 h-12 rounded-xl bg-teal-100 dark:bg-teal-900/60 flex items-center justify-center text-[#0f766e] dark:text-teal-300 shrink-0">
+                        <Wallet className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+                          Total Amount
+                        </span>
+                        <div className="text-2xl font-black text-[#0f766e] dark:text-teal-300">
+                          ₹{effectiveAmount.toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Multiple Payment Details / Screenshot Cards */}
+                    <div className="space-y-4">
+                      {paymentEntries.map((entry, idx) => (
+                        <div
+                          key={entry.id}
+                          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3.5 shadow-xs relative"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="w-5 h-5 rounded-full bg-teal-100 dark:bg-teal-900 text-[#0f766e] dark:text-teal-300 font-black text-xs flex items-center justify-center">
+                                {idx + 1}
+                              </span>
+                              <h6 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                                Payment Details {idx + 1}
+                              </h6>
+                            </div>
+
+                            {paymentEntries.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemovePaymentEntry(entry.id)}
+                                className="px-2 py-1 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                                title="Remove this payment entry"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Remove</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Amount Paid */}
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                                Amount Paid
+                              </label>
+                              {paymentEntries.length > 1 && (
+                                <span className="text-[10px] text-teal-600 font-bold">
+                                  Screenshot {idx + 1} share
+                                </span>
+                              )}
+                            </div>
+                            <div className="relative">
+                              <span className="absolute left-3.5 top-2.5 text-teal-600 font-black text-sm">
+                                ₹
+                              </span>
+                              <input
+                                type="number"
+                                value={entry.amount}
+                                onChange={e => handleUpdatePaymentEntry(entry.id, 'amount', e.target.value)}
+                                placeholder="Enter Paid Amount (e.g. 10000)"
+                                className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-teal-500"
+                              />
+                            </div>
+
+                            {/* Quick Presets for entry 1 */}
+                            {idx === 0 && (
+                              <div className="flex items-center gap-2 pt-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdatePaymentEntry(entry.id, 'amount', String(collectModalMonth.pendingAmount))}
+                                  className="px-2.5 py-1 rounded-lg bg-teal-50 text-[#0f766e] font-bold text-[10px] border border-teal-200 hover:bg-teal-100 cursor-pointer"
+                                >
+                                  Full Pending: ₹{collectModalMonth.pendingAmount.toLocaleString('en-IN')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdatePaymentEntry(entry.id, 'amount', String(Math.round(collectModalMonth.pendingAmount / 2)))}
+                                  className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold text-[10px] border border-slate-200 hover:bg-slate-200 cursor-pointer"
+                                >
+                                  50%: ₹{Math.round(collectModalMonth.pendingAmount / 2).toLocaleString('en-IN')}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Attach Screenshot / Receipt */}
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-bold text-slate-600 dark:text-slate-300 block">
+                              Attach Screenshot / Receipt
+                            </label>
+
+                            <input
+                              id={`entry-file-${entry.id}`}
+                              type="file"
+                              accept="image/*,application/pdf"
+                              onChange={e => handleEntryFileUpload(entry.id, e)}
+                              className="hidden"
+                            />
+
+                            {!entry.attachment ? (
+                              <label
+                                htmlFor={`entry-file-${entry.id}`}
+                                className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 flex items-center justify-between cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-750 transition-colors"
+                              >
+                                <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                                  <Upload className="w-4 h-4 text-teal-600" />
+                                  <span className="text-xs font-bold">
+                                    Choose Screenshot / Receipt
+                                  </span>
+                                </div>
+                                <span className="px-3 py-1 rounded-lg bg-[#0f766e] text-white text-xs font-black shadow-xs">
+                                  Browse
+                                </span>
+                              </label>
+                            ) : (
+                              <div className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  {entry.previewUrl ? (
+                                    <img
+                                      src={entry.previewUrl}
+                                      alt="Screenshot"
+                                      className="w-10 h-10 object-cover rounded-lg border border-teal-300 shrink-0"
+                                    />
+                                  ) : (
+                                    <Paperclip className="w-4 h-4 text-teal-600 shrink-0" />
+                                  )}
+                                  <div className="min-w-0 truncate">
+                                    <span className="font-bold text-xs text-slate-800 dark:text-slate-100 block truncate">
+                                      {entry.attachment.name}
+                                    </span>
+                                    <span className="text-[10px] text-teal-700 dark:text-teal-300 font-semibold block">
+                                      {entry.attachment.size} &bull; Uploaded
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveEntryAttachment(entry.id)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors shrink-0"
+                                  title="Remove file"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Transaction Ref & Notes */}
+                          <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                            <div>
+                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                                TRANSACTION UTR / REFERENCE ID
+                              </span>
+                              <input
+                                type="text"
+                                value={entry.txnId}
+                                onChange={e => handleUpdatePaymentEntry(entry.id, 'txnId', e.target.value)}
+                                placeholder="e.g. UTR-0192837482"
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500"
+                              />
+                            </div>
+                            <div>
+                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                                PAYMENT REMARKS
+                              </span>
+                              <input
+                                type="text"
+                                value={entry.remarks || ''}
+                                onChange={e => handleUpdatePaymentEntry(entry.id, 'remarks', e.target.value)}
+                                placeholder="e.g. Tuition fee online transfer"
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500"
+                              />
+                            </div>
+                          </div>
                         </div>
                       ))}
                     </div>
+
+                    {/* + Add Another Screenshot & Transaction Detail button */}
+                    <button
+                      type="button"
+                      onClick={handleAddPaymentEntry}
+                      className="w-full py-3 rounded-2xl border-2 border-dashed border-[#0f766e] text-[#0f766e] dark:text-teal-400 bg-teal-50/50 dark:bg-teal-950/30 hover:bg-teal-100/60 font-black text-xs flex items-center justify-center gap-2 cursor-pointer transition-all shadow-xs active:scale-[0.99]"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>+ Add Another Screenshot &amp; Transaction Detail</span>
+                    </button>
+
+                    {/* Summary Card */}
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2 shadow-xs">
+                      <div className="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-400">
+                        <span>Total Due Amount</span>
+                        <span className="text-slate-900 dark:text-white font-black">
+                          ₹{totalDueAmount.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+
+                      <div className="border-t border-slate-100 dark:border-slate-800 pt-2 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs font-bold text-emerald-600">
+                          <span className="flex items-center gap-1">↓ Paid Amount</span>
+                          <span className="font-black">
+                            ₹{totalPaidCalculated.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-xs font-bold text-rose-600">
+                          <span className="flex items-center gap-1">📋 Remaining Due</span>
+                          <span className="font-black">
+                            ₹{remainingDueCalculated.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Submit Button */}
+                    <button
+                      type="button"
+                      onClick={handleConfirmSingleCollection}
+                      className="w-full py-3.5 rounded-2xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-base flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99] cursor-pointer"
+                    >
+                      <span>Submit</span>
+                    </button>
+                  </>
+                )}
+
+                {/* ─────────────────────────────────────────────────────────── */}
+                {/* STEP: CASH COUNTER DESK */}
+                {/* ─────────────────────────────────────────────────────────── */}
+                {collectStep === 'CASH_COUNTER' && (
+                  <>
+                    <div className="bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
+                      <div className="w-12 h-12 rounded-xl bg-amber-100 dark:bg-amber-900/60 flex items-center justify-center text-amber-700 dark:text-amber-300 shrink-0">
+                        <Coins className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+                          Cash In Hand / Counter Desk
+                        </span>
+                        <div className="text-2xl font-black text-amber-700 dark:text-amber-300">
+                          ₹{(parseFloat(collectAmount) || collectModalMonth.pendingAmount).toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3.5 shadow-xs">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-black text-slate-800 dark:text-slate-200">
+                          Select Counter Cash Receiver *
+                        </label>
+                        <span className="text-[10px] font-bold text-amber-700 bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-200">
+                          Routes to Verifier
+                        </span>
+                      </div>
+
+                      <select
+                        value={selectedReceiverName}
+                        onChange={e => setSelectedReceiverName(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-amber-500 cursor-pointer shadow-xs"
+                      >
+                        {activeReceivers.length > 0 ? (
+                          activeReceivers.map(r => (
+                            <option key={r.id} value={r.receiverName}>
+                              {r.receiverName} ({r.receiverRole}) - Deposit: {r.bankName}
+                            </option>
+                          ))
+                        ) : (
+                          <>
+                            <option value="Aman Kuar">Aman Kuar (Senior Accountant) - Deposit: HDFC Bank Ltd</option>
+                            <option value="SK Verma">SK Verma (Chief Cashier) - Deposit: State Bank of India</option>
+                          </>
+                        )}
+                      </select>
+
+                      <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                        <Landmark className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <span>
+                          Cash will be credited to <strong>{selectedReceiverName || 'Aman Kuar'}</strong> and automatically queued for verification and deposit into <strong>{activeReceivers.find(r => r.receiverName === selectedReceiverName)?.bankName || 'HDFC Bank Ltd'}</strong>.
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block">
+                          Cash Amount Received (₹)
+                        </label>
+                        <input
+                          type="number"
+                          value={collectAmount}
+                          onChange={e => setCollectAmount(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block">
+                          Payment Remarks
+                        </label>
+                        <input
+                          type="text"
+                          value={collectRemarks}
+                          onChange={e => setCollectRemarks(e.target.value)}
+                          placeholder="e.g. Counter cash paid by guardian"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleConfirmSingleCollection}
+                      className="w-full py-3.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99] cursor-pointer"
+                    >
+                      <Coins className="w-4 h-4" />
+                      <span>Submit Cash Collection</span>
+                    </button>
+                  </>
+                )}
+
+                {/* ─────────────────────────────────────────────────────────── */}
+                {/* STEP: GATEWAY SIMULATION */}
+                {/* ─────────────────────────────────────────────────────────── */}
+                {collectStep === 'GATEWAY' && (
+                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 text-center space-y-4 shadow-xs">
+                    <div className="w-14 h-14 mx-auto rounded-2xl bg-teal-50 dark:bg-teal-950 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-[#0f766e]">
+                      <CreditCard className="w-7 h-7" />
+                    </div>
+
+                    <div>
+                      <h5 className="text-base font-black text-slate-900 dark:text-white">
+                        Instant Payment Gateway
+                      </h5>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        Cards, NetBanking, Instant UPI &bull; 256-bit SSL Secure
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-800 text-xs space-y-1 text-left">
+                      <div className="flex justify-between font-bold text-slate-600 dark:text-slate-300">
+                        <span>Student:</span>
+                        <span className="text-slate-900 dark:text-white">{selectedStudent.name}</span>
+                      </div>
+                      <div className="flex justify-between font-bold text-slate-600 dark:text-slate-300">
+                        <span>Month:</span>
+                        <span className="text-slate-900 dark:text-white">{collectModalMonth.monthName}</span>
+                      </div>
+                      <div className="flex justify-between font-black text-[#0f766e] text-sm pt-1 border-t border-slate-200 dark:border-slate-700">
+                        <span>Payable Amount:</span>
+                        <span>₹{(parseFloat(collectAmount) || collectModalMonth.pendingAmount).toLocaleString('en-IN')}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleConfirmSingleCollection}
+                      className="w-full py-3.5 rounded-2xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99] cursor-pointer"
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>Pay ₹{(parseFloat(collectAmount) || collectModalMonth.pendingAmount).toLocaleString('en-IN')} Instantly</span>
+                    </button>
                   </div>
                 )}
+
               </div>
 
             </div>
-
-            {/* FIXED FOOTER */}
-            <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-end gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setCollectModalMonth(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmSingleCollection}
-                className="px-5 py-2.5 rounded-xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-xs flex items-center gap-2 shadow-md transition-all cursor-pointer"
-              >
-                <Send className="w-4 h-4" />
-                <span>Submit Payment Request</span>
-              </button>
-            </div>
-
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {/* ========================================================================= */}
       {/* ── MODAL 2: MULTI-MONTH CONSOLIDATED COLLECTION MODAL ── */}
@@ -3219,10 +4172,75 @@ export default function FeeCollectionPage() {
 }
 
 // =========================================================================
-// ── ITEMIZED FEE BREAKDOWN & PRINTABLE RECEIPT MODAL ──
+// ── ITEMIZED FEE BREAKDOWN & OFFICIAL PRINTABLE RECEIPT MODAL ──
+// Uses the active template and branding from Fee Receipt Design
 // =========================================================================
 
+function numberToWords(num: number): string {
+  if (!num || num <= 0) return 'Zero Rupees Only'
+  const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen']
+  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
+  
+  const inWords = (n: number): string => {
+    if (n < 20) return a[n]
+    if (n < 100) return b[Math.floor(n / 10)] + (n % 10 !== 0 ? ' ' + a[n % 10] : '')
+    if (n < 1000) return a[Math.floor(n / 100)] + ' Hundred' + (n % 100 !== 0 ? ' and ' + inWords(n % 100) : '')
+    if (n < 100000) return inWords(Math.floor(n / 1000)) + ' Thousand' + (n % 1000 !== 0 ? ' ' + inWords(n % 1000) : '')
+    if (n < 10000000) return inWords(Math.floor(n / 100000)) + ' Lakh' + (n % 100000 !== 0 ? ' ' + inWords(n % 100000) : '')
+    return inWords(Math.floor(n / 10000000)) + ' Crore' + (n % 10000000 !== 0 ? ' ' + inWords(n % 10000000) : '')
+  }
+  return inWords(Math.round(num)).trim() + ' Rupees Only'
+}
+
 export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; onClose: () => void }) {
+  const [selectedTemplateId, setSelectedTemplateId] = useState<number>(1)
+  const [invoiceConfig, setInvoiceConfig] = useState<any>(null)
+
+  useEffect(() => {
+    try {
+      const savedConfig = localStorage.getItem('school_fee_invoice_design_config')
+      if (savedConfig) {
+        const parsed = JSON.parse(savedConfig)
+        setInvoiceConfig(parsed)
+        if (parsed.templateId) setSelectedTemplateId(parsed.templateId)
+      }
+      const savedTid = localStorage.getItem('school_fee_invoice_template_id')
+      if (savedTid) {
+        const tid = parseInt(savedTid, 10)
+        if (!isNaN(tid)) setSelectedTemplateId(tid)
+      }
+    } catch (e) {}
+  }, [])
+
+  const cfg = {
+    templateId: selectedTemplateId,
+    schoolName: invoiceConfig?.schoolName || 'Cosmopolitan International Academy',
+    tagline: invoiceConfig?.tagline || 'Excellence in Education & Character Building',
+    address: invoiceConfig?.address || 'Knowledge Park, Institutional Enclave, Sector 62, New Delhi - 110001',
+    affiliation: invoiceConfig?.affiliation || 'Affiliated to CBSE Board • Affiliation No: 2130892 • School Code: 84920',
+    phone: invoiceConfig?.phone || '+91 11 2894 5821 / +91 98765 43210',
+    email: invoiceConfig?.email || 'accounts@cosmopolitan.edu.in',
+    website: invoiceConfig?.website || 'www.cosmopolitan.edu.in',
+    logoUrl: invoiceConfig?.logoUrl || '',
+    receiptTitle: invoiceConfig?.receiptTitle || 'STUDENT FEE RECEIPT',
+    receiptPrefix: invoiceConfig?.receiptPrefix || 'REC-2026-',
+    session: invoiceConfig?.session || '2026-27',
+    currency: invoiceConfig?.currency || '₹',
+    accentColor: invoiceConfig?.accentColor || '#0f766e',
+    watermarkEnabled: invoiceConfig?.watermarkEnabled !== false,
+    watermarkText: invoiceConfig?.watermarkText || 'PAID',
+    showQrCode: invoiceConfig?.showQrCode !== false,
+    showBarcode: invoiceConfig?.showBarcode !== false,
+    signatory1: invoiceConfig?.signatory1 || 'Authorized Cashier / Accountant',
+    signature1Url: invoiceConfig?.signature1Url || '',
+    signatory2: invoiceConfig?.signatory2 || 'Principal / Bursar',
+    signature2Url: invoiceConfig?.signature2Url || '',
+    stampUrl: invoiceConfig?.stampUrl || '',
+    showStamp: invoiceConfig?.showStamp !== false,
+    termsAndConditions: invoiceConfig?.termsAndConditions || '1. Fees once paid are non-refundable.\n2. Please preserve this receipt for future administrative reference.\n3. Dishonored cheques/reversals are subject to a ₹500 penalty.',
+    footerNote: invoiceConfig?.footerNote || 'This is a computer-generated fee receipt and does not require a physical signature if verified digitally.'
+  }
+
   const parseNum = (val: any): number => {
     if (!val) return 0
     const str = String(val).replace(/[^0-9.]/g, '')
@@ -3331,125 +4349,151 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
     promoTag?: string
   }
 
-  const items: ReceiptItem[] = []
+  let items: ReceiptItem[] = []
   const appliedPromos: string[] = []
 
-  // Class Fee
-  if (resolvedClassFee > 0) {
-    const promo = fullStudent.classFeePromo || fullStudent.classPromo
-    const { discount, tag, promoCode } = calcPromoDiscount(resolvedClassFee, promo)
-    if (promoCode) appliedPromos.push(promoCode)
-    const net = Math.max(0, resolvedClassFee - discount)
-    items.push({
-      name: 'Class / Tuition Fee',
-      details: fullStudent.isRteStudent === 'Yes' ? 'RTE 25% quota - waived' : `Monthly academic class tuition (${record.class})`,
-      grossAmt: resolvedClassFee,
-      discountAmt: discount,
-      netAmt: net,
-      promoCode,
-      promoTag: tag
-    })
+  // If specific month heads exist on record, use them
+  if (Array.isArray((record as any).heads) && (record as any).heads.length > 0) {
+    items = (record as any).heads.map((h: any) => ({
+      name: h.headName || h.name || 'Fee Item',
+      details: h.details || 'Applicable month fee head',
+      grossAmt: parseNum(h.gross || h.amount || 0),
+      discountAmt: parseNum(h.discount || 0),
+      netAmt: parseNum(h.net || (parseNum(h.gross || h.amount || 0) - parseNum(h.discount || 0))),
+      promoCode: h.promoCode,
+      promoTag: h.promoCode ? `${h.promoCode} applied` : undefined
+    }))
+  } else {
+    // Class Fee
+    if (resolvedClassFee > 0) {
+      const promo = fullStudent.classFeePromo || fullStudent.classPromo
+      const { discount, tag, promoCode } = calcPromoDiscount(resolvedClassFee, promo)
+      if (promoCode) appliedPromos.push(promoCode)
+      const net = Math.max(0, resolvedClassFee - discount)
+      items.push({
+        name: 'Class / Tuition Fee',
+        details: fullStudent.isRteStudent === 'Yes' ? 'RTE 25% quota - waived' : `Monthly academic class tuition (${record.class})`,
+        grossAmt: resolvedClassFee,
+        discountAmt: discount,
+        netAmt: net,
+        promoCode,
+        promoTag: tag
+      })
+    }
+
+    // Registration Fee
+    const regNum = parseNum(record.reg || fullStudent.regFee || fullStudent.reg)
+    if (regNum > 0) {
+      const promo = fullStudent.regFeePromo || fullStudent.regPromo
+      const { discount, tag, promoCode } = calcPromoDiscount(regNum, promo)
+      if (promoCode) appliedPromos.push(promoCode)
+      const net = Math.max(0, regNum - discount)
+      items.push({
+        name: 'Registration Fee',
+        details: 'One-time registration & enrolment charges',
+        grossAmt: regNum,
+        discountAmt: discount,
+        netAmt: net,
+        promoCode,
+        promoTag: tag
+      })
+    }
+
+    // Admission Fee
+    const admNum = parseNum(record.adm || fullStudent.admFee || fullStudent.adm)
+    if (admNum > 0) {
+      const promo = fullStudent.admFeePromo || fullStudent.admPromo
+      const { discount, tag, promoCode } = calcPromoDiscount(admNum, promo)
+      if (promoCode) appliedPromos.push(promoCode)
+      const net = Math.max(0, admNum - discount)
+      items.push({
+        name: 'Admission Fee',
+        details: 'Standard admission fee',
+        grossAmt: admNum,
+        discountAmt: discount,
+        netAmt: net,
+        promoCode,
+        promoTag: tag
+      })
+    }
+
+    // Transportation Fee
+    const transNum = parseNum(record.trans || fullStudent.transFee || fullStudent.trans)
+    if (transNum > 0) {
+      const promo = fullStudent.transFeePromo || fullStudent.transPromo
+      const { discount, tag, promoCode } = calcPromoDiscount(transNum, promo)
+      if (promoCode) appliedPromos.push(promoCode)
+      const net = Math.max(0, transNum - discount)
+      items.push({
+        name: 'Transportation Fee',
+        details: 'School bus transport',
+        grossAmt: transNum,
+        discountAmt: discount,
+        netAmt: net,
+        promoCode,
+        promoTag: tag
+      })
+    }
+
+    // Library Fee
+    const libNum = parseNum(record.lib || fullStudent.libFee || fullStudent.lib)
+    if (libNum > 0) {
+      items.push({
+        name: 'Library Fee',
+        details: 'Annual library & books access',
+        grossAmt: libNum,
+        discountAmt: 0,
+        netAmt: libNum
+      })
+    }
+
+    // Exam Fee
+    const examNum = parseNum(record.exam || fullStudent.examFee || fullStudent.exam)
+    if (examNum > 0) {
+      items.push({
+        name: 'Exam Fee',
+        details: 'Examinations, test papers & marksheets',
+        grossAmt: examNum,
+        discountAmt: 0,
+        netAmt: examNum
+      })
+    }
+
+    // Hostel Fee
+    const hostelNum = parseNum(record.hostel || fullStudent.hostelFee || fullStudent.hostel)
+    if (hostelNum > 0) {
+      items.push({
+        name: 'Hostel Fee',
+        details: 'Hostel room & mess charges',
+        grossAmt: hostelNum,
+        discountAmt: 0,
+        netAmt: hostelNum
+      })
+    }
+
+    // Extra Fee
+    const extraNum = parseNum(record.extra || fullStudent.extraFee || fullStudent.extra)
+    if (extraNum > 0) {
+      items.push({
+        name: 'Extra Curricular Fee',
+        details: 'Sports, activities & club fees',
+        grossAmt: extraNum,
+        discountAmt: 0,
+        netAmt: extraNum
+      })
+    }
   }
 
-  // Registration Fee
-  const regNum = parseNum(record.reg || fullStudent.regFee || fullStudent.reg)
-  if (regNum > 0) {
-    const promo = fullStudent.regFeePromo || fullStudent.regPromo
-    const { discount, tag, promoCode } = calcPromoDiscount(regNum, promo)
-    if (promoCode) appliedPromos.push(promoCode)
-    const net = Math.max(0, regNum - discount)
+  // Fallback if empty
+  if (items.length === 0) {
+    const fallbackGross = parseNum(record.total) || 2000
+    const fallbackPaid = parseNum(record.paid) || fallbackGross
     items.push({
-      name: 'Registration Fee',
-      details: 'One-time registration & enrolment charges',
-      grossAmt: regNum,
-      discountAmt: discount,
-      netAmt: net,
-      promoCode,
-      promoTag: tag
-    })
-  }
-
-  // Admission Fee
-  const admNum = parseNum(record.adm || fullStudent.admFee || fullStudent.adm)
-  if (admNum > 0) {
-    const promo = fullStudent.admFeePromo || fullStudent.admPromo
-    const { discount, tag, promoCode } = calcPromoDiscount(admNum, promo)
-    if (promoCode) appliedPromos.push(promoCode)
-    const net = Math.max(0, admNum - discount)
-    items.push({
-      name: 'Admission Fee',
-      details: 'Standard admission fee',
-      grossAmt: admNum,
-      discountAmt: discount,
-      netAmt: net,
-      promoCode,
-      promoTag: tag
-    })
-  }
-
-  // Transportation Fee
-  const transNum = parseNum(record.trans || fullStudent.transFee || fullStudent.trans)
-  if (transNum > 0) {
-    const promo = fullStudent.transFeePromo || fullStudent.transPromo
-    const { discount, tag, promoCode } = calcPromoDiscount(transNum, promo)
-    if (promoCode) appliedPromos.push(promoCode)
-    const net = Math.max(0, transNum - discount)
-    items.push({
-      name: 'Transportation Fee',
-      details: 'School bus transport',
-      grossAmt: transNum,
-      discountAmt: discount,
-      netAmt: net,
-      promoCode,
-      promoTag: tag
-    })
-  }
-
-  // Library Fee
-  const libNum = parseNum(record.lib || fullStudent.libFee || fullStudent.lib)
-  if (libNum > 0) {
-    items.push({
-      name: 'Library Fee',
-      details: 'Annual library & books access',
-      grossAmt: libNum,
+      name: 'Monthly Educational Fee',
+      details: 'Curricular tuition and facility fee',
+      grossAmt: fallbackGross,
       discountAmt: 0,
-      netAmt: libNum
-    })
-  }
-
-  // Exam Fee
-  const examNum = parseNum(record.exam || fullStudent.examFee || fullStudent.exam)
-  if (examNum > 0) {
-    items.push({
-      name: 'Exam Fee',
-      details: 'Examinations, test papers & marksheets',
-      grossAmt: examNum,
-      discountAmt: 0,
-      netAmt: examNum
-    })
-  }
-
-  // Hostel Fee
-  const hostelNum = parseNum(record.hostel || fullStudent.hostelFee || fullStudent.hostel)
-  if (hostelNum > 0) {
-    items.push({
-      name: 'Hostel Fee',
-      details: 'Hostel room & mess charges',
-      grossAmt: hostelNum,
-      discountAmt: 0,
-      netAmt: hostelNum
-    })
-  }
-
-  // Extra Fee
-  const extraNum = parseNum(record.extra || fullStudent.extraFee || fullStudent.extra)
-  if (extraNum > 0) {
-    items.push({
-      name: 'Extra Curricular Fee',
-      details: 'Sports, activities & club fees',
-      grossAmt: extraNum,
-      discountAmt: 0,
-      netAmt: extraNum
+      netAmt: fallbackGross
     })
   }
 
@@ -3459,19 +4503,63 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
   const paidNum = parseNum(record.paid) || (record.status === 'Paid' ? totalNet : 0)
   const dueNum = Math.max(0, totalNet - paidNum)
 
+  const studentName = record.name || fullStudent.name || 'Student'
+  const studentClass = record.class || fullStudent.class || 'Class 1'
+  const studentSection = record.section || fullStudent.section || 'A'
+  const studentRoll = record.rollNo || fullStudent.rollNo || fullStudent.roll_no || '01'
+  const studentAdmNo = record.admissionNo || fullStudent.admissionNo || fullStudent.admission_no || 'ADM-2026-001'
+  const fatherName = record.fatherName || fullStudent.fatherName || fullStudent.father_name || fullStudent.guardianName || 'Guardian'
+  const receiptNo = record.receiptNo || `${cfg.receiptPrefix}${Math.floor(10000 + (parseNum(record.id) % 90000 || 84920))}`
+  const paymentDate = record.paymentDate || new Date().toLocaleDateString('en-GB')
+  const paymentMode = record.paymentMode || 'Cash'
+  const txnRef = (record as any).txnId || (record as any).utr || record.receiptNo || 'DEP-VERIFIED'
+  const amountWords = numberToWords(paidNum > 0 ? paidNum : totalNet)
+  const qrData = `upi://pay?pa=school@upi&pn=${encodeURIComponent(cfg.schoolName)}&am=${paidNum || totalNet}&tn=${encodeURIComponent(receiptNo)}`
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrData)}`
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-3xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh] border border-slate-200 dark:border-slate-700">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-200">
+      
+      {/* Print Stylesheet */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        @media print {
+          body * {
+            visibility: hidden !important;
+          }
+          #printable-fee-receipt, #printable-fee-receipt * {
+            visibility: visible !important;
+          }
+          #printable-fee-receipt {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 24px !important;
+            border: none !important;
+            box-shadow: none !important;
+            background: white !important;
+            color: black !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+        }
+      `}} />
+
+      <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-4xl overflow-hidden shadow-2xl flex flex-col max-h-[94vh] border border-slate-200 dark:border-slate-700">
         
-        {/* Header */}
-        <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50/50 dark:bg-slate-900/50">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-teal-600/10 text-[#0f766e] flex items-center justify-center font-bold">
-              <Receipt className="w-5 h-5" />
+        {/* Top Control Bar with Template Switcher */}
+        <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-900/60">
+          
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-teal-600/10 text-[#0f766e] flex items-center justify-center font-bold">
+              <Receipt className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                <span>Student Fee Receipt &mdash; {record.name}</span>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-black text-slate-800 dark:text-slate-100">
+                  {studentName}
+                </span>
                 <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
                   record.status === 'Paid'
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -3479,144 +4567,482 @@ export function FeeReceiptModal({ record, onClose }: { record: StudentFeeItem; o
                     ? 'bg-amber-50 text-amber-700 border border-amber-200'
                     : 'bg-rose-50 text-rose-700 border border-rose-200'
                 }`}>
-                  ● {record.status}
-                </span>
-              </h2>
-              <p className="text-xs text-slate-400 font-medium">Class: {record.class} &bull; Section: {record.section} &bull; Admission No: {record.admissionNo || 'N/A'}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors text-slate-500 border border-slate-200 dark:border-slate-700 shadow-sm cursor-pointer">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 overflow-y-auto space-y-5">
-          
-          {/* Summary Metric Cards with Promo Discount */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Configured Fee</span>
-              <span className="text-lg font-black text-slate-800 dark:text-slate-100 mt-1 block">₹{totalGross.toLocaleString('en-IN')}/-</span>
-            </div>
-
-            {totalDiscount > 0 ? (
-              <div className="p-3.5 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl">
-                <span className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-300 block flex items-center gap-1">
-                  <Tag className="w-3 h-3 text-emerald-600" /> Promo Discount
-                </span>
-                <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-1 block">
-                  -₹{totalDiscount.toLocaleString('en-IN')}/-
+                  ● {record.status || 'Paid'}
                 </span>
               </div>
-            ) : (
-              <div className="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/40 rounded-2xl">
-                <span className="text-[10px] uppercase font-bold text-emerald-600 block">Total Paid</span>
-                <span className="text-lg font-black text-emerald-600 mt-1 block">₹{paidNum.toLocaleString('en-IN')}/-</span>
-              </div>
-            )}
-
-            <div className="p-3.5 bg-amber-50/70 dark:bg-amber-950/40 border border-amber-100 dark:border-amber-900/40 rounded-2xl">
-              <span className="text-[10px] uppercase font-bold text-amber-600 block">Due Amount</span>
-              <span className="text-lg font-black text-amber-600 mt-1 block">₹{dueNum.toLocaleString('en-IN')}/-</span>
-            </div>
-
-            <div className="p-3.5 bg-teal-50/70 dark:bg-teal-950/40 border border-teal-100 dark:border-teal-900/40 rounded-2xl">
-              <span className="text-[10px] uppercase font-bold text-teal-700 block">Receipt / TXN Ref</span>
-              <span className="text-xs font-mono font-bold text-teal-800 dark:text-teal-200 mt-1.5 block">{record.receiptNo || 'REC-SETTLED'}</span>
+              <span className="text-[11px] text-slate-400">
+                {studentClass} ({studentSection}) &bull; Adm: {studentAdmNo} &bull; Rec: {receiptNo}
+              </span>
             </div>
           </div>
 
-          {/* Student Info Card */}
-          <div className="bg-slate-50/60 dark:bg-slate-900/40 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row justify-between gap-4 text-xs">
-            <div className="space-y-1">
-              <span className="text-[10px] font-bold text-slate-400 uppercase">Student Details</span>
-              <p className="font-bold text-slate-800 dark:text-slate-200 text-sm">{record.name}</p>
-              <p className="text-slate-500 font-medium">Class: <strong className="text-slate-700 dark:text-slate-300">{record.class}</strong> &bull; Section: {record.section}</p>
-              <p className="text-slate-500 font-medium">Admission No: <span className="font-mono">{record.admissionNo || 'N/A'}</span> &bull; Roll No: #{record.rollNo || '01'}</p>
-            </div>
-            <div className="space-y-1 sm:text-right">
-              <span className="text-[10px] font-bold text-slate-400 uppercase">Transaction Details</span>
-              <p className="text-slate-600 dark:text-slate-300 font-medium">Mode: <strong className="text-teal-700 dark:text-teal-300 font-bold">{record.paymentMode || 'Cash'}</strong></p>
-              <p className="text-slate-500 font-medium">Date: {record.paymentDate || new Date().toISOString().split('T')[0]}</p>
-              <p className="text-slate-500 font-medium">Academic Session: 2025-26</p>
-            </div>
+          {/* Template Switcher Buttons */}
+          <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
+            <span className="text-[10px] uppercase font-bold text-slate-400 px-2">Template:</span>
+            {[
+              { id: 1, label: 'Modern' },
+              { id: 2, label: 'Minimalist' },
+              { id: 3, label: 'Royal' },
+              { id: 4, label: 'QR / Barcode' },
+            ].map(t => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setSelectedTemplateId(t.id)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  selectedTemplateId === t.id
+                    ? 'bg-[#0f766e] text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
 
-          {/* Itemized Table */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden text-xs">
-            <table className="w-full text-left">
-              <thead className="bg-slate-50 dark:bg-slate-900 font-black text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 text-[11px] uppercase tracking-wider">
-                <tr>
-                  <th className="px-4 py-3">Fee Head</th>
-                  <th className="px-4 py-3">Description</th>
-                  <th className="px-4 py-3 text-right">Standard Fee</th>
-                  <th className="px-4 py-3 text-right">Promo Discount</th>
-                  <th className="px-4 py-3 text-right">Final Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {items.map((item, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/30">
-                    <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-200">
-                      {item.name}
-                    </td>
-                    <td className="px-4 py-3 text-slate-500 font-medium">
-                      {item.details}
-                    </td>
-                    <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300 font-bold">
-                      ₹{item.grossAmt.toLocaleString('en-IN')}/-
-                    </td>
-                    <td className="px-4 py-4 text-right text-emerald-600 font-bold">
-                      {item.discountAmt > 0 ? (
-                        <span>-₹{item.discountAmt.toLocaleString('en-IN')}/-</span>
-                      ) : (
-                        <span className="text-slate-300 font-normal">₹0/-</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right font-black text-slate-800 dark:text-slate-100">
-                      ₹{item.netAmt.toLocaleString('en-IN')}/-
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="bg-slate-50/80 dark:bg-slate-900/80 font-black border-t border-slate-200 dark:border-slate-700 text-xs">
-                <tr>
-                  <td colSpan={2} className="px-4 py-3 text-slate-700 dark:text-slate-200 uppercase font-black tracking-wider">Total Amount</td>
-                  <td className="px-4 py-3 text-right text-slate-600">₹{totalGross.toLocaleString('en-IN')}/-</td>
-                  <td className="px-4 py-3 text-right text-emerald-600 font-black">
-                    {totalDiscount > 0 ? `-₹${totalDiscount.toLocaleString('en-IN')}/-` : '₹0/-'}
-                  </td>
-                  <td className="px-4 py-3 text-right text-[#0f766e] text-sm font-black">
-                    ₹{totalNet.toLocaleString('en-IN')}/-
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 flex justify-between items-center">
-          <span className="text-[11px] text-slate-400 font-medium">Verified by Academy Setu Fee Engine</span>
+          {/* Actions: Design Link, Print, Close */}
           <div className="flex items-center gap-2">
+            <Link
+              href="/institute/fees-collection/invoice-design"
+              target="_blank"
+              className="text-xs font-bold text-[#0f766e] hover:text-teal-800 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/40 cursor-pointer"
+              title="Edit design in Fee Receipt Design editor"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Fee Receipt Design</span>
+            </Link>
+
             <button
+              type="button"
               onClick={() => {
                 if (typeof window !== 'undefined') window.print()
               }}
-              className="px-4 py-2 bg-[#0f766e] text-white hover:bg-teal-700 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+              className="px-3.5 py-1.5 bg-[#0f766e] hover:bg-teal-700 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
             >
-              <Printer className="w-4 h-4" />
-              <span>Print Official Receipt</span>
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print Receipt</span>
             </button>
+
             <button
+              type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs transition-colors cursor-pointer"
+              className="p-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-500 dark:text-slate-300 rounded-xl transition-colors cursor-pointer"
             >
-              Close
+              <X className="w-4 h-4" />
             </button>
           </div>
+
+        </div>
+
+        {/* Modal Body: Scrollable Styled Printable Receipt Document */}
+        <div className="p-4 sm:p-6 overflow-y-auto bg-slate-100/60 dark:bg-slate-900/50 flex justify-center">
+          
+          <div
+            id="printable-fee-receipt"
+            className="w-full max-w-3xl bg-white text-slate-900 rounded-2xl shadow-md border border-slate-200 p-6 sm:p-9 relative overflow-hidden font-sans"
+          >
+            {/* Watermark overlay */}
+            {cfg.watermarkEnabled && (
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0 opacity-[0.04] select-none rotate-[-30deg]">
+                <span className="text-[110px] font-black uppercase tracking-widest text-slate-900">
+                  {cfg.watermarkText}
+                </span>
+              </div>
+            )}
+
+            <div className="relative z-10 space-y-5">
+
+              {/* ───────────────────────────────────────────────────────────── */}
+              {/* TEMPLATE 1: EXECUTIVE MODERN */}
+              {/* ───────────────────────────────────────────────────────────── */}
+              {selectedTemplateId === 1 && (
+                <>
+                  <div className="relative rounded-2xl overflow-hidden bg-slate-900 text-white p-5 sm:p-6 shadow-md">
+                    <div
+                      className="absolute top-0 right-0 w-2/3 h-full opacity-90"
+                      style={{
+                        backgroundColor: cfg.accentColor,
+                        clipPath: 'polygon(25% 0, 100% 0, 100% 100%, 0% 100%)'
+                      }}
+                    />
+                    <div className="relative z-10 flex justify-between items-start">
+                      <div className="flex items-center gap-3 max-w-md">
+                        {cfg.logoUrl ? (
+                          <div className="w-12 h-12 rounded-xl bg-white p-1 shrink-0 shadow-xs flex items-center justify-center">
+                            <img src={cfg.logoUrl} alt="Logo" className="w-full h-full object-contain" />
+                          </div>
+                        ) : (
+                          <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center font-black shrink-0">
+                            <School className="w-6 h-6" />
+                          </div>
+                        )}
+                        <div className="space-y-0.5">
+                          <span className="text-[10px] uppercase font-black tracking-widest text-orange-200 block">
+                            OFFICIAL RECEIPT &bull; {cfg.session}
+                          </span>
+                          <h2 className="text-xl sm:text-2xl font-black tracking-tight">{cfg.schoolName}</h2>
+                          <p className="text-xs text-slate-300 leading-relaxed">{cfg.address}</p>
+                          <p className="text-[11px] text-orange-200 font-semibold">{cfg.affiliation}</p>
+                        </div>
+                      </div>
+
+                      <div className="text-right space-y-1">
+                        <span className="inline-block px-3 py-1 rounded-full bg-white text-slate-900 font-black text-xs uppercase shadow-sm">
+                          {cfg.receiptTitle}
+                        </span>
+                        <div className="text-xs font-mono font-bold text-white pt-1">
+                          No: {receiptNo}
+                        </div>
+                        <div className="text-xs text-white/90">
+                          Date: {paymentDate}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Student Name</span>
+                      <strong className="text-slate-900 text-sm font-black">{studentName}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Class &amp; Section</span>
+                      <strong className="text-slate-900 text-sm font-bold">{studentClass} - {studentSection} (Roll: {studentRoll})</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Admission / Scholar No</span>
+                      <strong className="text-slate-900 text-sm font-mono font-bold">{studentAdmNo}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Father / Guardian</span>
+                      <strong className="text-slate-900 text-sm font-bold">{fatherName}</strong>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* ───────────────────────────────────────────────────────────── */}
+              {/* TEMPLATE 2: CORPORATE MINIMALIST */}
+              {/* ───────────────────────────────────────────────────────────── */}
+              {selectedTemplateId === 2 && (
+                <>
+                  <div className="border-b-2 border-slate-900 pb-4 flex flex-col sm:flex-row justify-between items-start gap-4">
+                    <div className="flex items-center gap-3">
+                      {cfg.logoUrl ? (
+                        <div className="w-14 h-14 rounded-xl border border-slate-200 bg-white p-1 shrink-0 shadow-xs flex items-center justify-center">
+                          <img src={cfg.logoUrl} alt="Logo" className="w-full h-full object-contain" />
+                        </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg text-white flex items-center justify-center font-black shrink-0" style={{ backgroundColor: cfg.accentColor }}>
+                          <School className="w-6 h-6" />
+                        </div>
+                      )}
+                      <div className="space-y-0.5">
+                        <h2 className="text-xl sm:text-2xl font-black tracking-tight" style={{ color: cfg.accentColor }}>
+                          {cfg.schoolName}
+                        </h2>
+                        <p className="text-xs text-slate-500 font-medium">{cfg.address}</p>
+                        <p className="text-[11px] font-semibold" style={{ color: cfg.accentColor }}>{cfg.affiliation}</p>
+                      </div>
+                    </div>
+
+                    <div className="sm:text-right space-y-1">
+                      <span className="inline-block px-3 py-1 rounded-lg text-white font-black text-xs uppercase" style={{ backgroundColor: cfg.accentColor }}>
+                        {cfg.receiptTitle}
+                      </span>
+                      <div className="text-xs font-mono font-bold text-slate-800">
+                        Invoice No: {receiptNo}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        Issued: {paymentDate} &bull; Session: {cfg.session}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-teal-50/50 border border-teal-100 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-teal-700 block">Student</span>
+                      <strong className="text-slate-900 text-sm font-black">{studentName}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-teal-700 block">Class &bull; Roll</span>
+                      <strong className="text-slate-900 font-bold">{studentClass} ({studentRoll})</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-teal-700 block">Adm No.</span>
+                      <strong className="text-slate-900 font-mono font-bold">{studentAdmNo}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-teal-700 block">Guardian</span>
+                      <strong className="text-slate-900 font-bold">{fatherName}</strong>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* ───────────────────────────────────────────────────────────── */}
+              {/* TEMPLATE 3: ROYAL ACADEMY */}
+              {/* ───────────────────────────────────────────────────────────── */}
+              {selectedTemplateId === 3 && (
+                <>
+                  <div className="rounded-2xl border-2 border-indigo-950 p-5 bg-gradient-to-br from-indigo-950 to-slate-900 text-white text-center space-y-2 shadow-md">
+                    {cfg.logoUrl ? (
+                      <div className="w-12 h-12 rounded-full bg-white p-1 mx-auto shadow-md flex items-center justify-center">
+                        <img src={cfg.logoUrl} alt="Logo" className="w-full h-full object-contain rounded-full" />
+                      </div>
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-amber-400 mx-auto flex items-center justify-center text-indigo-950 shadow-md">
+                        <School className="w-5 h-5" />
+                      </div>
+                    )}
+                    <h2 className="text-xl sm:text-2xl font-serif font-black tracking-wide text-amber-300">
+                      {cfg.schoolName}
+                    </h2>
+                    <p className="text-xs text-indigo-200 max-w-xl mx-auto">{cfg.address}</p>
+                    <div className="flex items-center justify-center gap-4 text-[11px] text-amber-200/90 font-medium pt-1">
+                      <span>{cfg.affiliation}</span>
+                      <span>&bull;</span>
+                      <span>Session: {cfg.session}</span>
+                    </div>
+                  </div>
+
+                  <div className="border border-indigo-900 rounded-xl p-3 bg-indigo-50/50 flex justify-between items-center text-xs">
+                    <div className="flex items-center gap-3">
+                      <span className="px-2.5 py-1 rounded bg-indigo-900 text-amber-300 font-black text-xs uppercase tracking-wider">
+                        {cfg.receiptTitle}
+                      </span>
+                      <span className="font-bold text-indigo-950">
+                        Scholar: <strong>{studentName}</strong> ({studentClass} - {studentSection})
+                      </span>
+                    </div>
+                    <div className="text-right text-indigo-900 font-bold">
+                      <span>Receipt: {receiptNo} &bull; Date: {paymentDate}</span>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* ───────────────────────────────────────────────────────────── */}
+              {/* TEMPLATE 4: SMART DIGITAL QR & BARCODE */}
+              {/* ───────────────────────────────────────────────────────────── */}
+              {selectedTemplateId === 4 && (
+                <>
+                  <div className="border-b-2 pb-4 flex flex-col sm:flex-row justify-between items-center gap-4" style={{ borderColor: cfg.accentColor }}>
+                    <div className="flex items-center gap-3">
+                      {cfg.logoUrl ? (
+                        <div className="w-14 h-14 rounded-xl border border-slate-200 bg-white p-1 shrink-0 shadow-xs flex items-center justify-center">
+                          <img src={cfg.logoUrl} alt="Logo" className="w-full h-full object-contain" />
+                        </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg text-white flex items-center justify-center font-black shrink-0" style={{ backgroundColor: cfg.accentColor }}>
+                          <School className="w-6 h-6" />
+                        </div>
+                      )}
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded text-white text-[9px] font-black uppercase" style={{ backgroundColor: cfg.accentColor }}>
+                            E-INVOICE &bull; GSTIN VALIDATED
+                          </span>
+                          <span className="text-xs text-slate-400 font-mono">CODE: 84920</span>
+                        </div>
+                        <h2 className="text-xl sm:text-2xl font-black tracking-tight" style={{ color: cfg.accentColor }}>
+                          {cfg.schoolName}
+                        </h2>
+                        <p className="text-xs text-slate-500">{cfg.address}</p>
+                        <p className="text-[11px] font-semibold" style={{ color: cfg.accentColor }}>{cfg.affiliation}</p>
+                      </div>
+                    </div>
+
+                    {cfg.showQrCode && (
+                      <div className="flex items-center gap-2.5 p-2 rounded-xl border border-emerald-200 bg-emerald-50 shrink-0">
+                        <img
+                          src={qrUrl}
+                          alt="Verification QR"
+                          className="w-14 h-14 object-contain rounded-lg border border-emerald-300 bg-white"
+                        />
+                        <div className="text-[10px] text-emerald-900 space-y-0.5">
+                          <strong className="block font-black">SCAN TO VERIFY</strong>
+                          <span>UPI Verified Payment</span>
+                          <span className="block font-mono text-[9px] text-slate-400">REC-OK</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Student</span>
+                      <strong className="text-slate-900 font-black">{studentName}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Class &bull; Roll</span>
+                      <strong className="text-slate-900 font-bold">{studentClass} - {studentSection} (R: {studentRoll})</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Receipt ID</span>
+                      <strong className="text-slate-900 font-mono font-bold">{receiptNo}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Payment Mode</span>
+                      <strong className="text-emerald-700 font-bold">{paymentMode}</strong>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* ───────────────────────────────────────────────────────────── */}
+              {/* ITEMIZED FEE HEADS TABLE */}
+              {/* ───────────────────────────────────────────────────────────── */}
+              <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+                <table className="w-full text-xs text-left border-collapse">
+                  <thead
+                    className="text-white text-[11px] font-black uppercase tracking-wider"
+                    style={{ backgroundColor: cfg.accentColor }}
+                  >
+                    <tr>
+                      <th className="py-2.5 px-3.5 w-10 text-center">#</th>
+                      <th className="py-2.5 px-3.5">Fee Particulars</th>
+                      <th className="py-2.5 px-3.5 text-right">Gross Fee</th>
+                      <th className="py-2.5 px-3.5 text-right">Discount</th>
+                      <th className="py-2.5 px-3.5 text-right">Net Payable</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+                    {items.map((item, idx) => (
+                      <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
+                        <td className="py-2 px-3.5 text-center font-bold text-slate-400 text-[11px]">
+                          {idx + 1}
+                        </td>
+                        <td className="py-2 px-3.5">
+                          <strong className="text-slate-800 block">{item.name}</strong>
+                          <span className="text-[10px] text-slate-400">{item.details}</span>
+                        </td>
+                        <td className="py-2 px-3.5 text-right font-mono">
+                          {cfg.currency}{item.grossAmt.toLocaleString('en-IN')}/-
+                        </td>
+                        <td className="py-2 px-3.5 text-right font-mono text-emerald-600 font-bold">
+                          {item.discountAmt > 0 ? `-${cfg.currency}${item.discountAmt.toLocaleString('en-IN')}/-` : '—'}
+                        </td>
+                        <td className="py-2 px-3.5 text-right font-mono font-black text-slate-900">
+                          {cfg.currency}{item.netAmt.toLocaleString('en-IN')}/-
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="border-t-2 border-slate-200 bg-slate-50 font-black text-slate-900">
+                    <tr>
+                      <td colSpan={2} className="py-2.5 px-3.5 text-slate-700 uppercase tracking-wider text-xs">
+                        Grand Total
+                      </td>
+                      <td className="py-2.5 px-3.5 text-right font-mono text-xs">
+                        {cfg.currency}{totalGross.toLocaleString('en-IN')}/-
+                      </td>
+                      <td className="py-2.5 px-3.5 text-right font-mono text-xs text-emerald-600">
+                        {totalDiscount > 0 ? `-${cfg.currency}${totalDiscount.toLocaleString('en-IN')}/-` : '₹0/-'}
+                      </td>
+                      <td
+                        className="py-2.5 px-3.5 text-right font-mono text-sm font-black text-white"
+                        style={{ backgroundColor: cfg.accentColor }}
+                      >
+                        {cfg.currency}{totalNet.toLocaleString('en-IN')}/-
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              {/* Amount in words & Transaction detail banner */}
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Amount In Words:</span>
+                  <span className="font-bold text-slate-800 italic">
+                    {amountWords}
+                  </span>
+                </div>
+                <div className="sm:text-right">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Payment Mode &bull; Ref:</span>
+                  <span className="font-bold text-emerald-700 font-mono">
+                    {paymentMode} ({txnRef})
+                  </span>
+                </div>
+              </div>
+
+              {/* Barcode Ref */}
+              {cfg.showBarcode && (
+                <div className="flex items-center justify-between p-2 rounded-xl bg-slate-100/70 border border-slate-200 text-[10px] text-slate-500">
+                  <span className="font-mono tracking-widest text-sm font-bold text-slate-800">
+                    * {receiptNo} *
+                  </span>
+                  <span className="text-slate-400">
+                    Official Fee Reconciliation Token &bull; Academy Setu Engine
+                  </span>
+                </div>
+              )}
+
+              {/* Terms and Conditions */}
+              {cfg.termsAndConditions && (
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-[10px] text-slate-500 leading-relaxed whitespace-pre-line">
+                  <strong className="text-slate-700 block mb-0.5">Terms &amp; Instructions:</strong>
+                  {cfg.termsAndConditions}
+                </div>
+              )}
+
+              {/* Signatures & Seal Box */}
+              <div className="pt-7 flex justify-between items-end text-xs relative">
+                {/* Signatory 1: Cashier Signature */}
+                <div className="text-center space-y-1 z-10">
+                  <div className="h-10 flex items-end justify-center">
+                    {cfg.signature1Url ? (
+                      <img src={cfg.signature1Url} alt="Cashier Sign" className="h-9 max-w-[120px] object-contain -mb-1" />
+                    ) : (
+                      <span className="font-serif italic text-xs text-slate-400 block select-none">Cashier Sign</span>
+                    )}
+                  </div>
+                  <div className="w-36 border-b border-slate-400 pb-1 font-bold text-slate-800">
+                    {cfg.signatory1}
+                  </div>
+                  <span className="text-[10px] text-slate-400 block">Desk Cashier / Accounts</span>
+                </div>
+
+                {/* Center: Official School Rubber Stamp Seal */}
+                {cfg.showStamp && (
+                  <div className="absolute left-1/2 -translate-x-1/2 bottom-0 flex items-center justify-center pointer-events-none z-10">
+                    {cfg.stampUrl ? (
+                      <img
+                        src={cfg.stampUrl}
+                        alt="Official Seal"
+                        className="w-22 h-22 object-contain rotate-[-6deg] opacity-90 mix-blend-multiply"
+                      />
+                    ) : (
+                      <OfficialStampSeal schoolName={cfg.schoolName} color={cfg.accentColor || '#dc2626'} />
+                    )}
+                  </div>
+                )}
+
+                {/* Signatory 2: Principal Signature */}
+                <div className="text-center space-y-1 z-10">
+                  <div className="h-10 flex items-end justify-center">
+                    {cfg.signature2Url ? (
+                      <img src={cfg.signature2Url} alt="Principal Sign" className="h-9 max-w-[120px] object-contain -mb-1" />
+                    ) : (
+                      <span className="font-serif italic text-xs text-slate-400 block select-none">Principal Sign</span>
+                    )}
+                  </div>
+                  <div className="w-36 border-b border-slate-400 pb-1 font-bold text-slate-800">
+                    {cfg.signatory2}
+                  </div>
+                  <span className="text-[10px] text-slate-400 block">Institution Seal &bull; Registrar</span>
+                </div>
+              </div>
+
+              {/* Computer Generated Footer Note */}
+              <div className="pt-2 border-t border-slate-100 text-center text-[10px] text-slate-400">
+                {cfg.footerNote}
+              </div>
+
+            </div>
+          </div>
+
         </div>
 
       </div>

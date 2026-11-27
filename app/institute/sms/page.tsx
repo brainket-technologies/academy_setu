@@ -60,12 +60,12 @@ export default function TextSmsPage() {
           >
             <Plus className="w-3.5 h-3.5" /> New Template
           </Link>
-          <button
-            onClick={() => alert('Redirecting to SMS purchase portal...')}
+          <Link
+            href="/institute/sms/orders"
             className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors"
           >
             <ShoppingCart className="w-3.5 h-3.5" /> Buy SMS
-          </button>
+          </Link>
         </div>
       </div>
 
