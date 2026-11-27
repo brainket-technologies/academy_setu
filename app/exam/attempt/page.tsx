@@ -14,7 +14,7 @@ import { QuizRecord } from '../../institute/online-quiz/quiz-test/page'
 
 type QuestionStatus = 'answered' | 'not_answered' | 'not_visited' | 'marked_for_review' | 'answered_and_marked'
 
-export default function CBTExamAttemptPage() {
+function CBTExamAttemptContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const quizIdParam = searchParams.get('id')
@@ -931,5 +931,20 @@ export default function CBTExamAttemptPage() {
       )}
 
     </div>
+  )
+}
+
+export default function CBTExamAttemptPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center text-white gap-3">
+          <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-semibold tracking-wide text-slate-300">Loading Assessment Environment...</p>
+        </div>
+      }
+    >
+      <CBTExamAttemptContent />
+    </React.Suspense>
   )
 }
