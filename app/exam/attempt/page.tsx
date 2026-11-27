@@ -186,8 +186,8 @@ export default function CBTExamAttemptPage() {
   }
 
   // Handle Option Select
-  const handleSelectOption = (optionValue: string) => {
-    if (!currentQ) return
+  const handleSelectOption = (optionValue?: string) => {
+    if (!currentQ || !optionValue) return
     setResponses(prev => ({
       ...prev,
       [currentQ.id]: optionValue
@@ -584,7 +584,7 @@ export default function CBTExamAttemptPage() {
                     { label: 'B', text: currentQ.option2 },
                     { label: 'C', text: currentQ.option3 },
                     { label: 'D', text: currentQ.option4 },
-                  ].filter(opt => !!opt.text).map(opt => {
+                  ].filter((opt): opt is { label: string; text: string } => Boolean(opt.text)).map(opt => {
                     const isSelected = responses[currentQ.id] === opt.text || responses[currentQ.id] === opt.label
                     return (
                       <label
