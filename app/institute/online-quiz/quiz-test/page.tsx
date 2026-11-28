@@ -15,7 +15,13 @@ import {
   getSubjectsForClass,
   INITIAL_CURRICULUM_QUESTIONS as DEFAULT_QUESTIONS
 } from '@/lib/curriculum'
-import { QuestionRecord, INITIAL_CURRICULUM_QUESTIONS } from '../questions/page'
+import {
+  QuestionRecord,
+  INITIAL_CURRICULUM_QUESTIONS,
+  loadInstituteClasses,
+  isClassMatch,
+  getInstituteSubjectsForClass
+} from '../questions/page'
 
 export interface QuizRecord {
   id: number
@@ -127,6 +133,7 @@ export default function QuizTestPage() {
   const [statusFilter, setStatusFilter] = useState<'All' | 'Active' | 'Inactive'>('All')
   const [typeFilter, setTypeFilter] = useState<string>('All')
   const [classFilter, setClassFilter] = useState<string>('All')
+  const [instituteClasses, setInstituteClasses] = useState<string[]>([])
   const [activeMenuId, setActiveMenuId] = useState<number | null>(null)
 
   // Stepper state for Test Wizard
@@ -140,18 +147,27 @@ export default function QuizTestPage() {
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>(['Mathematics', 'Science'])
   const [pickedQuestionIds, setPickedQuestionIds] = useState<number[]>([101, 102])
 
+  // Load institute added classes
+  useEffect(() => {
+    const loaded = loadInstituteClasses(availableQuestions)
+    setInstituteClasses(loaded)
+    if (loaded.length > 0 && !loaded.some(c => isClassMatch(c, selectedClass))) {
+      setSelectedClass(loaded[0])
+    }
+  }, [availableQuestions])
+
   // Dynamically derive available subjects based on selected class
   const availableClassSubjects = useMemo(() => {
-    return getSubjectsForClass(selectedClass)
-  }, [selectedClass])
+    return getInstituteSubjectsForClass(selectedClass, availableQuestions)
+  }, [selectedClass, availableQuestions])
 
   const handleClassChange = (newClass: string) => {
     setSelectedClass(newClass)
-    const classSubs = getSubjectsForClass(newClass)
+    const classSubs = getInstituteSubjectsForClass(newClass, availableQuestions)
     setSelectedSubjects(classSubs.slice(0, 3))
     // Filter questions by this class
     const matchingQIds = availableQuestions
-      .filter(q => q.className.toLowerCase() === newClass.toLowerCase())
+      .filter(q => isClassMatch(q.className, newClass))
       .map(q => q.id)
     if (matchingQIds.length > 0) {
       setPickedQuestionIds(matchingQIds.slice(0, 4))
@@ -701,7 +717,7 @@ export default function QuizTestPage() {
                 className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 outline-none"
               >
                 <option value="All">All Classes</option>
-                {['Class V', 'Class VIII', 'Class X'].map(c => (
+                {instituteClasses.map(c => (
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>
@@ -986,9 +1002,16 @@ export default function QuizTestPage() {
                         onChange={e => handleClassChange(e.target.value)}
                         className="w-full px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl font-bold outline-none bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:border-indigo-500"
                       >
-                        {ALL_CLASSES.map(c => (
-                          <option key={c} value={c}>{c}</option>
-                        ))}
+                        <optgroup label="── Institute Added Classes ──">
+                          {instituteClasses.map(c => (
+                            <option key={c} value={c}>{c}</option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="── Curriculum Classes ──">
+                          {ALL_CLASSES.filter(c => !instituteClasses.some(ic => isClassMatch(ic, c))).map(c => (
+                            <option key={c} value={c}>{c}</option>
+                          ))}
+                        </optgroup>
                       </select>
                     </div>
 
