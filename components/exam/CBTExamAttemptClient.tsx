@@ -335,7 +335,10 @@ function CBTExamAttemptContent({ instituteSlug, schoolName = 'Cosmopolitan Inter
         quizTitle: quiz.title,
         studentAdmissionNo: currentStudent.admissionNo,
         studentName: currentStudent.name,
-        studentClass: currentStudent.className,
+        fatherName: currentStudent.fatherName || '',
+        dob: currentStudent.dob || '',
+        studentClass: currentStudent.className || quiz.className,
+        responses,
         ...resultPayload
       }
       localStorage.setItem('school_student_attempts', JSON.stringify(existingAttempts))

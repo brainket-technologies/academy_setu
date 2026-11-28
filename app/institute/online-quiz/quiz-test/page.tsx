@@ -8,9 +8,10 @@ import {
   FileText, Calendar, Filter, Sparkles, BookOpen, AlertCircle, ChevronRight,
   Layers, Shuffle, CheckSquare, Square, RefreshCw, Send, CheckCircle,
   Copy, ChevronDown, ChevronUp, Dices, ArrowUpDown, ListFilter, SlidersHorizontal,
-  LayoutGrid, List
+  LayoutGrid, List, BarChart2, Users
 } from 'lucide-react'
 import { toast } from 'sonner'
+import ExamResultsModal from '@/components/exam/ExamResultsModal'
 import {
   CLASS_SUBJECTS_MAP,
   ALL_CLASSES,
@@ -268,6 +269,24 @@ export default function QuizTestPage() {
   // View Details Modal
   const [detailModalQuiz, setDetailModalQuiz] = useState<QuizRecord | null>(null)
 
+  // Results Modal State
+  const [resultsModalQuiz, setResultsModalQuiz] = useState<QuizRecord | null>(null)
+  const [studentAttempts, setStudentAttempts] = useState<Record<string, any>>({})
+
+  const getAttemptsForQuiz = (quizId: number) => {
+    return Object.values(studentAttempts).filter((a: any) => a?.quizId === quizId)
+  }
+
+  const handleOpenResults = (quiz: QuizRecord) => {
+    try {
+      const savedAttemptsRaw = localStorage.getItem('school_student_attempts')
+      if (savedAttemptsRaw) {
+        setStudentAttempts(JSON.parse(savedAttemptsRaw))
+      }
+    } catch (e) {}
+    setResultsModalQuiz(quiz)
+  }
+
   // Step 2: Marks, Time & Exam/Result Schedule
   const [markPerAns, setMarkPerAns] = useState(5)
   const [negMark, setNegMark] = useState('0.25')
@@ -370,6 +389,15 @@ export default function QuizTestPage() {
       }
     } catch (e) {
       console.error('Error reading preselected questions:', e)
+    }
+    // 4. Load student attempts
+    try {
+      const savedAttemptsRaw = localStorage.getItem('school_student_attempts')
+      if (savedAttemptsRaw) {
+        setStudentAttempts(JSON.parse(savedAttemptsRaw))
+      }
+    } catch (e) {
+      console.error('Error reading student attempts:', e)
     }
   }, [])
 
@@ -1010,6 +1038,15 @@ export default function QuizTestPage() {
                           <span className="text-[10px] text-slate-400">
                             {item.subjects?.join(', ')}
                           </span>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenResults(item)}
+                            className="px-2 py-0.5 rounded text-[10px] font-black bg-purple-50 hover:bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 dark:hover:bg-purple-900 border border-purple-200/70 dark:border-purple-800/70 flex items-center gap-1 cursor-pointer transition shadow-2xs"
+                            title="Click to view student results and attempts"
+                          >
+                            <Users className="w-3 h-3" />
+                            <span>{getAttemptsForQuiz(item.id).length} Attempts</span>
+                          </button>
                         </div>
                       </td>
                       <td className="px-3 py-3.5 font-bold text-slate-800 dark:text-slate-100">
@@ -1065,6 +1102,14 @@ export default function QuizTestPage() {
                       </td>
                       <td className="px-3 py-3.5">
                         <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenResults(item)}
+                            className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-900 border border-purple-200/70 dark:border-purple-800/60 flex items-center justify-center transition cursor-pointer shadow-2xs"
+                            title="View Results & Attempted Students"
+                          >
+                            <BarChart2 className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => setDetailModalQuiz(item)}
@@ -2944,6 +2989,17 @@ export default function QuizTestPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => {
+                    const q = detailModalQuiz
+                    setDetailModalQuiz(null)
+                    handleOpenResults(q)
+                  }}
+                  className="px-3.5 py-2 bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-900 border border-purple-200 dark:border-purple-800 rounded-xl font-bold cursor-pointer text-xs flex items-center gap-1.5 transition"
+                >
+                  <BarChart2 className="w-3.5 h-3.5" /> View Results &amp; Attempts ({getAttemptsForQuiz(detailModalQuiz.id).length})
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleDelete(detailModalQuiz.id)}
                   className="px-3.5 py-2 bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900 border border-rose-200 dark:border-rose-800 rounded-xl font-bold cursor-pointer text-xs flex items-center gap-1.5 transition"
                 >
@@ -2967,6 +3023,24 @@ export default function QuizTestPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ── EXAMINATION RESULTS & ATTEMPTED STUDENTS MODAL ── */}
+      {resultsModalQuiz && (
+        <ExamResultsModal
+          quiz={resultsModalQuiz}
+          onClose={() => {
+            setResultsModalQuiz(null)
+            try {
+              const savedAttemptsRaw = localStorage.getItem('school_student_attempts')
+              if (savedAttemptsRaw) {
+                setStudentAttempts(JSON.parse(savedAttemptsRaw))
+              }
+            } catch (e) {}
+          }}
+          schoolSlug={schoolSlug}
+          availableQuestions={availableQuestions}
+        />
       )}
 
     </div>
