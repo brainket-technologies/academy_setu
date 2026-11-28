@@ -1,777 +1,626 @@
 'use client'
 
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import {
-  ArrowLeft, Landmark, ShieldCheck, Clock, Check, User, Mail, Phone,
-  FileText, Coins, RefreshCw, CheckCircle2, X, Download, AlertCircle, ArrowUpRight,
-  Search, Filter, RotateCcw, Calendar, Printer
+  ArrowLeft, ShieldCheck, Landmark, Smartphone, CreditCard,
+  Clock, Check, CheckCircle2, X, RefreshCw, AlertCircle, FileText,
+  Search, TrendingUp, Coins, Plus, Upload, Trash2
 } from 'lucide-react'
 import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import {
   fetchVerifierById,
   depositCashToBank,
-  VerifierRecord,
-  CashVerificationItem
+  CashVerificationItem,
+  VerifierRecord
 } from '../../actions'
 
-export default function VerifierDetailPage() {
+type DateFilter = 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'custom'
+type TabFilter = 'ALL' | 'PENDING' | 'VERIFIED'
+
+function formatINR(n: number) {
+  return `₹${Math.round(n).toLocaleString('en-IN')}`
+}
+
+function getDateRange(filter: DateFilter, from: string, to: string): { start: Date | null; end: Date | null } {
+  const now = new Date()
+  const sod = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
+  const eod = (d: Date) => { const x = new Date(d); x.setHours(23, 59, 59, 999); return x }
+  if (filter === 'today') return { start: sod(now), end: eod(now) }
+  if (filter === 'yesterday') { const y = new Date(now); y.setDate(y.getDate() - 1); return { start: sod(y), end: eod(y) } }
+  if (filter === 'week') { const s = new Date(now); s.setDate(s.getDate() - 6); return { start: sod(s), end: eod(now) } }
+  if (filter === 'month') return { start: sod(new Date(now.getFullYear(), now.getMonth(), 1)), end: eod(now) }
+  if (filter === 'custom' && from && to) return { start: sod(new Date(from)), end: eod(new Date(to)) }
+  return { start: null, end: null }
+}
+
+function filterByDate(item: CashVerificationItem, filter: DateFilter, from: string, to: string): boolean {
+  if (filter === 'all') return true
+  if (!item.rawDate) return false
+  const { start, end } = getDateRange(filter, from, to)
+  if (!start || !end) return true
+  const d = new Date(item.rawDate)
+  return d >= start && d <= end
+}
+
+// Strictly exclude cash desk transactions — cash is handled ONLY on /institute/payment-settings/offline
+function isNonCashTransaction(item: CashVerificationItem): boolean {
+  const bank = (item.bankName || '').toLowerCase().trim()
+  const acc = (item.bankAccountNo || '').toLowerCase().trim()
+  const notes = (item.notes || '').toLowerCase()
+  if (bank === 'cash in hand' || acc === 'n/a' || acc === '') return false
+  if (notes.includes('desk counter cash') || notes.includes('cash collection')) return false
+  return true
+}
+
+function getOnlineChannelLabel(item: CashVerificationItem): { label: string; isGateway: boolean } {
+  const notes = (item.notes || '').toLowerCase()
+  const receipt = (item.receiptNo || '').toLowerCase()
+  if (notes.includes('gateway') || notes.includes('razorpay') || receipt.startsWith('pay_')) {
+    return { label: 'Gateway', isGateway: true }
+  }
+  return { label: 'UPI / Manual', isGateway: false }
+}
+
+export default function VerifierProfilePage() {
   const params = useParams()
-  const router = useRouter()
-  const verifierId = params?.id as string
+  const verifierId = params.id as string
 
   const [verifier, setVerifier] = useState<VerifierRecord | null>(null)
   const [transactions, setTransactions] = useState<CashVerificationItem[]>([])
   const [loading, setLoading] = useState(true)
-  const [errorMsg, setErrorMsg] = useState('')
+  const [error, setError] = useState<string | null>(null)
 
-  // Tab State: Default to 'PENDING' so verifier only sees items that need verification!
-  const [activeTab, setActiveTab] = useState<'PENDING' | 'VERIFIED' | 'ALL'>('PENDING')
-
-  // Filter States
+  const [dateFilter, setDateFilter] = useState<DateFilter>('all')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [tabFilter, setTabFilter] = useState<TabFilter>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
-  const [receiverFilter, setReceiverFilter] = useState<string>('All')
-  const [feeTypeFilter, setFeeTypeFilter] = useState<string>('All')
-  const [datePreset, setDatePreset] = useState<'all' | 'today' | 'week' | 'month' | 'custom'>('all')
-  const [customStartDate, setCustomStartDate] = useState('')
-  const [customEndDate, setCustomEndDate] = useState('')
 
-  // Verification Modal
-  const [depositModalOpen, setDepositModalOpen] = useState(false)
-  const [selectedTx, setSelectedTx] = useState<CashVerificationItem | null>(null)
-  const [depositRef, setDepositRef] = useState('')
-  const [depositNotes, setDepositNotes] = useState('')
+  const [verifyModal, setVerifyModal] = useState<CashVerificationItem | null>(null)
+  const [verifyEntries, setVerifyEntries] = useState<{
+    id: string
+    amount: string
+    ref: string
+    fileName?: string
+    fileData?: string
+  }[]>([])
+  const [verifyNotes, setVerifyNotes] = useState('')
   const [verifying, setVerifying] = useState(false)
 
-  // Toast
   const [toastMsg, setToastMsg] = useState('')
   const [toastOpen, setToastOpen] = useState(false)
+  const [toastType, setToastType] = useState<'success' | 'error'>('success')
 
-  const loadData = async () => {
-    if (!verifierId) return
+  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+    setToastMsg(msg); setToastType(type); setToastOpen(true)
+    setTimeout(() => setToastOpen(false), 3500)
+  }
+
+  const loadData = useCallback(async () => {
     try {
-      setLoading(true)
+      setLoading(true); setError(null)
       const res = await fetchVerifierById(verifierId)
       if (res.success && res.verifier) {
         setVerifier(res.verifier)
-        setTransactions(res.transactions || [])
+        // Exclude cash transactions
+        setTransactions((res.transactions || []).filter(isNonCashTransaction))
       } else {
-        setErrorMsg(res.error || 'Verifier not found')
+        setError(res.error || 'Verifier not found')
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Error loading verifier')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    loadData()
+    } catch (e: any) { setError(e.message || 'Failed to load') }
+    finally { setLoading(false) }
   }, [verifierId])
 
-  // Extract unique collectors and fee types
-  const uniqueReceivers = useMemo(() => {
-    const set = new Set<string>()
-    transactions.forEach(t => {
-      if (t.receiverName) set.add(t.receiverName)
-    })
-    return Array.from(set)
-  }, [transactions])
+  useEffect(() => { loadData() }, [loadData])
 
-  const uniqueFeeTypes = useMemo(() => {
-    const set = new Set<string>()
-    transactions.forEach(t => {
-      if (t.feeType) set.add(t.feeType)
-    })
-    return Array.from(set)
-  }, [transactions])
-
-  const pendingCount = useMemo(() => transactions.filter(t => t.status === 'Pending').length, [transactions])
-  const verifiedCount = useMemo(() => transactions.filter(t => t.status === 'Verified & Deposited').length, [transactions])
-
-  // Filtered transactions
-  const filteredTransactions = useMemo(() => {
-    return transactions.filter(t => {
-      // 1. Tab Filter: PENDING / VERIFIED / ALL
-      if (activeTab === 'PENDING' && t.status !== 'Pending') return false
-      if (activeTab === 'VERIFIED' && t.status !== 'Verified & Deposited') return false
-
-      // 2. Text Search
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim()
-        const matchStudent = t.studentName.toLowerCase().includes(q)
-        const matchReceipt = t.receiptNo.toLowerCase().includes(q)
-        const matchReceiver = t.receiverName.toLowerCase().includes(q)
-        const matchFee = t.feeType.toLowerCase().includes(q)
-        const matchRef = (t.depositRef || '').toLowerCase().includes(q)
-        if (!matchStudent && !matchReceipt && !matchReceiver && !matchFee && !matchRef) {
-          return false
-        }
-      }
-
-      // 3. Receiver Filter
-      if (receiverFilter !== 'All' && t.receiverName !== receiverFilter) return false
-
-      // 4. Fee Type Filter
-      if (feeTypeFilter !== 'All' && t.feeType !== feeTypeFilter) return false
-
-      // 5. Date Filter
-      if (datePreset !== 'all' && t.collectionDate) {
-        const parts = t.collectionDate.split('/')
-        let txDate: Date | null = null
-        if (parts.length === 3) {
-          txDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]))
-        } else {
-          txDate = new Date(t.collectionDate)
-        }
-
-        if (txDate && !isNaN(txDate.getTime())) {
-          const now = new Date()
-          const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-
-          if (datePreset === 'today') {
-            if (txDate < startOfToday) return false
-          } else if (datePreset === 'week') {
-            const startOfWeek = new Date(startOfToday)
-            startOfWeek.setDate(startOfWeek.getDate() - 7)
-            if (txDate < startOfWeek) return false
-          } else if (datePreset === 'month') {
-            const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
-            if (txDate < startOfMonth) return false
-          } else if (datePreset === 'custom') {
-            if (customStartDate) {
-              const start = new Date(customStartDate)
-              if (txDate < start) return false
-            }
-            if (customEndDate) {
-              const end = new Date(customEndDate)
-              end.setHours(23, 59, 59, 999)
-              if (txDate > end) return false
-            }
-          }
-        }
-      }
-
-      return true
-    })
-  }, [transactions, activeTab, searchQuery, receiverFilter, feeTypeFilter, datePreset, customStartDate, customEndDate])
-
-  // Filtered Totals
-  const filteredTotals = useMemo(() => {
-    let pending = 0
-    let verified = 0
-    filteredTransactions.forEach(t => {
-      if (t.status === 'Pending') pending += t.amount
-      else if (t.status === 'Verified & Deposited') verified += t.amount
-    })
-    return {
-      pending,
-      verified,
-      total: pending + verified,
-      count: filteredTransactions.length
+  const filtered = transactions.filter(t => {
+    if (!filterByDate(t, dateFilter, fromDate, toDate)) return false
+    if (tabFilter === 'PENDING' && t.status !== 'Pending') return false
+    if (tabFilter === 'VERIFIED' && t.status !== 'Verified & Deposited') return false
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase()
+      return (
+        t.studentName.toLowerCase().includes(q) ||
+        t.receiptNo.toLowerCase().includes(q) ||
+        t.feeType.toLowerCase().includes(q) ||
+        t.receiverName.toLowerCase().includes(q)
+      )
     }
-  }, [filteredTransactions])
+    return true
+  })
 
-  const hasActiveFilters = searchQuery !== '' || receiverFilter !== 'All' || feeTypeFilter !== 'All' || datePreset !== 'all' || customStartDate !== '' || customEndDate !== ''
+  const pendingAmount = filtered.filter(t => t.status === 'Pending').reduce((s, t) => s + t.amount, 0)
+  const verifiedCleared = filtered.filter(t => t.status === 'Verified & Deposited').reduce((s, t) => s + t.amount, 0)
+  const totalRange = filtered.reduce((s, t) => s + t.amount, 0)
+  const todayStr = new Date().toISOString().slice(0, 10)
+  const todayIntake = transactions.filter(t => t.rawDate && t.rawDate.startsWith(todayStr)).reduce((s, t) => s + t.amount, 0)
+  const pendingCount = filtered.filter(t => t.status === 'Pending').length
+  const verifiedCount = filtered.filter(t => t.status === 'Verified & Deposited').length
 
-  const handleResetFilters = () => {
-    setSearchQuery('')
-    setReceiverFilter('All')
-    setFeeTypeFilter('All')
-    setDatePreset('all')
-    setCustomStartDate('')
-    setCustomEndDate('')
+  const upiItems = filtered.filter(t => !getOnlineChannelLabel(t).isGateway)
+  const gatewayItems = filtered.filter(t => getOnlineChannelLabel(t).isGateway)
+
+  const openVerifyModal = (item: CashVerificationItem) => {
+    setVerifyModal(item)
+    setVerifyEntries([
+      { id: 'entry-1', amount: String(Math.round(item.amount)), ref: '', fileName: '', fileData: '' }
+    ])
+    setVerifyNotes('')
   }
 
-  const handleOpenDepositModal = (item: CashVerificationItem) => {
-    setSelectedTx(item)
-    const bankPrefix = (item.bankName || 'BANK').split(' ')[0].toUpperCase()
-    setDepositRef(`DEP-${bankPrefix}-${Math.floor(10000 + Math.random() * 90000)}`)
-    setDepositNotes(`Verified & deposited into ${verifier?.assignedBankName} by authorized verifier ${verifier?.name}`)
-    setDepositModalOpen(true)
+  const handleEntryFileChange = (entryId: string, file?: File) => {
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      setVerifyEntries(prev =>
+        prev.map(en =>
+          en.id === entryId ? { ...en, fileName: file.name, fileData: String(reader.result || '') } : en
+        )
+      )
+    }
+    reader.readAsDataURL(file)
   }
 
-  const handleConfirmDeposit = async (e: React.FormEvent) => {
+  const totalVerifiedInput = verifyEntries.reduce((sum, en) => sum + (parseFloat(en.amount) || 0), 0)
+
+  const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedTx || !verifier) return
+    if (!verifyModal) return
 
-    if (!depositRef.trim()) {
-      alert('Please enter Bank Deposit Slip / Challan Reference Number.')
+    const validEntries = verifyEntries.filter(en => en.ref.trim() && (parseFloat(en.amount) || 0) > 0)
+    if (validEntries.length === 0) {
+      showToast('Enter a valid amount and UTR / Reference number.', 'error')
       return
     }
+    if (verifyEntries.some(en => !en.ref.trim() || (parseFloat(en.amount) || 0) <= 0)) {
+      showToast('Every verification entry requires an amount (> 0) and UTR / Reference.', 'error')
+      return
+    }
+
+    const combinedRef = validEntries.map(en => en.ref.trim()).join(', ')
+    const totalAmt = validEntries.reduce((s, en) => s + (parseFloat(en.amount) || 0), 0)
 
     setVerifying(true)
     try {
       const res = await depositCashToBank({
-        queueId: selectedTx.id,
-        depositRef,
-        verifiedBy: `${verifier.name} (${verifier.assignedBankName} Verifier)`,
-        verifierId: verifier.id,
-        notes: depositNotes
+        queueId: verifyModal.id,
+        depositRef: combinedRef,
+        verifiedBy: verifier?.name || 'Verifier',
+        verifierId: verifier?.id,
+        notes: verifyNotes,
+        verifiedAmount: totalAmt,
+        proofs: validEntries.map(en => ({
+          amount: parseFloat(en.amount) || 0,
+          ref: en.ref.trim(),
+          fileName: en.fileName,
+          fileData: en.fileData
+        }))
       })
-
       if (res.success) {
-        setToastMsg(`₹${Math.round(selectedTx.amount).toLocaleString('en-IN')}/- verified and deposited into ${verifier.assignedBankName}!`)
-        setToastOpen(true)
-        setTimeout(() => setToastOpen(false), 3000)
-        setDepositModalOpen(false)
-        setSelectedTx(null)
+        showToast(`Verified ${formatINR(totalAmt)} — Ref: ${combinedRef}`, 'success')
+        setVerifyModal(null)
+        setVerifyEntries([])
+        setVerifyNotes('')
         loadData()
-      } else {
-        alert(res.error || 'Failed to verify transaction')
-      }
-    } catch (err: any) {
-      alert(err.message || 'Error verifying transaction')
-    } finally {
-      setVerifying(false)
-    }
+      } else showToast(res.error || 'Verification failed', 'error')
+    } catch (err: any) { showToast(err.message || 'Error', 'error') }
+    finally { setVerifying(false) }
   }
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3">
-        <RefreshCw className="w-8 h-8 animate-spin text-teal-600" />
-        <span className="text-xs font-bold text-slate-500">Loading verifier profile and account records...</span>
-      </div>
-    )
-  }
+  const datePresets: { label: string; value: DateFilter }[] = [
+    { label: 'All Time', value: 'all' },
+    { label: 'Today', value: 'today' },
+    { label: 'Yesterday', value: 'yesterday' },
+    { label: 'Last 7 Days', value: 'week' },
+    { label: 'This Month', value: 'month' },
+    { label: 'Custom', value: 'custom' }
+  ]
 
-  if (errorMsg || !verifier) {
-    return (
-      <div className="p-8 text-center space-y-4">
-        <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center mx-auto">
-          <AlertCircle className="w-6 h-6" />
-        </div>
-        <h2 className="text-lg font-bold text-slate-800">Verifier Profile Not Found</h2>
-        <p className="text-xs text-slate-500">{errorMsg || 'Could not locate verifier account.'}</p>
-        <Link
-          href="/institute/payment-settings/manual"
-          className="inline-flex items-center gap-2 px-5 py-2 bg-teal-600 text-white rounded-xl text-xs font-bold shadow-sm"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Bank Transfer Verifier</span>
-        </Link>
-      </div>
-    )
-  }
+  if (loading) return (
+    <div className="flex items-center justify-center min-h-64 gap-3">
+      <RefreshCw className="w-6 h-6 animate-spin text-teal-600" />
+      <span className="text-sm text-slate-500 font-semibold">Loading verifier profile...</span>
+    </div>
+  )
+
+  if (error || !verifier) return (
+    <div className="flex flex-col items-center justify-center min-h-64 gap-4">
+      <AlertCircle className="w-10 h-10 text-rose-500" />
+      <p className="text-sm font-bold text-slate-700">{error || 'Verifier not found'}</p>
+      <Link href="/institute/payment-settings/manual" className="text-xs text-teal-600 hover:underline font-bold flex items-center gap-1">
+        <ArrowLeft className="w-3.5 h-3.5" /> Back to Verifier Hub
+      </Link>
+    </div>
+  )
 
   return (
     <div className="flex flex-col gap-6 w-full pb-10 animate-in fade-in duration-300">
-      
-      {/* Top Header */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/institute/payment-settings/manual"
-            className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors bg-white dark:bg-slate-900 shadow-2xs"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-black text-slate-800 dark:text-slate-100">{verifier.name}</h1>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
-                Authorized Bank Verifier
+
+      {/* BREADCRUMB */}
+      <div className="flex items-center gap-3">
+        <Link href="/institute/payment-settings/manual"
+          className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-teal-600 font-bold transition-colors">
+          <ArrowLeft className="w-3.5 h-3.5" />Online &amp; Verifier Hub
+        </Link>
+        <span className="text-slate-300 dark:text-slate-600">/</span>
+        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{verifier.name}</span>
+      </div>
+
+      {/* PROFILE BANNER */}
+      <div className="bg-linear-to-r from-teal-700 via-teal-800 to-slate-900 text-white rounded-3xl p-6 shadow-lg border border-teal-700">
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-5">
+          <div className="flex items-start gap-4">
+            <div className="w-16 h-16 rounded-2xl bg-teal-400/30 border-2 border-teal-400/50 flex items-center justify-center shrink-0">
+              <span className="text-2xl font-black text-white">
+                {verifier.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Exclusive authorized verifier for {verifier.assignedBankName}
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="flex items-center gap-1.5 px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-2xs cursor-pointer"
-        >
-          <Printer className="w-3.5 h-3.5 text-teal-600" />
-          <span>Print Audit Statement</span>
-        </button>
-      </div>
-
-      {/* Verifier Profile Card & Bank Authorization */}
-      <div className="bg-linear-to-r from-slate-900 via-[#132847] to-slate-900 text-white rounded-3xl p-6 shadow-xl border border-slate-800 relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6">
-        
-        <div className="flex items-start gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-teal-500 text-slate-900 font-black text-xl flex items-center justify-center shadow-lg shrink-0">
-            {verifier.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-black text-white">{verifier.name}</h2>
-              {verifier.employeeId && (
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-white/10 text-teal-300">
-                  {verifier.employeeId}
+            <div>
+              <h1 className="text-xl font-black text-white">{verifier.name}</h1>
+              <p className="text-sm text-teal-200 font-semibold">{verifier.role}</p>
+              <div className="flex flex-wrap items-center gap-2 mt-2">
+                <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${verifier.status === 'Active' ? 'bg-emerald-400/20 text-emerald-200 border-emerald-400/40' : 'bg-slate-400/20 text-slate-300 border-slate-400/40'}`}>
+                  {verifier.status}
                 </span>
-              )}
-            </div>
-            <p className="text-xs text-slate-300 font-bold">{verifier.role}</p>
-
-            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300 pt-2 font-medium">
-              {verifier.contact && (
-                <span className="flex items-center gap-1">
-                  <Phone className="w-3.5 h-3.5 text-teal-400" />
-                  {verifier.contact}
-                </span>
-              )}
-              {verifier.email && (
-                <span className="flex items-center gap-1">
-                  <Mail className="w-3.5 h-3.5 text-teal-400" />
-                  {verifier.email}
-                </span>
-              )}
-              <span className="text-slate-400">Created: {verifier.createdAt}</span>
+                {verifier.employeeId && <span className="text-[10px] text-teal-300 font-mono">ID: {verifier.employeeId}</span>}
+                {verifier.contact && <span className="text-[10px] text-teal-300">📞 {verifier.contact}</span>}
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Assigned Bank Box */}
-        <div className="bg-white/10 backdrop-blur-xs p-4 rounded-2xl border border-white/15 min-w-[280px] space-y-1.5 shrink-0">
-          <span className="text-[10px] font-black uppercase tracking-wider text-teal-300 flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Exclusive Authorized Bank Account
-          </span>
-          <div className="flex items-center gap-2 pt-0.5">
-            <Landmark className="w-5 h-5 text-white" />
-            <span className="text-base font-black text-white">{verifier.assignedBankName}</span>
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              <span className="flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full border bg-blue-400/20 text-blue-200 border-blue-400/30">
+                <Smartphone className="w-3 h-3" />UPI / Online Manual
+              </span>
+              <span className="flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full border bg-purple-400/20 text-purple-200 border-purple-400/30">
+                <CreditCard className="w-3 h-3" />Payment Gateway
+              </span>
+            </div>
+            <div className="bg-white/10 border border-white/20 rounded-2xl px-4 py-3">
+              <div className="flex items-center gap-2 text-teal-200 text-[10px] font-bold uppercase tracking-wider mb-1">
+                <Landmark className="w-3.5 h-3.5" />Assigned Bank Account (Exclusive)
+              </div>
+              <div className="font-black text-white">{verifier.assignedBankName}</div>
+              <div className="text-teal-300 font-mono text-xs">A/C: {verifier.assignedAccountNo}</div>
+            </div>
+            <div className="text-[10px] text-teal-300 text-right">Authorized since {verifier.createdAt}</div>
           </div>
-          <p className="text-xs font-mono text-slate-300">A/C: {verifier.assignedAccountNo}</p>
-          <p className="text-[10px] text-teal-200/80 pt-1 border-t border-white/10">
-            Only this verifier is authorized to approve &amp; deposit transactions routed to this account.
-          </p>
         </div>
-
       </div>
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        
-        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Pending for this Account</span>
-          <p className="text-2xl font-black text-amber-600 mt-1">
-            ₹{Math.round(verifier.totalPendingAmount).toLocaleString('en-IN')}/-
-          </p>
-          <span className="text-[10.5px] font-semibold text-amber-600/80 mt-0.5 block">
-            {verifier.pendingCount} collection vouchers awaiting verification
-          </span>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Verified &amp; Banked</span>
-          <p className="text-2xl font-black text-emerald-600 mt-1">
-            ₹{Math.round(verifier.totalVerifiedAmount).toLocaleString('en-IN')}/-
-          </p>
-          <span className="text-[10.5px] font-semibold text-emerald-600/80 mt-0.5 block">
-            {verifier.verifiedCount} vouchers successfully banked
-          </span>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Transactions Handled</span>
-          <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-1">
-            {transactions.length} Records
-          </p>
-          <span className="text-[10.5px] font-semibold text-slate-400 mt-0.5 block">
-            Desk cash receipts &amp; bank deposits
-          </span>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Clearance Rate</span>
-          <p className="text-2xl font-black text-teal-600 mt-1">
-            {transactions.length > 0 ? Math.round((verifier.verifiedCount / transactions.length) * 100) : 100}%
-          </p>
-          <span className="text-[10.5px] font-semibold text-teal-600/80 mt-0.5 block">
-            Verification clearance efficiency
-          </span>
-        </div>
-
+      {/* 4 DYNAMIC KPI BOXES */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {[
+          { icon: <Coins className="w-5 h-5 text-amber-600" />, label: 'Pending Verification', value: formatINR(pendingAmount), sub: `${pendingCount} awaiting check`, bg: 'bg-amber-50 dark:bg-amber-950/30', border: 'border-amber-200 dark:border-amber-800', tv: 'text-amber-700 dark:text-amber-400' },
+          { icon: <TrendingUp className="w-5 h-5 text-blue-600" />, label: "Today's Online Intake", value: formatINR(todayIntake), sub: 'UPI + Gateway today', bg: 'bg-blue-50 dark:bg-blue-950/30', border: 'border-blue-200 dark:border-blue-800', tv: 'text-blue-700 dark:text-blue-400' },
+          { icon: <CheckCircle2 className="w-5 h-5 text-emerald-600" />, label: 'Verified & Cleared', value: formatINR(verifiedCleared), sub: `${verifiedCount} reconciled`, bg: 'bg-emerald-50 dark:bg-emerald-950/30', border: 'border-emerald-200 dark:border-emerald-800', tv: 'text-emerald-700 dark:text-emerald-400' },
+          { icon: <TrendingUp className="w-5 h-5 text-teal-600" />, label: 'Total Range Volume', value: formatINR(totalRange), sub: 'filtered period total', bg: 'bg-teal-50 dark:bg-teal-950/30', border: 'border-teal-200 dark:border-teal-800', tv: 'text-teal-700 dark:text-teal-400' }
+        ].map((box, i) => (
+          <div key={i} className={`${box.bg} border ${box.border} rounded-2xl p-4 flex flex-col gap-1`}>
+            <div className="flex items-center gap-2">{box.icon}<span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide leading-tight">{box.label}</span></div>
+            <div className={`text-xl font-black ${box.tv} mt-1`}>{box.value}</div>
+            <div className="text-[10px] text-slate-500 dark:text-slate-400">{box.sub}</div>
+          </div>
+        ))}
       </div>
 
-      {/* Filter Controls Suite */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-5 shadow-xs space-y-4">
-        
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-700">
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-teal-600" />
-            <h3 className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-wider">
-              Filter Verifier Transactions
-            </h3>
+      {/* ONLINE MANUAL vs GATEWAY SPLIT */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-2xl p-4 flex items-center gap-4">
+          <div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center shrink-0">
+            <Smartphone className="w-5 h-5 text-blue-600" />
           </div>
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="flex items-center gap-1 text-[11px] font-bold text-rose-500 hover:text-rose-600 transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset All Filters</span>
-            </button>
-          )}
+          <div className="flex-1">
+            <div className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wide">Online Manual / UPI / Bank Transfer</div>
+            <div className="text-lg font-black text-blue-800 dark:text-blue-300">{formatINR(upiItems.reduce((s, t) => s + t.amount, 0))}</div>
+            <div className="text-[10px] text-blue-600">{upiItems.length} records · {upiItems.filter(t => t.status === 'Pending').length} pending</div>
+          </div>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-semibold">
-          
-          {/* Search Bar */}
-          <div className="relative md:col-span-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
-            <input
-              type="text"
-              placeholder="Search student, receipt, collector, ref..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-teal-500 font-semibold bg-white dark:bg-slate-900 shadow-2xs"
-            />
+        <div className="bg-purple-50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800 rounded-2xl p-4 flex items-center gap-4">
+          <div className="w-10 h-10 rounded-xl bg-purple-500/20 flex items-center justify-center shrink-0">
+            <CreditCard className="w-5 h-5 text-purple-600" />
           </div>
-
-          {/* Collector / Receiver Filter */}
-          <div>
-            <select
-              value={receiverFilter}
-              onChange={e => setReceiverFilter(e.target.value)}
-              className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-teal-500 font-semibold bg-white dark:bg-slate-900 shadow-2xs"
-            >
-              <option value="All">All Collectors (Receivers)</option>
-              {uniqueReceivers.map(r => (
-                <option key={r} value={r}>{r}</option>
-              ))}
-            </select>
+          <div className="flex-1">
+            <div className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wide">Payment Gateway (Razorpay)</div>
+            <div className="text-lg font-black text-purple-800 dark:text-purple-300">{formatINR(gatewayItems.reduce((s, t) => s + t.amount, 0))}</div>
+            <div className="text-[10px] text-purple-600">{gatewayItems.length} records · {gatewayItems.filter(t => t.status === 'Pending').length} pending</div>
           </div>
-
-          {/* Fee Type Filter */}
-          <div>
-            <select
-              value={feeTypeFilter}
-              onChange={e => setFeeTypeFilter(e.target.value)}
-              className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-teal-500 font-semibold bg-white dark:bg-slate-900 shadow-2xs"
-            >
-              <option value="All">All Fee Heads</option>
-              {uniqueFeeTypes.map(f => (
-                <option key={f} value={f}>{f}</option>
-              ))}
-            </select>
-          </div>
-
         </div>
+      </div>
 
-        {/* Date Presets Row */}
-        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1">Date Filter:</span>
-          {(['all', 'today', 'week', 'month', 'custom'] as const).map(preset => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => setDatePreset(preset)}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-all capitalize cursor-pointer text-xs ${
-                datePreset === preset
-                  ? 'bg-teal-600 text-white shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
-              }`}
-            >
-              {preset === 'all' ? 'All Time' : preset === 'week' ? 'Last 7 Days' : preset === 'month' ? 'This Month' : preset}
+      {/* DATE FILTER + SEARCH */}
+      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 flex flex-col gap-3 shadow-xs">
+        <div className="flex flex-wrap gap-2">
+          {datePresets.map(p => (
+            <button key={p.value} type="button" onClick={() => setDateFilter(p.value)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${dateFilter === p.value ? 'bg-teal-600 text-white shadow-xs' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-teal-50 hover:text-teal-700'}`}>
+              {p.label}
             </button>
           ))}
-
-          {datePreset === 'custom' && (
-            <div className="flex items-center gap-2 ml-2">
-              <input
-                type="date"
-                value={customStartDate}
-                onChange={e => setCustomStartDate(e.target.value)}
-                className="px-2.5 py-1 text-xs border border-slate-200 dark:border-slate-700 rounded-lg outline-none bg-white dark:bg-slate-900 font-semibold"
-              />
-              <span className="text-slate-400">to</span>
-              <input
-                type="date"
-                value={customEndDate}
-                onChange={e => setCustomEndDate(e.target.value)}
-                className="px-2.5 py-1 text-xs border border-slate-200 dark:border-slate-700 rounded-lg outline-none bg-white dark:bg-slate-900 font-semibold"
-              />
-            </div>
-          )}
         </div>
-
+        {dateFilter === 'custom' && (
+          <div className="flex flex-wrap items-center gap-3">
+            {[{ label: 'From', val: fromDate, set: setFromDate }, { label: 'To', val: toDate, set: setToDate }].map(d => (
+              <div key={d.label} className="flex items-center gap-2">
+                <label className="text-xs font-bold text-slate-600 dark:text-slate-300">{d.label}</label>
+                <input type="date" value={d.val} onChange={e => d.set(e.target.value)}
+                  className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:border-teal-500 bg-white dark:bg-slate-900" />
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-3.5 h-3.5" />
+            <input type="text" placeholder="Search student, receipt, fee type..."
+              value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+              className="pl-9 pr-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none focus:border-teal-500 font-semibold w-full bg-white dark:bg-slate-900 shadow-2xs" />
+          </div>
+          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700">
+            {([
+              { v: 'ALL' as TabFilter, label: `All (${filtered.length})` },
+              { v: 'PENDING' as TabFilter, label: `Pending (${pendingCount})` },
+              { v: 'VERIFIED' as TabFilter, label: `Verified (${verifiedCount})` }
+            ]).map(tab => (
+              <button key={tab.v} type="button" onClick={() => setTabFilter(tab.v)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${tabFilter === tab.v ? (tab.v === 'PENDING' ? 'bg-amber-500 text-white' : tab.v === 'VERIFIED' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900') : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}>
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* Account Transactions Ledger */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-xs space-y-4">
-        
-        {/* Tab Switcher & Status Heading */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-700 pb-3">
-          <div>
-            <h3 className="text-xs font-black text-slate-800 dark:text-slate-100 uppercase tracking-wider text-[#1b3a60]">
-              Transactions Routed to {verifier.assignedBankName}
-            </h3>
-            <p className="text-[11px] text-slate-400">
-              Only transactions for {verifier.assignedBankName} — verify pending cash vouchers directly into this account
-            </p>
-          </div>
-
-          {/* Status Tabs: Default to PENDING */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700">
-            <button
-              type="button"
-              onClick={() => setActiveTab('PENDING')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                activeTab === 'PENDING'
-                  ? 'bg-amber-500 text-white shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>Pending Verification ({pendingCount})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('VERIFIED')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                activeTab === 'VERIFIED'
-                  ? 'bg-emerald-600 text-white shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-              }`}
-            >
-              <Check className="w-3.5 h-3.5" />
-              <span>Banked ({verifiedCount})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('ALL')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'ALL'
-                  ? 'bg-slate-800 text-white shadow-2xs dark:bg-slate-200 dark:text-slate-900'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-              }`}
-            >
-              <span>All ({transactions.length})</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Filtered Count Indicator Banner */}
-        <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-slate-100 dark:border-slate-700 text-xs">
-          <span className="font-bold text-slate-600 dark:text-slate-300">
-            Showing <strong className="text-teal-600">{filteredTransactions.length}</strong> {activeTab.toLowerCase()} vouchers
+      {/* LEDGER TABLE */}
+      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-xs overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
+          <span className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <FileText className="w-4 h-4 text-teal-600" />Online &amp; Gateway Verification Ledger
+            <span className="text-xs font-bold text-slate-400">({filtered.length} records)</span>
           </span>
-          <div className="flex items-center gap-4 text-xs">
-            {activeTab !== 'VERIFIED' && (
-              <span className="text-amber-600 font-bold">
-                Pending: ₹{Math.round(filteredTotals.pending).toLocaleString('en-IN')}/-
-              </span>
-            )}
-            {activeTab !== 'PENDING' && (
-              <span className="text-emerald-600 font-bold">
-                Banked: ₹{Math.round(filteredTotals.verified).toLocaleString('en-IN')}/-
-              </span>
-            )}
-            <span className="text-slate-800 dark:text-slate-100 font-black">
-              Total: ₹{Math.round(filteredTotals.total).toLocaleString('en-IN')}/-
-            </span>
-          </div>
+          <button type="button" onClick={loadData}
+            className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer">
+            <RefreshCw className="w-3 h-3 text-teal-600" />Refresh
+          </button>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700 font-semibold">
-          <table className="w-full text-xs text-left border-collapse">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left border-collapse font-semibold">
             <thead className="bg-slate-50 dark:bg-slate-900/80 font-black text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
               <tr>
-                <th className="px-4 py-3.5 w-12 text-center">S.No.</th>
+                <th className="px-4 py-3.5 w-10 text-center">#</th>
+                <th className="px-4 py-3.5">Channel</th>
                 <th className="px-4 py-3.5">Date</th>
-                <th className="px-4 py-3.5">Collector (Receiver)</th>
-                <th className="px-4 py-3.5">Student / Receipt No.</th>
-                <th className="px-4 py-3.5">Fee Head</th>
-                <th className="px-4 py-3.5 text-right">Amount (₹)</th>
+                <th className="px-4 py-3.5">Student / Receipt</th>
+                <th className="px-4 py-3.5">Fee Type</th>
+                <th className="px-4 py-3.5 text-right">Amount</th>
                 <th className="px-4 py-3.5 text-center">Status</th>
-                <th className="px-4 py-3.5">Bank Deposit Ref</th>
-                <th className="px-4 py-3.5 text-center w-36">Action</th>
+                <th className="px-4 py-3.5 text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-200">
-              {filteredTransactions.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400 font-medium">
-                    <p className="text-sm font-bold text-slate-500 mb-1">
-                      {activeTab === 'PENDING' ? 'No pending vouchers awaiting verification for this bank.' : 'No transactions match current filter criteria.'}
-                    </p>
-                    <p className="text-xs text-slate-400">All collection records for this account are up to date or try switching tabs.</p>
-                  </td>
-                </tr>
-              ) : (
-                filteredTransactions.map((t, idx) => (
+              {filtered.length === 0 ? (
+                <tr><td colSpan={8} className="py-12 text-center text-slate-400 font-medium">No online manual or gateway records for the selected filter.</td></tr>
+              ) : filtered.map((t, idx) => {
+                const ch = getOnlineChannelLabel(t)
+                return (
                   <tr key={t.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
-                    <td className="px-4 py-4 text-center font-bold text-slate-400">{idx + 1}</td>
-                    
-                    <td className="px-4 py-4 font-mono text-[11px] text-slate-500">
-                      {t.collectionDate}
+                    <td className="px-4 py-3.5 text-center font-bold text-slate-400">{idx + 1}</td>
+                    <td className="px-4 py-3.5">
+                      <span className={`flex items-center gap-1 w-fit text-[9px] font-bold px-2 py-0.5 rounded-full border ${ch.isGateway ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-blue-50 text-blue-700 border-blue-200'}`}>
+                        {ch.isGateway ? <CreditCard className="w-2.5 h-2.5" /> : <Smartphone className="w-2.5 h-2.5" />}
+                        {ch.label}
+                      </span>
                     </td>
-
-                    <td className="px-4 py-4 font-bold text-slate-800 dark:text-slate-100">
-                      <div>
-                        <span>{t.receiverName}</span>
-                        <span className="text-[10px] text-slate-400 block font-normal">{t.receiverRole}</span>
-                      </div>
+                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">{t.collectionDate}</td>
+                    <td className="px-4 py-3.5">
+                      <div className="font-bold text-slate-800 dark:text-slate-100">{t.studentName}</div>
+                      <div className="text-[10px] text-teal-600 font-mono font-bold">{t.receiptNo}</div>
                     </td>
-
-                    <td className="px-4 py-4">
-                      <div>
-                        <span className="font-bold text-slate-800 dark:text-slate-100">{t.studentName}</span>
-                        <span className="text-[10px] text-teal-600 block font-mono font-bold">{t.receiptNo}</span>
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-4 text-slate-600 dark:text-slate-300">
-                      {t.feeType}
-                    </td>
-
-                    <td className="px-4 py-4 text-right font-black text-sm text-slate-900 dark:text-slate-100">
-                      ₹{Math.round(t.amount).toLocaleString('en-IN')}/-
-                    </td>
-
-                    <td className="px-4 py-4 text-center">
+                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300">{t.feeType}</td>
+                    <td className="px-4 py-3.5 text-right font-black text-sm text-slate-900 dark:text-slate-100">{formatINR(t.amount)}/-</td>
+                    <td className="px-4 py-3.5 text-center">
                       {t.status === 'Pending' ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                          <Clock className="w-3 h-3 text-amber-500" /> Pending Verification
+                          <Clock className="w-3 h-3" /> Pending
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <Check className="w-3 h-3 text-emerald-600" /> Deposited to Bank
-                        </span>
+                        <div className="flex flex-col items-center gap-0.5">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <Check className="w-3 h-3" /> Verified
+                          </span>
+                          {t.verifiedAt && <span className="text-[9px] text-slate-400 font-mono">{t.verifiedAt}</span>}
+                          {t.depositRef && <span className="text-[9px] text-slate-400 font-mono">{t.depositRef}</span>}
+                        </div>
                       )}
                     </td>
-
-                    <td className="px-4 py-4 font-mono text-[11px]">
-                      {t.depositRef ? (
-                        <span className="text-slate-700 dark:text-slate-200 font-bold">{t.depositRef}</span>
-                      ) : (
-                        <span className="text-slate-400 italic">Awaiting deposit</span>
-                      )}
-                    </td>
-
-                    <td className="px-4 py-4 text-center">
+                    <td className="px-4 py-3.5 text-center">
                       {t.status === 'Pending' ? (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenDepositModal(t)}
-                          className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 mx-auto"
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>Verify &amp; Bank</span>
+                        <button type="button" onClick={() => openVerifyModal(t)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[11px] font-bold transition-all shadow-xs cursor-pointer">
+                          <ShieldCheck className="w-3 h-3" />Verify
                         </button>
                       ) : (
                         <span className="text-[11px] text-emerald-600 font-bold flex items-center justify-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Cleared
                         </span>
                       )}
                     </td>
-
                   </tr>
-                ))
-              )}
+                )
+              })}
             </tbody>
           </table>
         </div>
 
+        {filtered.length > 0 && (
+          <div className="px-6 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between flex-wrap gap-2">
+            <span className="text-xs text-slate-400 font-semibold">
+              {filtered.length} records · Pending: {formatINR(pendingAmount)} · Verified: {formatINR(verifiedCleared)}
+            </span>
+            <span className="text-xs font-black text-slate-700 dark:text-slate-200">Total: {formatINR(totalRange)}</span>
+          </div>
+        )}
       </div>
 
-      {/* VERIFY MODAL */}
-      {depositModalOpen && selectedTx && (
+      {/* VERIFY MODAL (SINGLE OR MULTIPLE PROOFS + VARIABLE AMOUNT) */}
+      {verifyModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-lg shadow-2xl p-6 space-y-6 animate-in zoom-in-95 duration-200">
-            
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-lg shadow-2xl p-6 space-y-4 animate-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-teal-600" />
-                <h3 className="text-base font-black text-slate-800 dark:text-slate-100">
-                  Verify &amp; Deposit to {verifier.assignedBankName}
-                </h3>
+                <div>
+                  <h3 className="text-base font-black text-slate-800 dark:text-slate-100">Verify Online Payment</h3>
+                  <p className="text-[10px] text-slate-400 font-normal">Supports single or multiple split transactions, proof uploads &amp; varying amounts</p>
+                </div>
               </div>
-              <button 
-                type="button"
-                onClick={() => setDepositModalOpen(false)}
-                className="w-8 h-8 rounded-full border border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
-              >
+              <button type="button" onClick={() => setVerifyModal(null)}
+                className="w-8 h-8 rounded-full border border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="bg-slate-50 dark:bg-slate-900/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-400">Authorized Verifier:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-100">{verifier.name} ({verifier.role})</span>
+            {/* Summary & Variance Bar */}
+            <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-3">
+              <div className="flex justify-between items-start">
+                <div>
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-100">{verifyModal.studentName}</div>
+                  <div className="text-[10px] text-teal-600 font-mono">{verifyModal.receiptNo}</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">{verifyModal.feeType} · {verifyModal.collectionDate}</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[10px] text-slate-400 font-bold uppercase">Requested</div>
+                  <div className="text-lg font-black text-slate-900 dark:text-slate-100">{formatINR(verifyModal.amount)}</div>
+                  <div className="text-[10px] text-slate-400">{getOnlineChannelLabel(verifyModal).label}</div>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Cash Collector / Receiver:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-100">{selectedTx.receiverName}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Student &amp; Receipt:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-100">{selectedTx.studentName} ({selectedTx.receiptNo})</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Amount:</span>
-                <span className="font-black text-base text-teal-600">₹{Math.round(selectedTx.amount).toLocaleString('en-IN')}/-</span>
-              </div>
-              <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2">
-                <span className="text-slate-400">Depositing into Assigned Account:</span>
-                <span className="font-bold text-blue-600">{verifier.assignedBankName} (A/C: {verifier.assignedAccountNo})</span>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-xs">
+                <span className="font-bold text-slate-600 dark:text-slate-300">
+                  Total Verified: <strong className="text-teal-700 dark:text-teal-300">{formatINR(totalVerifiedInput)}</strong>
+                </span>
+                {(() => {
+                  const diff = Math.round(totalVerifiedInput - verifyModal.amount)
+                  if (diff === 0) return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Exact Match</span>
+                  if (diff < 0) return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Short by {formatINR(Math.abs(diff))}</span>
+                  return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">Excess by {formatINR(diff)}</span>
+                })()}
               </div>
             </div>
 
-            <form onSubmit={handleConfirmDeposit} className="space-y-4 text-xs font-semibold">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-slate-700 dark:text-slate-200 font-bold">Bank Deposit Slip / Challan Reference No. *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. DEP-HDFC-99182 / Branch Challan Ref"
-                  value={depositRef}
-                  onChange={e => setDepositRef(e.target.value)}
-                  className="w-full px-4 py-2.5 border rounded-xl font-mono font-bold outline-none focus:border-teal-500 bg-white dark:bg-slate-900"
-                  required
-                />
-              </div>
+            <form onSubmit={handleVerify} className="space-y-4 text-xs font-semibold">
+              {/* Multiple / Single Verification Entries */}
+              <div className="space-y-3">
+                {verifyEntries.map((entry, idx) => (
+                  <div key={entry.id} className="border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 space-y-3 bg-white dark:bg-slate-900/40">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-black text-teal-700 dark:text-teal-300 uppercase tracking-wider">
+                        Transaction Proof #{idx + 1}
+                      </span>
+                      {verifyEntries.length > 1 && (
+                        <button type="button" onClick={() => setVerifyEntries(prev => prev.filter(e => e.id !== entry.id))}
+                          className="text-rose-500 hover:text-rose-700 flex items-center gap-1 text-[10px] font-bold cursor-pointer">
+                          <Trash2 className="w-3 h-3" />Remove
+                        </button>
+                      )}
+                    </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="text-slate-700 dark:text-slate-200 font-bold">Deposit Narration / Audit Notes</label>
-                <textarea
-                  rows={2}
-                  value={depositNotes}
-                  onChange={e => setDepositNotes(e.target.value)}
-                  className="w-full px-4 py-2 border rounded-xl font-normal outline-none focus:border-teal-500 bg-white dark:bg-slate-900 resize-none"
-                />
-              </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[11px] text-slate-600 dark:text-slate-300 font-bold">Verified Amount (₹) *</label>
+                        <input
+                          type="number"
+                          min="1"
+                          step="any"
+                          value={entry.amount}
+                          onChange={e => setVerifyEntries(prev => prev.map(en => en.id === entry.id ? { ...en, amount: e.target.value } : en))}
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl font-black outline-none focus:border-teal-500 bg-white dark:bg-slate-900"
+                          required
+                        />
+                      </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700">
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[11px] text-slate-600 dark:text-slate-300 font-bold">UTR / Gateway Ref *</label>
+                        <input
+                          type="text"
+                          value={entry.ref}
+                          onChange={e => setVerifyEntries(prev => prev.map(en => en.id === entry.id ? { ...en, ref: e.target.value } : en))}
+                          placeholder="e.g. UTR123456 / pay_..."
+                          className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold outline-none focus:border-teal-500 bg-white dark:bg-slate-900"
+                          required
+                          autoFocus={idx === 0}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] text-slate-600 dark:text-slate-300 font-bold">Upload Proof / Statement (Optional)</label>
+                      <div className="flex items-center gap-2">
+                        <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-dashed border-teal-400 bg-teal-50/50 dark:bg-teal-950/30 text-teal-700 dark:text-teal-300 text-[11px] font-bold cursor-pointer hover:bg-teal-50">
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{entry.fileName ? 'Change File' : 'Attach Screenshot / PDF'}</span>
+                          <input
+                            type="file"
+                            accept="image/*,.pdf"
+                            className="hidden"
+                            onChange={e => handleEntryFileChange(entry.id, e.target.files?.[0])}
+                          />
+                        </label>
+                        {entry.fileName && (
+                          <span className="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold truncate max-w-44">
+                            ✓ {entry.fileName}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
                 <button
                   type="button"
-                  onClick={() => setDepositModalOpen(false)}
-                  className="px-5 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-500 rounded-xl font-bold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                  onClick={() => setVerifyEntries(prev => [...prev, { id: `entry-${Date.now()}`, amount: '', ref: '', fileName: '', fileData: '' }])}
+                  className="w-full py-2 border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-teal-400 text-teal-600 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-teal-50/40 transition-colors cursor-pointer"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={verifying}
-                  className="flex items-center gap-2 px-6 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-xl font-bold transition-all shadow-md cursor-pointer"
-                >
-                  {verifying ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-                  <span>Authorize &amp; Deposit to Bank</span>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Another Transaction / Split Proof</span>
                 </button>
               </div>
 
-            </form>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-slate-700 dark:text-slate-200 font-bold">Remarks (Optional)</label>
+                <input type="text" value={verifyNotes} onChange={e => setVerifyNotes(e.target.value)}
+                  placeholder="Verification notes or reason for amount difference..."
+                  className="w-full px-4 py-2.5 border rounded-xl font-semibold outline-none focus:border-teal-500 bg-white dark:bg-slate-900" />
+              </div>
 
+              <div className="bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 rounded-xl px-3 py-2 text-[10.5px] text-teal-700 dark:text-teal-300 font-normal">
+                Verifying as <strong>{verifier.name}</strong> — Final verified amount <strong>{formatINR(totalVerifiedInput)}</strong> will be recorded.
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">
+                <button type="button" onClick={() => setVerifyModal(null)}
+                  className="px-5 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-500 rounded-xl font-bold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer">Cancel</button>
+                <button type="submit" disabled={verifying}
+                  className="flex items-center gap-2 px-6 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-xl font-bold transition-all shadow-md cursor-pointer">
+                  {verifying ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+                  <span>Verify {formatINR(totalVerifiedInput)}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
 
-      {/* TOAST ALERT */}
+      {/* TOAST */}
       {toastOpen && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 animate-in slide-in-from-bottom-5 duration-300">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+        <div className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 animate-in slide-in-from-bottom-5 duration-300 ${toastType === 'success' ? 'bg-slate-900 text-white' : 'bg-rose-600 text-white'}`}>
+          {toastType === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-white" />}
           <span className="text-xs font-bold">{toastMsg}</span>
         </div>
       )}
-
     </div>
   )
 }

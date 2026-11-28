@@ -210,9 +210,7 @@ export function InstituteSidebar({ isOpen, onClose }: { isOpen?: boolean; onClos
       subItems: [
         { label: 'Bank Accounts', href: '/institute/payment-settings/banks' },
         { label: 'Cash', href: '/institute/payment-settings/offline' },
-        { label: 'Bank Transfer Verifier', href: '/institute/payment-settings/manual' },
-        { label: 'Payment Gateway', href: '/institute/payment-settings/gateway' },
-        { label: 'Online Manual', href: '/institute/payment-settings/online-manual' },
+        { label: 'Online, Gateway & Verifiers', href: '/institute/payment-settings/manual' },
       ]
     },
     { 

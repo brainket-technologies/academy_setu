@@ -67,6 +67,7 @@ export interface CashVerificationItem {
   bankName: string
   bankAccountNo: string
   collectionDate: string
+  rawDate?: string
   status: 'Pending' | 'Verified & Deposited' | 'Rejected'
   verifiedAt?: string
   verifiedBy?: string
@@ -153,8 +154,8 @@ export async function ensurePaymentSettingsTables() {
         receiver_name VARCHAR(255) NOT NULL,
         receiver_role VARCHAR(100) NOT NULL,
         staff_id VARCHAR(100),
-        bank_name VARCHAR(255) NOT NULL,
-        bank_account_no VARCHAR(100) NOT NULL,
+        bank_name VARCHAR(255) DEFAULT 'Cash In Hand',
+        bank_account_no VARCHAR(100) DEFAULT 'N/A',
         bank_ifsc VARCHAR(50),
         fee_type VARCHAR(100) DEFAULT 'All Fee',
         wallet_balance NUMERIC DEFAULT 0,
@@ -162,6 +163,15 @@ export async function ensurePaymentSettingsTables() {
         created_at TIMESTAMPTZ DEFAULT NOW(),
         updated_at TIMESTAMPTZ DEFAULT NOW()
       );
+    `)
+
+    await pool.query(`
+      DO $$ 
+      BEGIN
+        ALTER TABLE institute_cash_receivers ALTER COLUMN bank_name DROP NOT NULL;
+        ALTER TABLE institute_cash_receivers ALTER COLUMN bank_account_no DROP NOT NULL;
+      EXCEPTION WHEN OTHERS THEN NULL;
+      END $$;
     `)
 
     // 2. Table for Cash Verification Queue
@@ -185,8 +195,19 @@ export async function ensurePaymentSettingsTables() {
         verified_by VARCHAR(255),
         deposit_ref VARCHAR(100),
         notes TEXT,
+        verified_amount NUMERIC,
+        proof_attachments TEXT,
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
+    `)
+
+    await pool.query(`
+      DO $$
+      BEGIN
+        ALTER TABLE institute_cash_verification_queue ADD COLUMN IF NOT EXISTS verified_amount NUMERIC;
+        ALTER TABLE institute_cash_verification_queue ADD COLUMN IF NOT EXISTS proof_attachments TEXT;
+      EXCEPTION WHEN OTHERS THEN NULL;
+      END $$;
     `)
 
     // 3. Table for Verifiers (Authorized staff who verify transactions on the basis of bank account)
@@ -251,54 +272,21 @@ export async function ensurePaymentSettingsTables() {
         INSERT INTO institute_bank_accounts 
           (bank_name, account_holder_name, account_no, ifsc_code, branch_name, upi_id, opening_balance, status)
         VALUES
-          ('HDFC Bank Ltd', 'Cosmopolitan Institute Fee Account', '50100492817263', 'HDFC0001824', 'Knowledge Park, New Delhi', 'cosmopolitan.inst@okhdfcbank', 50000, 'Active'),
-          ('State Bank of India', 'Cosmopolitan Academic Collections', '382910482910', 'SBIN0004821', 'Institutional Enclave, New Delhi', 'cosmopolitan.inst@sbi', 25000, 'Active'),
-          ('ICICI Bank Ltd', 'Cosmopolitan General Fund', '109205001948', 'ICIC0001092', 'Sector 62, Institutional Branch', 'cosmopolitan.gen@icici', 10000, 'Active'),
-          ('Punjab National Bank', 'Cosmopolitan Trust Operations', '0928000100281', 'PUNB0092800', 'Main Enclave, New Delhi', 'cosmopolitan.ops@okpnb', 15000, 'Active')
+          ('HDFC Bank Ltd', 'Institute Fee Account', '50100492817263', 'HDFC0001824', 'Main Branch', 'institute.fees@okhdfcbank', 50000, 'Active')
       `)
     }
 
-    // Seed default receivers if empty
+    // Initialize active receiver from actual staff if empty
     const recCount = await pool.query(`SELECT COUNT(*) FROM institute_cash_receivers`)
     if (parseInt(recCount.rows[0].count) === 0) {
-      await pool.query(`
-        INSERT INTO institute_cash_receivers (receiver_name, receiver_role, staff_id, bank_name, bank_account_no, bank_ifsc, fee_type, wallet_balance, status)
-        VALUES 
-          ('Aman Kuar', 'Senior Accountant', 'EMP-001', 'HDFC Bank Ltd', '50100492817263', 'HDFC0001824', 'All Fee', 32000, 'Active'),
-          ('SK Verma', 'Chief Cashier', 'EMP-002', 'State Bank of India', '382910482910', 'SBIN0004821', 'Class Fee', 16500, 'Active'),
-          ('Kamlesh Kumar', 'Accounts Executive', 'EMP-003', 'ICICI Bank Ltd', '109205001948', 'ICIC0001092', 'Admission Fee', 0, 'Active')
-      `)
-    }
-
-    // Seed default verifiers if empty
-    const verCount = await pool.query(`SELECT COUNT(*) FROM institute_verifiers`)
-    if (parseInt(verCount.rows[0].count) === 0) {
-      await pool.query(`
-        INSERT INTO institute_verifiers (name, employee_id, role, email, contact, assigned_bank_name, assigned_account_no, status)
-        VALUES
-          ('Dr. Sarah Mukherjee', 'EMP-ADM-001', 'Principal / Chief Auditor', 'principal@cosmopolitan.edu.in', '+91 98765 43200', 'HDFC Bank Ltd', '50100492817263', 'Active'),
-          ('SK Verma', 'EMP-FIN-002', 'Chief Bursar & Verifier', 'sk.verma@cosmopolitan.edu.in', '+91 98765 43211', 'State Bank of India', '382910482910', 'Active'),
-          ('Kamlesh Kumar', 'EMP-ACC-003', 'Senior Reconciler', 'kamlesh.k@cosmopolitan.edu.in', '+91 98765 43212', 'ICICI Bank Ltd', '109205001948', 'Active')
-      `)
-    }
-
-    // Seed sample pending verification entries if queue is empty
-    const queueCount = await pool.query(`SELECT COUNT(*) FROM institute_cash_verification_queue`)
-    if (parseInt(queueCount.rows[0].count) === 0) {
-      await pool.query(`
-        INSERT INTO institute_cash_verification_queue 
-          (receiver_name, receiver_role, student_name, receipt_no, fee_type, amount, bank_name, bank_account_no, collection_date, status, notes)
-        VALUES 
-          ('Aman Kuar', 'Senior Accountant', 'Aarav Sharma', 'REC-2026-10482', 'Monthly Class Fee', 18000, 'HDFC Bank Ltd', '50100492817263', NOW() - INTERVAL '1 day', 'Pending', 'Cash received at desk counter 1 for November fee'),
-          ('Aman Kuar', 'Senior Accountant', 'Rohan Gupta', 'REC-2026-10483', 'Admission Fee', 14000, 'HDFC Bank Ltd', '50100492817263', NOW() - INTERVAL '4 hours', 'Pending', 'New session admission cash receipt'),
-          ('SK Verma', 'Chief Cashier', 'Ananya Patel', 'REC-2026-10484', 'Monthly Class Fee', 16500, 'State Bank of India', '382910482910', NOW() - INTERVAL '2 hours', 'Pending', 'Cash collected at main fee counter 2'),
-          ('Aman Kuar', 'Senior Accountant', 'Ishaan Malhotra', 'REC-2026-10470', 'Monthly Class Fee', 22000, 'HDFC Bank Ltd', '50100492817263', NOW() - INTERVAL '3 days', 'Verified & Deposited', 'Cash banked via HDFC deposit slip')
-      `)
-      await pool.query(`
-        UPDATE institute_cash_verification_queue
-        SET verified_at = NOW() - INTERVAL '2 days', verified_by = 'Dr. Sarah Mukherjee (HDFC Verifier)', deposit_ref = 'DEP-HDFC-99182'
-        WHERE receipt_no = 'REC-2026-10470'
-      `)
+      const realTeacher = await pool.query(`SELECT id, name, contact FROM institute_teachers WHERE name IS NOT NULL AND TRIM(name) != '' ORDER BY name ASC LIMIT 1`)
+      if (realTeacher.rows.length > 0) {
+        const t = realTeacher.rows[0]
+        await pool.query(`
+          INSERT INTO institute_cash_receivers (receiver_name, receiver_role, staff_id, bank_name, bank_account_no, bank_ifsc, fee_type, wallet_balance, status)
+          VALUES ($1, 'Chief Cashier', $2, 'Cash In Hand', 'N/A', '', 'All Fee', 0, 'Active')
+        `, [t.name, t.id])
+      }
     }
 
     // Seed default online manual settings row if empty
@@ -308,12 +296,12 @@ export async function ensurePaymentSettingsTables() {
         INSERT INTO institute_online_manual_settings (enabled, receiver_name, bank_name, account_no, ifsc_code, branch_name, upi_id, instructions, show_to_students)
         VALUES (
           true,
-          'Cosmopolitan Institute Fee Desk',
+          'Institute Fee Desk',
           'HDFC Bank Ltd',
           '50100492817263',
           'HDFC0001824',
-          'Knowledge Park, New Delhi',
-          'cosmopolitan.inst@okhdfcbank',
+          'Main Branch',
+          'institute.fees@okhdfcbank',
           'Transfer exact fee via UPI or NetBanking. Enter Transaction UTR / Ref ID and attach receipt screenshot.',
           true
         )
@@ -327,22 +315,16 @@ export async function ensurePaymentSettingsTables() {
 // ── 1. FETCH EXISTING STAFF FOR RECEIVER & VERIFIER SELECTION ──
 export async function fetchStaffForReceivers(): Promise<{ success: boolean; data: StaffOption[]; error?: string }> {
   try {
-    const staffList: StaffOption[] = [
-      { id: 'staff-aman', name: 'Aman Kuar', role: 'Senior Accountant', type: 'Employee', contact: '+91 98765 43210', email: 'aman.kuar@cosmopolitan.edu.in' },
-      { id: 'staff-skverma', name: 'SK Verma', role: 'Chief Cashier', type: 'Employee', contact: '+91 98765 43211', email: 'sk.verma@cosmopolitan.edu.in' },
-      { id: 'staff-kamlesh', name: 'Kamlesh Kumar', role: 'Accounts Executive', type: 'Employee', contact: '+91 98765 43212', email: 'kamlesh.k@cosmopolitan.edu.in' },
-      { id: 'staff-sarah', name: 'Dr. Sarah Mukherjee', role: 'Principal / Admin', type: 'Staff', contact: '+91 98765 43200', email: 'principal@cosmopolitan.edu.in' },
-      { id: 'staff-priya', name: 'Priya Sharma', role: 'Front Desk Cashier', type: 'Employee', contact: '+91 98765 43214', email: 'priya.s@cosmopolitan.edu.in' }
-    ]
+    const staffList: StaffOption[] = []
 
     try {
-      const tRes = await pool.query(`SELECT id, name, username, contact, email, role FROM institute_teachers WHERE name IS NOT NULL`)
+      const tRes = await pool.query(`SELECT id, name, username, contact, email FROM institute_teachers WHERE name IS NOT NULL AND TRIM(name) != '' ORDER BY name ASC`)
       tRes.rows.forEach(r => {
         if (!staffList.some(s => s.name.toLowerCase() === String(r.name).toLowerCase())) {
           staffList.push({
             id: String(r.id),
             name: String(r.name),
-            role: r.role || 'Senior Faculty',
+            role: 'Teacher',
             type: 'Teacher',
             contact: r.contact || undefined,
             email: r.email || undefined
@@ -354,7 +336,7 @@ export async function fetchStaffForReceivers(): Promise<{ success: boolean; data
     }
 
     try {
-      const eRes = await pool.query(`SELECT id, name, role, contact FROM institute_employees WHERE name IS NOT NULL`)
+      const eRes = await pool.query(`SELECT id, name, role, contact FROM institute_employees WHERE name IS NOT NULL AND TRIM(name) != '' ORDER BY name ASC`)
       eRes.rows.forEach(r => {
         if (!staffList.some(s => s.name.toLowerCase() === String(r.name).toLowerCase())) {
           staffList.push({
@@ -540,14 +522,17 @@ export async function saveCashReceiver(payload: {
   receiverName: string
   receiverRole: string
   staffId?: string
-  bankName: string
-  bankAccountNo: string
+  bankName?: string
+  bankAccountNo?: string
   bankIfsc?: string
   feeType: string
   status?: 'Active' | 'Inactive'
 }): Promise<{ success: boolean; id?: string; error?: string }> {
   try {
     await ensurePaymentSettingsTables()
+
+    const bName = payload.bankName || 'Cash In Hand'
+    const bAcc = payload.bankAccountNo || 'N/A'
 
     if (payload.id && !payload.id.startsWith('temp-')) {
       await pool.query(
@@ -560,8 +545,8 @@ export async function saveCashReceiver(payload: {
           payload.receiverName,
           payload.receiverRole,
           payload.staffId || '',
-          payload.bankName,
-          payload.bankAccountNo,
+          bName,
+          bAcc,
           payload.bankIfsc || '',
           payload.feeType,
           payload.status || 'Active',
@@ -579,8 +564,8 @@ export async function saveCashReceiver(payload: {
           payload.receiverName,
           payload.receiverRole,
           payload.staffId || '',
-          payload.bankName,
-          payload.bankAccountNo,
+          bName,
+          bAcc,
           payload.bankIfsc || '',
           payload.feeType,
           payload.status || 'Active'
@@ -665,6 +650,7 @@ export async function fetchReceiverById(id: string): Promise<{
         bankName: q.bank_name || r.bank_name,
         bankAccountNo: q.bank_account_no || r.bank_account_no,
         collectionDate: q.collection_date ? new Date(q.collection_date).toLocaleDateString('en-GB') : '',
+        rawDate: q.collection_date ? new Date(q.collection_date).toISOString() : '',
         status: (q.status as any) || 'Pending',
         verifiedAt: q.verified_at ? new Date(q.verified_at).toLocaleDateString('en-GB') : undefined,
         verifiedBy: q.verified_by || undefined,
@@ -800,6 +786,7 @@ export async function fetchVerifierById(id: string): Promise<{
         bankName: q.bank_name,
         bankAccountNo: q.bank_account_no || '',
         collectionDate: q.collection_date ? new Date(q.collection_date).toLocaleDateString('en-GB') : '',
+        rawDate: q.collection_date ? new Date(q.collection_date).toISOString() : '',
         status: (q.status as any) || 'Pending',
         verifiedAt: q.verified_at ? new Date(q.verified_at).toLocaleDateString('en-GB') : undefined,
         verifiedBy: q.verified_by || undefined,
@@ -941,6 +928,7 @@ export async function fetchVerificationQueue(): Promise<{
         bankName: r.bank_name,
         bankAccountNo: r.bank_account_no || '',
         collectionDate: r.collection_date ? new Date(r.collection_date).toLocaleDateString('en-GB') : '',
+        rawDate: r.collection_date ? new Date(r.collection_date).toISOString() : '',
         status: (r.status as any) || 'Pending',
         verifiedAt: r.verified_at ? new Date(r.verified_at).toLocaleDateString('en-GB') : undefined,
         verifiedBy: r.verified_by || undefined,
@@ -956,13 +944,15 @@ export async function fetchVerificationQueue(): Promise<{
   }
 }
 
-// Verifier action: deposit cash into designated bank account with authorization check
+// Verifier action: deposit cash / verify online payment with authorization check, variable amount & multiple proofs
 export async function depositCashToBank(payload: {
   queueId: string
   depositRef: string
   verifiedBy?: string
   verifierId?: string
   notes?: string
+  verifiedAmount?: number
+  proofs?: { amount: number; ref: string; fileName?: string; fileData?: string }[]
 }): Promise<{ success: boolean; error?: string }> {
   try {
     await ensurePaymentSettingsTables()
@@ -973,7 +963,8 @@ export async function depositCashToBank(payload: {
     }
 
     const item = itemRes.rows[0]
-    const amt = parseFloat(item.amount || '0')
+    const originalAmt = parseFloat(item.amount || '0')
+    const finalAmt = payload.verifiedAmount !== undefined && payload.verifiedAmount > 0 ? payload.verifiedAmount : originalAmt
 
     // Authorization verification: if verifierId provided, check if authorized for this bank
     if (payload.verifierId) {
@@ -989,6 +980,14 @@ export async function depositCashToBank(payload: {
       }
     }
 
+    const varianceNote = finalAmt !== originalAmt
+      ? ` [Requested: ₹${originalAmt}, Verified: ₹${finalAmt}]`
+      : ''
+    const proofCountNote = payload.proofs && payload.proofs.length > 1
+      ? ` [${payload.proofs.length} split entries]`
+      : ''
+    const noteSuffix = (payload.notes ? `[Verified: ${payload.notes}]` : '[Verified & Cleared]') + varianceNote + proofCountNote
+
     // 1. Update queue status to Verified & Deposited
     await pool.query(
       `UPDATE institute_cash_verification_queue
@@ -996,12 +995,17 @@ export async function depositCashToBank(payload: {
            verified_at = NOW(),
            verified_by = $1,
            deposit_ref = $2,
-           notes = COALESCE(notes, '') || ' ' || $3
-       WHERE id = $4`,
+           amount = $3,
+           verified_amount = $3,
+           proof_attachments = $4,
+           notes = COALESCE(notes, '') || ' ' || $5
+       WHERE id = $6`,
       [
         payload.verifiedBy || 'Authorized Bank Transfer Verifier',
         payload.depositRef,
-        payload.notes ? `[Banked: ${payload.notes}]` : '[Verified & Banked]',
+        finalAmt,
+        payload.proofs ? JSON.stringify(payload.proofs) : null,
+        noteSuffix,
         payload.queueId
       ]
     )
@@ -1012,7 +1016,7 @@ export async function depositCashToBank(payload: {
        SET wallet_balance = GREATEST(0, wallet_balance - $1),
            updated_at = NOW()
        WHERE receiver_name = $2`,
-      [amt, item.receiver_name]
+      [originalAmt, item.receiver_name]
     )
 
     // 3. Log a verified Bank Transfer entry in the Ledger system
@@ -1023,11 +1027,11 @@ export async function depositCashToBank(payload: {
          ON CONFLICT DO NOTHING`,
         [
           payload.depositRef,
-          amt,
+          finalAmt,
           item.receiver_name,
           `${item.bank_name} (${item.bank_account_no})`,
           item.bank_name,
-          `Desk cash collection verified & deposited by ${payload.verifiedBy || 'Verifier'} from ${item.receiver_name} for student ${item.student_name} (${item.receipt_no})`
+          `Payment verified by ${payload.verifiedBy || 'Verifier'} for student ${item.student_name} (${item.receipt_no})`
         ]
       )
     } catch (e) {
@@ -1061,14 +1065,16 @@ export async function recordCashCollection(payload: {
     let bAcc = payload.bankAccountNo || '50100492817263'
     let rRole = payload.receiverRole || 'Cashier'
 
-    const recRes = await pool.query(
-      `SELECT bank_name, bank_account_no, receiver_role FROM institute_cash_receivers WHERE receiver_name = $1 LIMIT 1`,
-      [payload.receiverName]
-    )
-    if (recRes.rows.length > 0) {
-      bName = recRes.rows[0].bank_name || bName
-      bAcc = recRes.rows[0].bank_account_no || bAcc
-      rRole = recRes.rows[0].receiver_role || rRole
+    const isCashDesk = bName === 'Cash In Hand' || bAcc === 'N/A'
+
+    if (isCashDesk) {
+      const recRes = await pool.query(
+        `SELECT bank_name, bank_account_no, receiver_role FROM institute_cash_receivers WHERE receiver_name = $1 LIMIT 1`,
+        [payload.receiverName]
+      )
+      if (recRes.rows.length > 0) {
+        rRole = recRes.rows[0].receiver_role || rRole
+      }
     }
 
     const insRes = await pool.query(
@@ -1090,12 +1096,14 @@ export async function recordCashCollection(payload: {
       ]
     )
 
-    await pool.query(
-      `UPDATE institute_cash_receivers
-       SET wallet_balance = wallet_balance + $1, updated_at = NOW()
-       WHERE receiver_name = $2`,
-      [payload.amount, payload.receiverName]
-    )
+    if (isCashDesk) {
+      await pool.query(
+        `UPDATE institute_cash_receivers
+         SET wallet_balance = wallet_balance + $1, updated_at = NOW()
+         WHERE receiver_name = $2`,
+        [payload.amount, payload.receiverName]
+      )
+    }
 
     return { success: true, id: String(insRes.rows[0].id) }
   } catch (err: any) {

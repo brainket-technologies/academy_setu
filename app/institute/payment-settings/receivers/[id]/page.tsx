@@ -288,7 +288,7 @@ export default function ReceiverDetailPage() {
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Cash collection profile and transaction log mapped to {receiver.bankName}
+              Cash collection profile and ledger transactions
             </p>
           </div>
         </div>
@@ -333,20 +333,25 @@ export default function ReceiverDetailPage() {
           </div>
         </div>
 
-        {/* Assigned Deposit Bank */}
+        {/* Verification & Cash Flow Info */}
         <div className="bg-white/10 backdrop-blur-xs p-4 rounded-2xl border border-white/15 min-w-[300px] space-y-1.5 shrink-0">
           <span className="text-[10px] font-black uppercase tracking-wider text-teal-300 flex items-center gap-1">
-            <Landmark className="w-3.5 h-3.5" />
-            Associated Deposit Bank Account
+            <Coins className="w-3.5 h-3.5" />
+            Cash Verification Flow
           </span>
           <div className="flex items-center gap-2 pt-0.5">
-            <span className="text-base font-black text-white">{receiver.bankName}</span>
+            <span className="text-base font-black text-white">Physical Cash Collection Desk</span>
           </div>
-          <p className="text-xs font-mono text-slate-300">A/C: {receiver.bankAccountNo}</p>
-          {assignedVerifier && (
+          <p className="text-xs text-slate-300">Physical cash in hand collected at desk</p>
+          {assignedVerifier ? (
             <p className="text-[11px] text-teal-300 font-medium pt-1 border-t border-white/10 flex items-center gap-1">
               <User className="w-3.5 h-3.5" />
-              Authorized Verifier: <strong>{assignedVerifier.name}</strong>
+              Assigned Verifier: <strong>{assignedVerifier.name}</strong>
+            </p>
+          ) : (
+            <p className="text-[11px] text-teal-300 font-medium pt-1 border-t border-white/10 flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Routes to Authorized Cash Verifier
             </p>
           )}
         </div>
@@ -670,23 +675,23 @@ export default function ReceiverDetailPage() {
                         </div>
                       ) : (
                         <span className="text-amber-600 italic text-[11px] font-medium">
-                          In cash hand (Awaiting deposit to {t.bankName})
+                          In hand (Awaiting verifier physical count)
                         </span>
                       )}
                     </td>
 
                     <td className="px-4 py-4 text-center">
                       <div className="flex items-center justify-center gap-2">
-                        {/* Verify & Bank Action Button for Pending Vouchers */}
+                        {/* Verify & Audit Action Button for Pending Vouchers */}
                         {t.status === 'Pending' && (
                           <button
                             type="button"
                             onClick={() => handleOpenDepositModal(t)}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-xs transition-all cursor-pointer"
-                            title="Verify and deposit cash into bank account"
+                            title="Verify and audit physical cash received"
                           >
                             <ShieldCheck className="w-3.5 h-3.5" />
-                            <span>Verify &amp; Bank</span>
+                            <span>Verify Cash</span>
                           </button>
                         )}
 
@@ -711,7 +716,7 @@ export default function ReceiverDetailPage() {
 
       </div>
 
-      {/* VERIFY & DEPOSIT CASH MODAL */}
+      {/* VERIFY CASH COLLECTION MODAL */}
       {depositModalOpen && selectedTx && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-lg shadow-2xl p-6 space-y-6 animate-in zoom-in-95 duration-200">
@@ -720,7 +725,7 @@ export default function ReceiverDetailPage() {
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-teal-600" />
                 <h3 className="text-base font-black text-slate-800 dark:text-slate-100">
-                  Verify &amp; Deposit to {receiver.bankName}
+                  Verify Cash Collection Voucher
                 </h3>
               </div>
               <button 
@@ -750,12 +755,12 @@ export default function ReceiverDetailPage() {
                 <span className="font-black text-base text-teal-600">₹{Math.round(selectedTx.amount).toLocaleString('en-IN')}/-</span>
               </div>
               <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2">
-                <span className="text-slate-400">Depositing into Account:</span>
-                <span className="font-bold text-blue-600">{receiver.bankName} (A/C: {receiver.bankAccountNo})</span>
+                <span className="text-slate-400">Payment Medium:</span>
+                <span className="font-bold text-amber-600">Physical Cash (In Hand)</span>
               </div>
               {assignedVerifier && (
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Designated Bank Verifier:</span>
+                  <span className="text-slate-400">Authorized Cash Verifier:</span>
                   <span className="font-bold text-teal-700 dark:text-teal-300">{assignedVerifier.name}</span>
                 </div>
               )}
@@ -763,10 +768,10 @@ export default function ReceiverDetailPage() {
 
             <form onSubmit={handleConfirmDeposit} className="space-y-4 text-xs font-semibold">
               <div className="flex flex-col gap-1.5">
-                <label className="text-slate-700 dark:text-slate-200 font-bold">Bank Deposit Slip / Challan Reference No. *</label>
+                <label className="text-slate-700 dark:text-slate-200 font-bold">Cash Verification Slip / Count Ref No. *</label>
                 <input
                   type="text"
-                  placeholder="e.g. DEP-HDFC-99182 / Branch Challan Ref"
+                  placeholder="e.g. VER-CASH-99182 / Cash Audit Ref"
                   value={depositRef}
                   onChange={e => setDepositRef(e.target.value)}
                   className="w-full px-4 py-2.5 border rounded-xl font-mono font-bold outline-none focus:border-teal-500 bg-white dark:bg-slate-900"
@@ -775,7 +780,7 @@ export default function ReceiverDetailPage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-slate-700 dark:text-slate-200 font-bold">Deposit Narration / Audit Notes</label>
+                <label className="text-slate-700 dark:text-slate-200 font-bold">Verification Narration / Audit Notes</label>
                 <textarea
                   rows={2}
                   value={depositNotes}
@@ -798,7 +803,7 @@ export default function ReceiverDetailPage() {
                   className="flex items-center gap-2 px-6 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-xl font-bold transition-all shadow-md cursor-pointer"
                 >
                   {verifying ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-                  <span>Authorize &amp; Deposit to Bank</span>
+                  <span>Authorize &amp; Verify Cash</span>
                 </button>
               </div>
 

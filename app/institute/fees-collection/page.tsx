@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import Link from 'next/link'
 import {
-  Search, Upload, Filter, Plus, MoreHorizontal, ChevronLeft, ChevronRight,
+  Search, Upload, Filter, Plus, MoreHorizontal, ChevronLeft, ChevronRight, ChevronDown, ChevronUp,
   ChevronsLeft, ChevronsRight, Receipt, Printer, X, Check, CheckCircle2,
   Clock, DollarSign, Wallet, ArrowRight, ArrowLeft, Download, CreditCard, RotateCcw,
   AlertCircle, Building2, User, Phone, FileText, Trash2, GraduationCap, BookOpen,
@@ -534,7 +534,9 @@ function FeeCollectionContent() {
   const [collectMethodError, setCollectMethodError] = useState<boolean>(false)
   const [collectStep, setCollectStep] = useState<'PAY_FEE' | 'SUMMARY' | 'ONLINE_MANUAL' | 'ATTACH_SCREENSHOT' | 'CASH_COUNTER' | 'GATEWAY'>('PAY_FEE')
   const [manualTab, setManualTab] = useState<'QR' | 'BANK' | 'UPI'>('QR')
-  const [monthExpanded, setMonthExpanded] = useState<boolean>(true)
+  const [monthExpanded, setMonthExpanded] = useState<boolean>(false)
+  const [summaryBreakdownOpen, setSummaryBreakdownOpen] = useState<boolean>(false)
+  const [isCustomAmount, setIsCustomAmount] = useState<boolean>(false)
   const [copiedField, setCopiedField] = useState<string | null>(null)
   const [paymentEntries, setPaymentEntries] = useState<PaymentDetailEntry[]>([
     {
@@ -550,7 +552,7 @@ function FeeCollectionContent() {
 
   // Cash Receiver & Online Manual Payment Configuration states
   const [activeReceivers, setActiveReceivers] = useState<any[]>([])
-  const [selectedReceiverName, setSelectedReceiverName] = useState<string>('Aman Kuar')
+  const [selectedReceiverName, setSelectedReceiverName] = useState<string>('')
   const [onlineManualInfo, setOnlineManualInfo] = useState<any>(null)
   const [availableBanks, setAvailableBanks] = useState<any[]>([])
   const [selectedDirectBankId, setSelectedDirectBankId] = useState<string>('')
@@ -558,11 +560,15 @@ function FeeCollectionContent() {
   // Multi Month Collect Modal
   const [multiCollectModalOpen, setMultiCollectModalOpen] = useState(false)
   const [multiCollectAmounts, setMultiCollectAmounts] = useState<Record<string, number>>({})
-  const [multiCollectMethod, setMultiCollectMethod] = useState<string>('')
+  const [multiCollectMethod, setMultiCollectMethod] = useState<string>('UPI')
   const [multiCollectTxnId, setMultiCollectTxnId] = useState<string>('')
   const [multiCollectRemarks, setMultiCollectRemarks] = useState<string>('')
   const [multiCollectAttachments, setMultiCollectAttachments] = useState<FeeAttachment[]>([])
   const [multiMethodError, setMultiMethodError] = useState<boolean>(false)
+  const [multiCollectStep, setMultiCollectStep] = useState<'SELECT' | 'SUMMARY' | 'ONLINE_MANUAL' | 'CASH_COUNTER'>('SELECT')
+  const [multiManualTab, setMultiManualTab] = useState<'QR' | 'BANK' | 'UPI'>('QR')
+  const [multiSummaryBreakdownOpen, setMultiSummaryBreakdownOpen] = useState<boolean>(false)
+  const [expandedMonthIds, setExpandedMonthIds] = useState<Record<string, boolean>>({})
   const multiFileInputRef = useRef<HTMLInputElement>(null)
 
   // Attachment Viewer Modal State
@@ -775,6 +781,9 @@ function FeeCollectionContent() {
       if (res.success && res.data && res.data.length > 0) {
         setActiveReceivers(res.data)
         setSelectedReceiverName(res.data[0].receiverName)
+      } else {
+        setActiveReceivers([])
+        setSelectedReceiverName('')
       }
     }).catch(e => console.error(e))
 
@@ -994,19 +1003,20 @@ function FeeCollectionContent() {
     setCollectModalMonth(record)
     const initialAmt = String(record.pendingAmount > 0 ? record.pendingAmount : record.netFee)
     setCollectAmount(initialAmt)
+    setIsCustomAmount(false)
     setCollectPaymentMethod('UPI')
     setCollectMethodError(false)
     setCollectStep('PAY_FEE')
     setManualTab('QR')
-    setMonthExpanded(true)
-    const initialTxn = `REQ-${Math.floor(100000 + Math.random() * 900000)}`
-    setCollectTxnId(initialTxn)
+    setMonthExpanded(false)
+    setSummaryBreakdownOpen(false)
+    setCollectTxnId('')
     setCollectRemarks(`Fee payment request for ${record.monthName}`)
     setPaymentEntries([
       {
         id: `entry-${Date.now()}`,
         amount: initialAmt,
-        txnId: initialTxn,
+        txnId: '',
         remarks: `Fee payment request for ${record.monthName}`,
         attachment: null,
         previewUrl: ''
@@ -1030,7 +1040,7 @@ function FeeCollectionContent() {
       {
         id: `entry-${Date.now()}-${prev.length + 1}`,
         amount: rem > 0 ? String(rem) : '',
-        txnId: `REQ-${Math.floor(100000 + Math.random() * 900000)}`,
+        txnId: '',
         remarks: `Fee installment ${prev.length + 1} for ${collectModalMonth?.monthName || 'fees'}`,
         attachment: null,
         previewUrl: ''
@@ -1146,7 +1156,19 @@ function FeeCollectionContent() {
     const allTxnIds = paymentEntries
       .map(e => e.txnId?.trim())
       .filter(Boolean)
-      .join(', ') || collectTxnId || `REQ-${Math.floor(100000 + Math.random() * 900000)}`
+      .join(', ') || (collectTxnId ? collectTxnId.trim() : '')
+
+    // For non-cash payments, Transaction ID and Payment Attachment are strictly required
+    if (collectPaymentMethod !== 'Cash') {
+      if (!allTxnIds) {
+        toast.error('Transaction Reference / UTR ID is required')
+        return
+      }
+      if (allAttachments.length === 0) {
+        toast.error('Payment screenshot / receipt attachment is required')
+        return
+      }
+    }
 
     const allRemarks = paymentEntries
       .map(e => e.remarks?.trim())
@@ -1175,21 +1197,35 @@ function FeeCollectionContent() {
 
     setMonthlyRecords(updatedMonthly)
 
-    // If Cash collection, route directly to Bank Transfer Verifier queue
+    // Route Cash to Cash Receiver queue, and Online Manual / Gateway to Bank Verifier queue
     if (collectPaymentMethod === 'Cash') {
       const chosenReceiver = activeReceivers.find(r => r.receiverName === selectedReceiverName) || activeReceivers[0]
       recordCashCollection({
-        receiverName: chosenReceiver?.receiverName || 'Aman Kuar',
-        receiverRole: chosenReceiver?.receiverRole || 'Senior Accountant',
+        receiverName: chosenReceiver?.receiverName || selectedReceiverName || 'Counter Cash Desk',
+        receiverRole: chosenReceiver?.receiverRole || 'Cashier',
         studentName: selectedStudent.name,
         studentId: String(selectedStudent.id),
         receiptNo: `REC-2026-${Date.now().toString().slice(-5)}`,
         feeType: collectModalMonth.heads[0]?.headName || 'Monthly Class Fee',
         amount: payNum,
-        bankName: chosenReceiver?.bankName || 'HDFC Bank Ltd',
-        bankAccountNo: chosenReceiver?.bankAccountNo || '50100492817263',
+        bankName: 'Cash In Hand',
+        bankAccountNo: 'N/A',
         notes: collectRemarks || `Desk counter cash collection for ${collectModalMonth.monthName}`
       }).catch(err => console.error('recordCashCollection error:', err))
+    } else {
+      const chosenBank = availableBanks.find(b => b.id === selectedDirectBankId) || availableBanks[0]
+      recordCashCollection({
+        receiverName: chosenBank?.accountHolderName || 'Online Portal',
+        receiverRole: collectPaymentMethod,
+        studentName: selectedStudent.name,
+        studentId: String(selectedStudent.id),
+        receiptNo: allTxnIds || `ONL-2026-${Date.now().toString().slice(-5)}`,
+        feeType: collectModalMonth.heads[0]?.headName || 'Monthly Class Fee',
+        amount: payNum,
+        bankName: chosenBank?.bankName || onlineManualInfo?.bankName || 'HDFC Bank Ltd',
+        bankAccountNo: chosenBank?.accountNo || onlineManualInfo?.accountNo || '50100492817263',
+        notes: `Online Manual (${collectPaymentMethod}) | UTR: ${allTxnIds}${allRemarks ? ' | ' + allRemarks : ''}`
+      }).catch(err => console.error('recordOnlineCollection error:', err))
     }
 
     // Persist monthly records
@@ -1297,9 +1333,13 @@ function FeeCollectionContent() {
       if (found) amounts[id] = found.pendingAmount > 0 ? found.pendingAmount : found.netFee
     })
     setMultiCollectAmounts(amounts)
-    setMultiCollectMethod('')
+    setMultiCollectMethod('UPI')
+    setMultiCollectStep('SELECT')
+    setMultiManualTab('QR')
+    setMultiSummaryBreakdownOpen(false)
+    setExpandedMonthIds({})
     setMultiMethodError(false)
-    setMultiCollectTxnId(`REQ-${Math.floor(100000 + Math.random() * 900000)}`)
+    setMultiCollectTxnId('')
     setMultiCollectRemarks(`Consolidated payment request for ${selectedMonthIds.length} months`)
     setMultiCollectAttachments([])
     setMultiCollectModalOpen(true)
@@ -1336,6 +1376,18 @@ function FeeCollectionContent() {
       return
     }
 
+    // For non-cash payments, Transaction ID and Payment Attachment are strictly required
+    if (multiCollectMethod !== 'Cash') {
+      if (!multiCollectTxnId || !multiCollectTxnId.trim()) {
+        toast.error('Transaction Reference / UTR ID is required')
+        return
+      }
+      if (multiCollectAttachments.length === 0) {
+        toast.error('Payment screenshot / receipt attachment is required')
+        return
+      }
+    }
+
     const newPayDate = new Date().toISOString().split('T')[0]
     let totalRequestedNow = 0
 
@@ -1348,7 +1400,7 @@ function FeeCollectionContent() {
           requestedAmount: payNum,
           status: 'Requested' as const,
           paymentMethod: multiCollectMethod,
-          transactionId: multiCollectTxnId || `REQ-${Math.floor(100000 + Math.random() * 900000)}`,
+          transactionId: multiCollectTxnId?.trim() || '',
           remarks: multiCollectRemarks,
           attachments: multiCollectAttachments,
           attachmentName: multiCollectAttachments.map(a => a.name).join(', '),
@@ -1359,6 +1411,36 @@ function FeeCollectionContent() {
     })
 
     setMonthlyRecords(updatedMonthly)
+
+    if (multiCollectMethod === 'Cash') {
+      const chosenReceiver = activeReceivers.find(r => r.receiverName === selectedReceiverName) || activeReceivers[0]
+      recordCashCollection({
+        receiverName: chosenReceiver?.receiverName || selectedReceiverName || 'Counter Cash Desk',
+        receiverRole: chosenReceiver?.receiverRole || 'Cashier',
+        studentName: selectedStudent.name,
+        studentId: String(selectedStudent.id),
+        receiptNo: `REC-2026-${Date.now().toString().slice(-5)}`,
+        feeType: `Consolidated Fee (${selectedMonthIds.length} Months)`,
+        amount: totalRequestedNow,
+        bankName: 'Cash In Hand',
+        bankAccountNo: 'N/A',
+        notes: multiCollectRemarks || `Desk counter cash collection for ${selectedMonthIds.length} months`
+      }).catch(err => console.error('recordCashCollection error:', err))
+    } else {
+      const chosenBank = availableBanks.find(b => b.id === selectedDirectBankId) || availableBanks[0]
+      recordCashCollection({
+        receiverName: chosenBank?.accountHolderName || 'Online Portal',
+        receiverRole: multiCollectMethod,
+        studentName: selectedStudent.name,
+        studentId: String(selectedStudent.id),
+        receiptNo: multiCollectTxnId?.trim() || `ONL-2026-${Date.now().toString().slice(-5)}`,
+        feeType: `Consolidated Fee (${selectedMonthIds.length} Months)`,
+        amount: totalRequestedNow,
+        bankName: chosenBank?.bankName || onlineManualInfo?.bankName || 'HDFC Bank Ltd',
+        bankAccountNo: chosenBank?.accountNo || onlineManualInfo?.accountNo || '50100492817263',
+        notes: `Online Manual (${multiCollectMethod}) | UTR: ${multiCollectTxnId?.trim() || ''}${multiCollectRemarks ? ' | ' + multiCollectRemarks : ''}`
+      }).catch(err => console.error('recordOnlineCollection error:', err))
+    }
 
     const studentId = String(selectedStudent.id)
     if (typeof window !== 'undefined') {
@@ -2815,18 +2897,94 @@ function FeeCollectionContent() {
 
                     {/* Sticky Bottom Floating Bar */}
                     <div className="sticky bottom-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-3 pb-1 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                      <div className="text-center">
-                        <span className="text-[10px] text-slate-400 font-black uppercase tracking-wider block">
+                      {/* Custom Amount Option Mode Selector */}
+                      <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCustomAmount(false)
+                            const fullAmt = String(collectModalMonth.pendingAmount)
+                            setCollectAmount(fullAmt)
+                            setPaymentEntries(prev => prev.map((item, idx) => idx === 0 ? { ...item, amount: fullAmt } : item))
+                          }}
+                          className={`flex-1 py-1 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            !isCustomAmount
+                              ? 'bg-white dark:bg-slate-700 text-[#0f766e] dark:text-teal-300 shadow-xs'
+                              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                          }`}
+                        >
+                          Full Due (₹{collectModalMonth.pendingAmount.toLocaleString('en-IN')})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCustomAmount(true)
+                          }}
+                          className={`flex-1 py-1 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            isCustomAmount
+                              ? 'bg-white dark:bg-slate-700 text-[#0f766e] dark:text-teal-300 shadow-xs'
+                              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                          }`}
+                        >
+                          Custom Amount
+                        </button>
+                      </div>
+
+                      {/* Custom Amount Input Field */}
+                      {isCustomAmount && (
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between px-1">
+                            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                              Enter Amount To Pay:
+                            </span>
+                            <span className="text-[10px] text-slate-400 font-medium">
+                              Max: ₹{collectModalMonth.pendingAmount.toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                          <div className="relative">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                              ₹
+                            </span>
+                            <input
+                              type="number"
+                              min="1"
+                              max={collectModalMonth.pendingAmount}
+                              value={collectAmount}
+                              onChange={e => {
+                                const val = e.target.value
+                                setCollectAmount(val)
+                                const num = parseFloat(val) || 0
+                                setPaymentEntries(prev => prev.map((item, idx) => idx === 0 ? { ...item, amount: String(num) } : item))
+                              }}
+                              placeholder="Enter custom amount..."
+                              className="w-full pl-7 pr-3 py-1.5 rounded-xl border border-teal-500 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-[#0f766e]"
+                              autoFocus
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="text-center pt-0.5">
+                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
                           Total Payable
                         </span>
-                        <span className="text-2xl font-black text-slate-900 dark:text-white">
-                          ₹{(parseFloat(collectAmount) || collectModalMonth.pendingAmount).toLocaleString('en-IN')}
+                        <span className="text-sm font-bold text-slate-900 dark:text-white">
+                          ₹{(parseFloat(collectAmount) || (isCustomAmount ? 0 : collectModalMonth.pendingAmount)).toLocaleString('en-IN')}
                         </span>
                       </div>
                       <button
                         type="button"
-                        onClick={() => setCollectStep('SUMMARY')}
-                        className="w-full py-3.5 rounded-2xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99] cursor-pointer"
+                        disabled={parseFloat(collectAmount) <= 0 || isNaN(parseFloat(collectAmount))}
+                        onClick={() => {
+                          const payAmt = parseFloat(collectAmount) || 0
+                          if (payAmt <= 0) {
+                            toast.error('Please enter a valid amount')
+                            return
+                          }
+                          setPaymentEntries(prev => prev.map((item, idx) => idx === 0 ? { ...item, amount: String(payAmt) } : item))
+                          setCollectStep('SUMMARY')
+                        }}
+                        className="w-full py-3 rounded-2xl bg-[#0f766e] hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99] cursor-pointer"
                       >
                         <span>Proceed To Pay</span>
                         <ArrowRight className="w-4 h-4" />
@@ -2836,10 +2994,10 @@ function FeeCollectionContent() {
                 )}
 
                 {/* ─────────────────────────────────────────────────────────── */}
-                {/* STEP 2: FEE PAYMENT SUMMARY (SCREENSHOT 3) */}
+                {/* STEP 2: FEE PAYMENT SUMMARY */}
                 {/* ─────────────────────────────────────────────────────────── */}
                 {collectStep === 'SUMMARY' && (
-                  <>
+                  <div className="space-y-3.5">
                     {/* Hero Card */}
                     <div className="bg-gradient-to-br from-[#0f766e] via-[#0d6b63] to-[#084d47] text-white rounded-3xl p-5 shadow-lg relative overflow-hidden">
                       <div className="flex items-center justify-between">
@@ -2847,109 +3005,142 @@ function FeeCollectionContent() {
                           TOTAL PAYABLE AMOUNT
                         </span>
                         <span className="px-2.5 py-1 rounded-full bg-teal-950/50 border border-teal-500/40 text-teal-100 text-[10px] font-bold">
-                          {selectedStudent.name} &bull; Class {selectedStudent.class}
+                          {selectedStudent.name} &bull; {selectedStudent.class.startsWith('Class') ? selectedStudent.class : `Class ${selectedStudent.class}`}
                         </span>
                       </div>
 
-                      <div className="text-4xl font-black mt-2 tracking-tight">
+                      <div className="text-2xl font-black mt-1.5 tracking-tight">
                         ₹ {(parseFloat(collectAmount) || collectModalMonth.pendingAmount).toLocaleString('en-IN')}
                       </div>
 
-                      <div className="mt-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-950/40 border border-teal-500/30 text-[11px] font-bold text-teal-100">
+                      <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-950/40 border border-teal-500/30 text-[11px] font-bold text-teal-100">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Selected {collectModalMonth.heads.length} fee items across {collectModalMonth.monthName}</span>
+                        <span>
+                          {isCustomAmount
+                            ? `Custom partial payment for ${collectModalMonth.monthName}`
+                            : `Full fee dues across ${collectModalMonth.monthName} (${collectModalMonth.heads.length} items)`}
+                        </span>
                       </div>
                     </div>
 
-                    {/* Fee Breakdown */}
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between px-1">
-                        <h5 className="text-sm font-black text-slate-900 dark:text-white">
-                          Fee Breakdown
-                        </h5>
-                        <span className="px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 text-[#0f766e] dark:text-teal-300 text-[10px] font-black border border-teal-200 dark:border-teal-800">
-                          {collectModalMonth.heads.length} Items
-                        </span>
-                      </div>
+                    {/* Fee Particulars Breakdown Card (Collapsible, Default Hidden) */}
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+                      <button
+                        type="button"
+                        onClick={() => setSummaryBreakdownOpen(!summaryBreakdownOpen)}
+                        className="w-full px-4 py-3 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer text-left"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-lg bg-teal-50 dark:bg-teal-950 flex items-center justify-center text-[#0f766e] shrink-0">
+                            <FileText className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <span className="text-xs font-black text-slate-800 dark:text-slate-100">
+                              Fee Particulars Breakdown
+                            </span>
+                            <span className="ml-2 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 text-[10px] font-bold">
+                              {collectModalMonth.heads.length} items
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 text-xs font-bold text-teal-600 dark:text-teal-400">
+                          <span>{summaryBreakdownOpen ? 'Hide' : 'View'}</span>
+                          {summaryBreakdownOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                        </div>
+                      </button>
 
-                      <div className="space-y-2">
-                        {collectModalMonth.heads.map((h, i) => (
-                          <div
-                            key={i}
-                            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 flex items-center justify-between shadow-xs"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center shrink-0">
-                                {renderHeadIcon(h.headName)}
+                      {summaryBreakdownOpen && (
+                        <div className="p-3 pt-0 space-y-2 border-t border-slate-100 dark:border-slate-800 animate-in fade-in duration-150">
+                          {collectModalMonth.heads.map((h, i) => (
+                            <div
+                              key={i}
+                              className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2.5 flex items-center justify-between border border-slate-100 dark:border-slate-800"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-lg bg-teal-100/60 dark:bg-teal-950/60 flex items-center justify-center shrink-0">
+                                  {renderHeadIcon(h.headName)}
+                                </div>
+                                <div>
+                                  <span className="text-xs font-black text-slate-800 dark:text-slate-100 block">
+                                    {h.headName}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 font-medium">
+                                    {collectModalMonth.monthName}
+                                  </span>
+                                </div>
                               </div>
-                              <div>
-                                <h6 className="text-sm font-black text-slate-800 dark:text-slate-100">
-                                  {h.headName}
-                                </h6>
-                                <span className="text-[11px] text-slate-400 font-semibold block mt-0.5">
-                                  {collectModalMonth.monthName}
-                                </span>
-                              </div>
-                            </div>
-                            <div className="text-right">
-                              <span className="text-sm font-black text-rose-600 dark:text-rose-400">
+                              <span className="text-xs font-black text-rose-600 dark:text-rose-400">
                                 ₹{h.net.toLocaleString('en-IN')}
                               </span>
                             </div>
-                          </div>
-                        ))}
-                      </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
-                    {/* Action Buttons */}
-                    <div className="space-y-2.5 pt-2">
-                      {/* Button 1: Pay via Payment Gateway */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCollectPaymentMethod('Payment Gateway')
-                          setCollectStep('GATEWAY')
-                        }}
-                        className="w-full py-3.5 rounded-2xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.99] cursor-pointer"
-                      >
-                        <CreditCard className="w-4 h-4" />
-                        <span>Pay via Payment Gateway (Instant)</span>
-                        <ArrowRight className="w-4 h-4 ml-auto" />
-                      </button>
+                    {/* Choose Payment Method */}
+                    <div className="space-y-2">
+                      <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 px-1 block">
+                        Select Payment Method
+                      </span>
 
-                      {/* Button 2: Online Manual Payment / QR */}
+                      {/* Option 1: Online Manual Payment / QR */}
                       <button
                         type="button"
                         onClick={() => {
                           setCollectPaymentMethod('UPI')
                           setCollectStep('ONLINE_MANUAL')
                         }}
-                        className="w-full py-3.5 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#0f766e] text-[#0f766e] dark:text-teal-400 hover:bg-teal-50/50 dark:hover:bg-teal-950/30 font-black text-sm flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.99] cursor-pointer"
+                        className="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#0f766e] hover:bg-teal-50/40 dark:hover:bg-teal-950/30 flex items-center justify-between shadow-xs transition-all active:scale-[0.99] cursor-pointer group"
                       >
-                        <QrCode className="w-4 h-4" />
-                        <span>Online Manual Payment / QR</span>
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-900/60 text-[#0f766e] dark:text-teal-300 flex items-center justify-center shrink-0">
+                            <QrCode className="w-5 h-5" />
+                          </div>
+                          <div className="text-left">
+                            <h6 className="text-sm font-black text-slate-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-300">
+                              Online Payment (QR / UPI / Bank)
+                            </h6>
+                            <p className="text-[11px] text-slate-400 font-medium">
+                              Instant scan &amp; pay via any UPI app or bank transfer
+                            </p>
+                          </div>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-[#0f766e] group-hover:translate-x-1 transition-transform shrink-0" />
                       </button>
 
-                      {/* Button 3: Cash Payment (Counter Desk) */}
+                      {/* Option 2: Cash Payment (Counter Desk) */}
                       <button
                         type="button"
                         onClick={() => {
                           setCollectPaymentMethod('Cash')
                           setCollectStep('CASH_COUNTER')
                         }}
-                        className="w-full py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                        className="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-400 hover:bg-amber-50/30 dark:hover:bg-amber-950/20 flex items-center justify-between shadow-xs transition-all active:scale-[0.99] cursor-pointer group"
                       >
-                        <Coins className="w-4 h-4 text-amber-600" />
-                        <span>Cash Payment (Counter Desk) &rarr;</span>
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                            <Coins className="w-5 h-5" />
+                          </div>
+                          <div className="text-left">
+                            <h6 className="text-sm font-black text-slate-900 dark:text-white group-hover:text-amber-700 dark:group-hover:text-amber-300">
+                              Cash Payment (Counter Desk)
+                            </h6>
+                            <p className="text-[11px] text-slate-400 font-medium">
+                              Collect cash at counter and generate receipt
+                            </p>
+                          </div>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-amber-600 group-hover:translate-x-1 transition-transform shrink-0" />
                       </button>
-
-                      {/* Trust badge */}
-                      <div className="pt-2 text-center flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-400">
-                        <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                        <span>100% Safe &amp; Secure Payment Gateway</span>
-                      </div>
                     </div>
-                  </>
+
+                    {/* Trust badge */}
+                    <div className="pt-1 text-center flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-400">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                      <span>100% Safe &amp; Secure Payment</span>
+                    </div>
+                  </div>
                 )}
 
                 {/* ─────────────────────────────────────────────────────────── */}
@@ -3313,8 +3504,9 @@ function FeeCollectionContent() {
 
                           {/* Attach Screenshot / Receipt */}
                           <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-slate-600 dark:text-slate-300 block">
-                              Attach Screenshot / Receipt
+                            <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center justify-between">
+                              <span>Attach Screenshot / Receipt</span>
+                              <span className="text-rose-500 font-bold text-[10px]">* Required</span>
                             </label>
 
                             <input
@@ -3377,9 +3569,12 @@ function FeeCollectionContent() {
                           {/* Transaction Ref & Notes */}
                           <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
                             <div>
-                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                                TRANSACTION UTR / REFERENCE ID
-                              </span>
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                  TRANSACTION UTR / REFERENCE ID
+                                </span>
+                                <span className="text-rose-500 font-bold text-[10px]">* Required</span>
+                              </div>
                               <input
                                 type="text"
                                 value={entry.txnId}
@@ -3488,21 +3683,18 @@ function FeeCollectionContent() {
                         {activeReceivers.length > 0 ? (
                           activeReceivers.map(r => (
                             <option key={r.id} value={r.receiverName}>
-                              {r.receiverName} ({r.receiverRole}) - Deposit: {r.bankName}
+                              {r.receiverName} ({r.receiverRole})
                             </option>
                           ))
                         ) : (
-                          <>
-                            <option value="Aman Kuar">Aman Kuar (Senior Accountant) - Deposit: HDFC Bank Ltd</option>
-                            <option value="SK Verma">SK Verma (Chief Cashier) - Deposit: State Bank of India</option>
-                          </>
+                          <option value="">No Cash Receivers Configured</option>
                         )}
                       </select>
 
                       <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-900 dark:text-amber-200 flex items-start gap-2">
-                        <Landmark className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <Coins className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                         <span>
-                          Cash will be credited to <strong>{selectedReceiverName || 'Aman Kuar'}</strong> and automatically queued for verification and deposit into <strong>{activeReceivers.find(r => r.receiverName === selectedReceiverName)?.bankName || 'HDFC Bank Ltd'}</strong>.
+                          Cash collection will be recorded under <strong>{selectedReceiverName || 'Counter Cashier'}</strong> at the counter desk.
                         </span>
                       </div>
 
@@ -3597,234 +3789,802 @@ function FeeCollectionContent() {
       {/* ========================================================================= */}
       {/* ── MODAL 2: MULTI-MONTH CONSOLIDATED COLLECTION MODAL ── */}
       {/* ========================================================================= */}
-      {multiCollectModalOpen && selectedStudent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[86vh] flex flex-col overflow-hidden">
-            
-            {/* STICKY HEADER */}
-            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50/70 dark:bg-slate-900/60 shrink-0">
-              <div className="space-y-0.5">
-                <span className="text-[11px] font-bold text-slate-400">
-                  {selectedStudent.name} &bull; {selectedStudent.class}
-                </span>
-                <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <Wallet className="w-4 h-4 text-[#0f766e]" />
-                  <span>Consolidated Collection &mdash; {selectedMonthIds.length} Months</span>
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMultiCollectModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      {multiCollectModalOpen && selectedStudent && (() => {
+        const activeBank = availableBanks.find(b => b.id === selectedDirectBankId) || availableBanks[0] || {
+          id: 'bank-default',
+          bankName: onlineManualInfo?.bankName || 'State Bank of India',
+          accountNo: onlineManualInfo?.accountNumber || '0341101990',
+          ifscCode: onlineManualInfo?.ifscCode || 'SBIN0001234',
+          accountHolderName: onlineManualInfo?.accountHolder || 'Cosmopolitan Inter College',
+          upiId: onlineManualInfo?.upiId || 'academysetu@okbic',
+          qrImageUrl: onlineManualInfo?.qrCodeUrl || ''
+        }
 
-            {/* SCROLLABLE BODY */}
-            <div className="p-6 overflow-y-auto space-y-5">
+        const totalMultiSum = selectedMonthIds.reduce((sum, id) => {
+          const val = multiCollectAmounts[id]
+          if (val !== undefined) return sum + val
+          const m = monthlyRecords.find(x => x.id === id)
+          return sum + (m?.pendingAmount || 0)
+        }, 0)
+
+        const totalOriginalDue = selectedMonthIds.reduce((sum, id) => {
+          const m = monthlyRecords.find(x => x.id === id)
+          return sum + (m?.pendingAmount || 0)
+        }, 0)
+
+        const isCustomMulti = totalMultiSum !== totalOriginalDue
+
+        const multiUpiUri = `upi://pay?pa=${encodeURIComponent(activeBank.upiId || 'academysetu@okbic')}&pn=${encodeURIComponent(activeBank.accountHolderName || 'Desklyn Education Academy')}&am=${encodeURIComponent(String(totalMultiSum))}&cu=INR&tn=${encodeURIComponent(`Consolidated fee for ${selectedMonthIds.length} months`)}`
+        const multiQrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(multiUpiUri)}`
+
+        const handleMultiStepBack = () => {
+          if (multiCollectStep === 'SELECT') setMultiCollectModalOpen(false)
+          else if (multiCollectStep === 'SUMMARY') setMultiCollectStep('SELECT')
+          else if (multiCollectStep === 'ONLINE_MANUAL') setMultiCollectStep('SUMMARY')
+          else if (multiCollectStep === 'CASH_COUNTER') setMultiCollectStep('SUMMARY')
+        }
+
+        const multiStepTitle =
+          multiCollectStep === 'SELECT' ? 'Pay Consolidated Fee' :
+          multiCollectStep === 'SUMMARY' ? 'Fee Payment Summary' :
+          multiCollectStep === 'ONLINE_MANUAL' ? 'Online Manual Pay' :
+          'Cash Payment (Counter Desk)'
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+            <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] flex flex-col overflow-hidden text-slate-800 dark:text-slate-100 font-sans">
               
-              {/* Selected Months Table */}
-              <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block">
-                  Selected Months &amp; Amounts to Collect:
-                </label>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-                  <table className="w-full text-xs text-left">
-                    <thead className="bg-slate-50 dark:bg-slate-900 font-black text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
-                      <tr>
-                        <th className="px-3 py-2.5">Month</th>
-                        <th className="px-3 py-2.5 text-right">Net Due</th>
-                        <th className="px-3 py-2.5 text-right w-36">Collection Amount (₹)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {selectedMonthIds.map(id => {
-                        const m = monthlyRecords.find(x => x.id === id)
-                        if (!m) return null
-                        return (
-                          <tr key={id} className="border-b border-slate-100 dark:border-slate-700/60">
-                            <td className="px-3 py-2.5 font-bold text-slate-800 dark:text-slate-100">
-                              {m.monthName}
-                            </td>
-                            <td className="px-3 py-2.5 text-right font-black text-slate-600 dark:text-slate-300">
-                              ₹{m.pendingAmount.toLocaleString('en-IN')}/-
-                            </td>
-                            <td className="px-3 py-2.5 text-right">
-                              <input
-                                type="number"
-                                value={multiCollectAmounts[id] ?? m.pendingAmount}
-                                onChange={e => {
-                                  const val = parseFloat(e.target.value) || 0
-                                  setMultiCollectAmounts(prev => ({ ...prev, [id]: val }))
-                                }}
-                                className="w-28 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-right text-xs font-black outline-none focus:border-teal-500"
-                              />
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                    <tfoot className="bg-slate-50 dark:bg-slate-900/60 font-black border-t border-slate-200 dark:border-slate-700">
-                      <tr>
-                        <td className="px-3 py-2.5 text-slate-800 dark:text-slate-100">Total Sum to Collect</td>
-                        <td colSpan={2} className="px-3 py-2.5 text-right text-[#0f766e] text-sm">
-                          ₹{Object.values(multiCollectAmounts).reduce((a, b) => a + b, 0).toLocaleString('en-IN')}/-
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              </div>
-
-              {/* Payment Method Selector */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                    <span>Select Payment Method</span>
-                    <span className="text-[10px] text-rose-500 font-bold">* Required</span>
-                  </label>
-                  {multiMethodError && !multiCollectMethod && (
-                    <span className="text-[10px] text-rose-500 font-black animate-pulse">
-                      * Please select a method
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-4 gap-2">
-                  {(['Cash', 'UPI', 'Bank Transfer', 'Cheque'] as const).map(mode => (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => {
-                        setMultiCollectMethod(mode)
-                        setMultiMethodError(false)
-                      }}
-                      className={`py-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
-                        multiCollectMethod === mode
-                          ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-xs'
-                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100'
-                      }`}
-                    >
-                      {mode}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Txn ID & Remark Card */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
-                <label className="text-xs font-black text-slate-700 dark:text-slate-200 block">
-                  Transaction Reference &amp; Remarks
-                </label>
-                <div className="space-y-2">
-                  <input
-                    type="text"
-                    value={multiCollectTxnId}
-                    onChange={e => setMultiCollectTxnId(e.target.value)}
-                    placeholder="Transaction ID / Cheque / UTR No"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500"
-                  />
-                  <input
-                    type="text"
-                    value={multiCollectRemarks}
-                    onChange={e => setMultiCollectRemarks(e.target.value)}
-                    placeholder="Remarks / Note"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500"
-                  />
-                </div>
-              </div>
-
-              {/* Multiple Attachments for Consolidated Request */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-700 dark:text-slate-200 block">
-                    Upload Payment Attachments &amp; Slips
-                  </label>
-                  <span className="text-[10px] text-teal-700 dark:text-teal-300 font-bold bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded-md border border-teal-200">
-                    Multiple files supported
-                  </span>
-                </div>
-
-                <div>
-                  <input
-                    ref={multiFileInputRef}
-                    type="file"
-                    multiple
-                    onChange={handleMultiFileUpload}
-                    className="hidden"
-                  />
+              {/* TOP APP BAR (TEAL - MATCHING SINGLE MONTH MODAL) */}
+              <div className="px-4 py-3.5 bg-[#0f766e] text-white flex items-center justify-between shrink-0 shadow-xs">
+                <div className="flex items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => multiFileInputRef.current?.click()}
-                    className="w-full py-2.5 px-3 rounded-xl border border-dashed border-teal-300 dark:border-teal-700 bg-teal-50/50 dark:bg-teal-950/30 hover:bg-teal-100/60 text-[#0f766e] dark:text-teal-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    onClick={handleMultiStepBack}
+                    className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer transition-colors"
+                    title="Back"
                   >
-                    <Upload className="w-4 h-4" />
-                    <span>Choose / Add Attachment(s)</span>
+                    <ArrowLeft className="w-4 h-4" />
                   </button>
+                  <h3 className="text-base font-black tracking-wide">
+                    {multiStepTitle}
+                  </h3>
                 </div>
 
-                {multiCollectAttachments.length > 0 && (
-                  <div className="space-y-1.5 pt-1">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                      Uploaded Files ({multiCollectAttachments.length})
-                    </span>
-                    <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
-                      {multiCollectAttachments.map(att => (
-                        <div
-                          key={att.id}
-                          className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Paperclip className="w-3.5 h-3.5 text-[#0f766e] shrink-0" />
-                            <div className="truncate">
-                              <span className="font-bold text-slate-800 dark:text-slate-100 truncate block">
-                                {att.name}
-                              </span>
-                              <span className="text-[10px] text-slate-400">
-                                {att.size} &bull; {att.uploadedAt}
-                              </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setMultiCollectModalOpen(false)}
+                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition-colors"
+                    title="Close"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* SCROLLABLE BODY */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-4 no-scrollbar bg-slate-50/50 dark:bg-slate-950/40">
+                {/* STEP 1: SELECT & CONSOLIDATED MONTHS */}
+                {multiCollectStep === 'SELECT' && (
+                  <>
+                    {/* Student Profile Card */}
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-full bg-teal-100 dark:bg-teal-900/60 text-[#0f766e] dark:text-teal-300 flex items-center justify-center font-black text-sm shrink-0">
+                        <User className="w-6 h-6 text-teal-700 dark:text-teal-300" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-sm font-black text-slate-900 dark:text-white truncate">
+                            {selectedStudent.name}
+                          </h4>
+                          <span className="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950 text-[#0f766e] dark:text-teal-300 text-[10px] font-black border border-teal-200 dark:border-teal-800 shrink-0">
+                            {selectedStudent.class.startsWith('Class') ? selectedStudent.class : `Class ${selectedStudent.class}`}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 font-semibold mt-0.5">
+                          Roll: {selectedStudent.rollNo || selectedStudent.roll} &bull; Reg: {selectedStudent.regNo || selectedStudent.scholarNumber || 'ADM-2026-001'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Header Summary Chips Card */}
+                    <div className="bg-[#0f766e] text-white rounded-2xl p-3 shadow-xs">
+                      <div className="grid grid-cols-3 divide-x divide-teal-600/50 text-center">
+                        <div className="px-1">
+                          <span className="text-[10px] text-teal-200/80 block font-medium">Selected</span>
+                          <strong className="text-xs font-black block mt-0.5">{selectedMonthIds.length} Months</strong>
+                        </div>
+                        <div className="px-1">
+                          <span className="text-[10px] text-teal-200/80 block font-medium">Total Dues</span>
+                          <strong className="text-xs font-black block mt-0.5">
+                            ₹{totalOriginalDue.toLocaleString('en-IN')}
+                          </strong>
+                        </div>
+                        <div className="px-1">
+                          <span className="text-[10px] text-teal-200/80 block font-medium">Total Heads</span>
+                          <strong className="text-xs font-black block mt-0.5">
+                            {selectedMonthIds.reduce((sum, id) => sum + (monthlyRecords.find(x => x.id === id)?.heads?.length || 0), 0)} Items
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Months Fee Structure */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between px-1">
+                        <h5 className="text-sm font-black text-slate-900 dark:text-white">
+                          Selected Monthly Fees
+                        </h5>
+                        <span className="px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 text-[#0f766e] dark:text-teal-300 text-[10px] font-black border border-teal-200 dark:border-teal-800">
+                          {selectedMonthIds.length} Months
+                        </span>
+                      </div>
+
+                      {/* Month Cards */}
+                      <div className="space-y-2.5">
+                        {selectedMonthIds.map(id => {
+                          const m = monthlyRecords.find(x => x.id === id)
+                          if (!m) return null
+                          const currentVal = multiCollectAmounts[id] ?? m.pendingAmount
+                          const isExpanded = !!expandedMonthIds[id]
+
+                          return (
+                            <div
+                              key={id}
+                              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs space-y-2.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-[#0f766e] shrink-0">
+                                    <Calendar className="w-5 h-5" />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <h6 className="text-sm font-black text-slate-900 dark:text-white truncate">
+                                      {m.monthName}
+                                    </h6>
+                                    <span className="text-[11px] text-rose-500 font-bold flex items-center gap-1 mt-0.5">
+                                      <Clock className="w-3 h-3" /> Due: ₹{m.pendingAmount.toLocaleString('en-IN')}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="text-right flex flex-col items-end gap-1 shrink-0">
+                                  <div className="flex items-center gap-1">
+                                    <span className="text-xs font-bold text-slate-400">₹</span>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      max={m.pendingAmount}
+                                      value={currentVal}
+                                      onChange={e => {
+                                        const val = parseFloat(e.target.value) || 0
+                                        setMultiCollectAmounts(prev => ({ ...prev, [id]: val }))
+                                      }}
+                                      className="w-24 px-2 py-1.5 rounded-xl border border-teal-500/80 bg-slate-50 dark:bg-slate-800 text-xs font-black text-slate-900 dark:text-white text-right outline-none focus:ring-1 focus:ring-[#0f766e]"
+                                    />
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setExpandedMonthIds(prev => ({ ...prev, [id]: !prev[id] }))}
+                                    className="text-[11px] font-black text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                                  >
+                                    {isExpanded ? 'Hide ∧' : 'Show ∨'}
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
+                                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                                  {m.monthName} Fees
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950 text-[#0f766e] dark:text-teal-300 text-[10px] font-black">
+                                  {m.heads?.length || 0} items
+                                </span>
+                              </div>
+
+                              {/* FEE HEADS BREAKDOWN */}
+                              {isExpanded && m.heads && m.heads.length > 0 && (
+                                <div className="space-y-1.5 pt-2 border-t border-dashed border-slate-200 dark:border-slate-800 animate-in fade-in duration-150">
+                                  <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 block">
+                                    FEE BREAKDOWN
+                                  </span>
+                                  <div className="space-y-1.5">
+                                    {m.heads.map((h, i) => (
+                                      <div
+                                        key={i}
+                                        className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2.5 flex items-center justify-between border border-slate-100 dark:border-slate-800"
+                                      >
+                                        <div className="flex items-center gap-2.5">
+                                          <div className="w-8 h-8 rounded-lg bg-teal-100/60 dark:bg-teal-950/60 flex items-center justify-center shrink-0">
+                                            {renderHeadIcon(h.headName)}
+                                          </div>
+                                          <div>
+                                            <span className="text-xs font-black text-slate-800 dark:text-slate-200 block">
+                                              {h.headName}
+                                            </span>
+                                            {h.discount > 0 && (
+                                              <span className="text-[10px] text-emerald-600 font-bold">
+                                                Discount: -₹{h.discount}
+                                              </span>
+                                            )}
+                                          </div>
+                                        </div>
+                                        <span className="text-xs font-black text-rose-600 dark:text-rose-400">
+                                          ₹{h.net.toLocaleString('en-IN')}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Sticky Bottom Floating Bar */}
+                    <div className="sticky bottom-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-3 pb-1 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                      {/* Quick Reset Button if custom */}
+                      {isCustomMulti && (
+                        <div className="flex justify-end px-1">
                           <button
                             type="button"
-                            onClick={() => handleRemoveMultiAttachment(att.id)}
-                            className="text-slate-400 hover:text-rose-500 cursor-pointer p-1 shrink-0"
-                            title="Remove file"
+                            onClick={() => {
+                              const amounts: Record<string, number> = {}
+                              selectedMonthIds.forEach(id => {
+                                const found = monthlyRecords.find(m => m.id === id)
+                                if (found) amounts[id] = found.pendingAmount > 0 ? found.pendingAmount : found.netFee
+                              })
+                              setMultiCollectAmounts(amounts)
+                            }}
+                            className="text-[10px] font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            Reset to Full Dues (₹{totalOriginalDue.toLocaleString('en-IN')})
                           </button>
                         </div>
-                      ))}
+                      )}
+
+                      <div className="text-center pt-0.5">
+                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                          Total Payable ({selectedMonthIds.length} Months)
+                        </span>
+                        <span className="text-sm font-bold text-slate-900 dark:text-white">
+                          ₹{totalMultiSum.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={totalMultiSum <= 0}
+                        onClick={() => setMultiCollectStep('SUMMARY')}
+                        className="w-full py-3 rounded-2xl bg-[#0f766e] hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99] cursor-pointer"
+                      >
+                        <span>Proceed To Pay</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {/* STEP 2: FEE PAYMENT SUMMARY */}
+                {multiCollectStep === 'SUMMARY' && (
+                  <div className="space-y-3.5">
+                    {/* Hero Card */}
+                    <div className="bg-gradient-to-br from-[#0f766e] via-[#0d6b63] to-[#084d47] text-white rounded-3xl p-5 shadow-lg relative overflow-hidden">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] uppercase tracking-wider text-teal-100 font-black">
+                          TOTAL PAYABLE AMOUNT
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-teal-950/50 border border-teal-500/40 text-teal-100 text-[10px] font-bold">
+                          {selectedStudent.name} &bull; {selectedStudent.class.startsWith('Class') ? selectedStudent.class : `Class ${selectedStudent.class}`}
+                        </span>
+                      </div>
+
+                      <div className="text-2xl font-black mt-1.5 tracking-tight">
+                        ₹ {totalMultiSum.toLocaleString('en-IN')}
+                      </div>
+
+                      <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-950/40 border border-teal-500/30 text-[11px] font-bold text-teal-100">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>
+                          Consolidated collection for {selectedMonthIds.length} months
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Fee Breakdown Card (Collapsible Accordion, Default Hidden) */}
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+                      <button
+                        type="button"
+                        onClick={() => setMultiSummaryBreakdownOpen(!multiSummaryBreakdownOpen)}
+                        className="w-full px-4 py-3 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer text-left"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-lg bg-teal-50 dark:bg-teal-950 flex items-center justify-center text-[#0f766e] shrink-0">
+                            <FileText className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <span className="text-xs font-black text-slate-800 dark:text-slate-100">
+                              Month-wise Fee Breakdown
+                            </span>
+                            <span className="ml-2 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 text-[10px] font-bold">
+                              {selectedMonthIds.length} months
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 text-xs font-bold text-teal-600 dark:text-teal-400">
+                          <span>{multiSummaryBreakdownOpen ? 'Hide' : 'View'}</span>
+                          {multiSummaryBreakdownOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                        </div>
+                      </button>
+
+                      {multiSummaryBreakdownOpen && (
+                        <div className="p-3 pt-0 space-y-2 border-t border-slate-100 dark:border-slate-800 animate-in fade-in duration-150">
+                          {selectedMonthIds.map(id => {
+                            const m = monthlyRecords.find(x => x.id === id)
+                            if (!m) return null
+                            const amt = multiCollectAmounts[id] ?? m.pendingAmount
+                            return (
+                              <div
+                                key={id}
+                                className="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2.5 border border-slate-100 dark:border-slate-800 space-y-2"
+                              >
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2.5">
+                                    <div className="w-8 h-8 rounded-lg bg-teal-100/60 dark:bg-teal-950/60 flex items-center justify-center shrink-0">
+                                      <Calendar className="w-4 h-4 text-[#0f766e]" />
+                                    </div>
+                                    <div>
+                                      <span className="text-xs font-black text-slate-800 dark:text-slate-100 block">
+                                        {m.monthName}
+                                      </span>
+                                      <span className="text-[10px] text-slate-400 font-medium">
+                                        Original Due: ₹{m.pendingAmount.toLocaleString('en-IN')}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <span className="text-xs font-black text-rose-600 dark:text-rose-400">
+                                    ₹{amt.toLocaleString('en-IN')}
+                                  </span>
+                                </div>
+                                {m.heads && m.heads.length > 0 && (
+                                  <div className="space-y-1 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60">
+                                    {m.heads.map((h, i) => (
+                                      <div key={i} className="flex justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                                        <span>{h.headName}</span>
+                                        <span className="font-bold">₹{h.net.toLocaleString('en-IN')}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Choose Payment Method */}
+                    <div className="space-y-2">
+                      <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 px-1 block">
+                        Select Payment Method
+                      </span>
+
+                      {/* Option 1: Online Payment (QR / UPI / Bank) */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMultiCollectMethod('UPI')
+                          setMultiCollectStep('ONLINE_MANUAL')
+                        }}
+                        className="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#0f766e] hover:bg-teal-50/40 dark:hover:bg-teal-950/30 flex items-center justify-between shadow-xs transition-all active:scale-[0.99] cursor-pointer group"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-900/60 text-[#0f766e] dark:text-teal-300 flex items-center justify-center shrink-0">
+                            <QrCode className="w-5 h-5" />
+                          </div>
+                          <div className="text-left">
+                            <h6 className="text-sm font-black text-slate-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-300">
+                              Online Payment (QR / UPI / Bank)
+                            </h6>
+                            <p className="text-[11px] text-slate-400 font-medium">
+                              Instant scan &amp; pay via any UPI app or bank transfer
+                            </p>
+                          </div>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-[#0f766e] group-hover:translate-x-1 transition-transform shrink-0" />
+                      </button>
+
+                      {/* Option 2: Cash Payment (Counter Desk) */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMultiCollectMethod('Cash')
+                          setMultiCollectStep('CASH_COUNTER')
+                        }}
+                        className="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-400 hover:bg-amber-50/30 dark:hover:bg-amber-950/20 flex items-center justify-between shadow-xs transition-all active:scale-[0.99] cursor-pointer group"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                            <Coins className="w-5 h-5" />
+                          </div>
+                          <div className="text-left">
+                            <h6 className="text-sm font-black text-slate-900 dark:text-white group-hover:text-amber-700 dark:group-hover:text-amber-300">
+                              Cash Payment (Counter Desk)
+                            </h6>
+                            <p className="text-[11px] text-slate-400 font-medium">
+                              Collect cash at counter and generate receipt
+                            </p>
+                          </div>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-amber-600 group-hover:translate-x-1 transition-transform shrink-0" />
+                      </button>
+                    </div>
+
+                    {/* Trust badge */}
+                    <div className="pt-1 text-center flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-400">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                      <span>100% Safe &amp; Secure Payment</span>
                     </div>
                   </div>
                 )}
+
+                {/* STEP 3: ONLINE MANUAL PAY */}
+                {multiCollectStep === 'ONLINE_MANUAL' && (
+                  <>
+                    {/* Top Wallet Card */}
+                    <div className="bg-teal-50/80 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800/60 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
+                      <div className="w-12 h-12 rounded-xl bg-teal-100 dark:bg-teal-900/60 flex items-center justify-center text-[#0f766e] dark:text-teal-300 shrink-0">
+                        <Wallet className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+                          Total Consolidated Amount
+                        </span>
+                        <div className="text-2xl font-black text-[#0f766e] dark:text-teal-300">
+                          ₹{totalMultiSum.toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bank Name Selector */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black text-slate-700 dark:text-slate-200 block px-1">
+                        Bank Name
+                      </label>
+                      <div className="relative">
+                        <Landmark className="w-4 h-4 text-teal-600 absolute left-3.5 top-3 pointer-events-none" />
+                        <select
+                          value={selectedDirectBankId || activeBank.id}
+                          onChange={e => setSelectedDirectBankId(e.target.value)}
+                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500 cursor-pointer shadow-xs"
+                        >
+                          {availableBanks.length > 0 ? (
+                            availableBanks.map(b => (
+                              <option key={b.id} value={b.id}>
+                                {b.bankName} - A/C: {b.accountNo}
+                              </option>
+                            ))
+                          ) : (
+                            <>
+                              <option value="bank-1">State Bank of India - A/C: 0341101990</option>
+                              <option value="bank-2">HDFC Bank Ltd - A/C: 50100492817263</option>
+                              <option value="bank-3">ICICI Bank Ltd - A/C: 104928172635</option>
+                              <option value="bank-4">Punjab National Bank - A/C: 0928000100281</option>
+                            </>
+                          )}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* 3 Channel Tabs */}
+                    <div className="grid grid-cols-3 gap-2 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-2xl">
+                      {(['QR', 'BANK', 'UPI'] as const).map(tab => (
+                        <button
+                          key={tab}
+                          type="button"
+                          onClick={() => setMultiManualTab(tab)}
+                          className={`py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                            multiManualTab === tab
+                              ? 'bg-[#0f766e] text-white shadow-xs'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                          }`}
+                        >
+                          {tab === 'QR' ? 'QR CODE' : tab === 'BANK' ? 'BANK ACCOUNT' : 'UPI'}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Tab 1: QR CODE */}
+                    {multiManualTab === 'QR' && (
+                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 text-center space-y-3.5 shadow-xs animate-in fade-in duration-150">
+                        <h6 className="text-sm font-black text-slate-900 dark:text-white">
+                          Scan &amp; Pay QR Code
+                        </h6>
+                        <div className="w-56 h-56 mx-auto bg-white p-3 rounded-2xl border-2 border-slate-100 dark:border-slate-800 shadow-md flex items-center justify-center">
+                          <img
+                            src={multiQrCodeUrl}
+                            alt="UPI QR Code"
+                            className="w-full h-full object-contain"
+                            onError={e => { e.currentTarget.style.display = 'none' }}
+                          />
+                        </div>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          Scan using GPay, PhonePe, Paytm or any UPI App
+                        </p>
+                        <div className="flex items-center justify-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyFieldValue(activeBank.upiId || 'academysetu@okbic', 'UPI ID')}
+                            className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+                          >
+                            <Copy className="w-3.5 h-3.5 text-teal-600" />
+                            <span>UPI: {activeBank.upiId || 'academysetu@okbic'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Tab 2: BANK ACCOUNT */}
+                    {multiManualTab === 'BANK' && (
+                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3.5 shadow-xs animate-in fade-in duration-150">
+                        <h6 className="text-sm font-black text-slate-900 dark:text-white">
+                          Bank Account Details
+                        </h6>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                            <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                              Account No.
+                            </span>
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-black font-mono text-slate-800 dark:text-slate-100">
+                                {activeBank.accountNo || '0341101990'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyFieldValue(activeBank.accountNo || '0341101990', 'Account No')}
+                                className="text-teal-600 hover:text-teal-700 p-1 cursor-pointer"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                            <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                              IFSC Code
+                            </span>
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-black font-mono text-slate-800 dark:text-slate-100">
+                                {activeBank.ifscCode || 'SBIN0001234'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyFieldValue(activeBank.ifscCode || 'SBIN0001234', 'IFSC')}
+                                className="text-teal-600 hover:text-teal-700 p-1 cursor-pointer"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2">
+                          <div className="flex justify-between text-xs">
+                            <span className="text-slate-400 font-bold">Bank Name</span>
+                            <span className="font-black text-slate-800 dark:text-slate-100">{activeBank.bankName}</span>
+                          </div>
+                          <div className="flex justify-between text-xs">
+                            <span className="text-slate-400 font-bold">A/C Holder</span>
+                            <span className="font-black text-slate-800 dark:text-slate-100">{activeBank.accountHolderName}</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Tab 3: UPI */}
+                    {multiManualTab === 'UPI' && (
+                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3.5 shadow-xs animate-in fade-in duration-150 text-center">
+                        <h6 className="text-sm font-black text-slate-900 dark:text-white">
+                          Direct UPI Transfer
+                        </h6>
+                        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                          <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-100">
+                            {activeBank.upiId || 'academysetu@okbic'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyFieldValue(activeBank.upiId || 'academysetu@okbic', 'UPI ID')}
+                            className="px-3 py-1 rounded-lg bg-[#0f766e] text-white text-xs font-bold cursor-pointer hover:bg-teal-700"
+                          >
+                            Copy
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Transaction Ref & Remarks */}
+                    <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 shadow-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-black tracking-wider text-slate-400">
+                          Transaction Reference &amp; Remarks
+                        </span>
+                        <span className="text-rose-500 font-bold text-[10px]">* UTR Required</span>
+                      </div>
+                      <div className="space-y-2">
+                        <input
+                          type="text"
+                          value={multiCollectTxnId}
+                          onChange={e => setMultiCollectTxnId(e.target.value)}
+                          placeholder="Transaction ID / UTR / Ref No."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500"
+                        />
+                        <input
+                          type="text"
+                          value={multiCollectRemarks}
+                          onChange={e => setMultiCollectRemarks(e.target.value)}
+                          placeholder="Remarks (e.g. Paid online by guardian)"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:border-teal-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Multiple Attachments */}
+                    <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 shadow-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 flex items-center gap-1.5">
+                          Payment Screenshot / Receipt
+                          <span className="text-rose-500 font-bold text-[10px]">* Required</span>
+                        </span>
+                        <span className="text-[10px] text-teal-700 dark:text-teal-300 font-bold bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded-md border border-teal-200">
+                          Multiple files
+                        </span>
+                      </div>
+                      <div>
+                        <input
+                          ref={multiFileInputRef}
+                          type="file"
+                          multiple
+                          onChange={handleMultiFileUpload}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => multiFileInputRef.current?.click()}
+                          className="w-full py-2.5 px-3 rounded-xl border border-dashed border-teal-300 dark:border-teal-700 bg-teal-50/50 dark:bg-teal-950/30 hover:bg-teal-100/60 text-[#0f766e] dark:text-teal-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <Upload className="w-4 h-4" />
+                          <span>Choose Payment Slip / Screenshot</span>
+                        </button>
+                      </div>
+                      {multiCollectAttachments.length > 0 && (
+                        <div className="space-y-1.5 pt-1">
+                          {multiCollectAttachments.map(att => (
+                            <div
+                              key={att.id}
+                              className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Paperclip className="w-3.5 h-3.5 text-[#0f766e] shrink-0" />
+                                <span className="font-bold text-slate-800 dark:text-slate-100 truncate">
+                                  {att.name}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveMultiAttachment(att.id)}
+                                className="text-slate-400 hover:text-rose-500 cursor-pointer p-1 shrink-0"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Submit Online Payment */}
+                    <button
+                      type="button"
+                      onClick={handleConfirmMultiCollection}
+                      className="w-full py-3.5 rounded-2xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99] cursor-pointer"
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>Submit Consolidated Payment Request</span>
+                    </button>
+                  </>
+                )}
+
+                {/* STEP 4: CASH COUNTER DESK */}
+                {multiCollectStep === 'CASH_COUNTER' && (
+                  <>
+                    <div className="bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
+                      <div className="w-12 h-12 rounded-xl bg-amber-100 dark:bg-amber-900/60 flex items-center justify-center text-amber-700 dark:text-amber-300 shrink-0">
+                        <Coins className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+                          Cash In Hand / Counter Desk
+                        </span>
+                        <div className="text-2xl font-black text-amber-700 dark:text-amber-300">
+                          ₹{totalMultiSum.toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3.5 shadow-xs">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-black text-slate-800 dark:text-slate-200">
+                          Select Counter Cash Receiver *
+                        </label>
+                        <span className="text-[10px] font-bold text-amber-700 bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-200">
+                          Routes to Verifier
+                        </span>
+                      </div>
+
+                      <select
+                        value={selectedReceiverName}
+                        onChange={e => setSelectedReceiverName(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-amber-500 cursor-pointer shadow-xs"
+                      >
+                        {activeReceivers.length > 0 ? (
+                          activeReceivers.map(r => (
+                            <option key={r.id} value={r.receiverName}>
+                              {r.receiverName} ({r.receiverRole})
+                            </option>
+                          ))
+                        ) : (
+                          <option value="">No Cash Receivers Configured</option>
+                        )}
+                      </select>
+
+                      <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                        <Coins className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <span>
+                          Cash collection will be recorded under <strong>{selectedReceiverName || 'Counter Cashier'}</strong> at the counter desk.
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block">
+                          Cash Amount Received (₹)
+                        </label>
+                        <input
+                          type="number"
+                          value={totalMultiSum}
+                          disabled
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none cursor-not-allowed"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block">
+                          Payment Remarks
+                        </label>
+                        <input
+                          type="text"
+                          value={multiCollectRemarks}
+                          onChange={e => setMultiCollectRemarks(e.target.value)}
+                          placeholder="e.g. Consolidated counter cash paid by guardian"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleConfirmMultiCollection}
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99] cursor-pointer"
+                    >
+                      <Coins className="w-4 h-4" />
+                      <span>Submit Cash Collection</span>
+                    </button>
+                  </>
+                )}
               </div>
-
             </div>
-
-            {/* FIXED FOOTER */}
-            <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-end gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setMultiCollectModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmMultiCollection}
-                className="px-5 py-2.5 rounded-xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-xs flex items-center gap-2 shadow-md transition-all cursor-pointer"
-              >
-                <Send className="w-4 h-4" />
-                <span>Submit Consolidated Payment Request</span>
-              </button>
-            </div>
-
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {/* ========================================================================= */}
       {/* ── MODAL: VIEW ATTACHMENTS & TRANSACTION PROOF DETAILS ── */}
