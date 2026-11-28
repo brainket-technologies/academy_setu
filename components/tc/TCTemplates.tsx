@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { QrCode, Award, ShieldCheck, CheckCircle2, User, FileText, Check, Stamp } from 'lucide-react'
+import { QrCode, Award, ShieldCheck, CheckCircle2, User, FileText, Check, Stamp, Type } from 'lucide-react'
 import { LiveEditableText } from '@/components/admit-card/AdmitCardModalPreview'
 
 export function hexToRgba(hex?: string, alpha: number = 1): string {
@@ -118,6 +118,119 @@ export interface TCCustomProps {
   onUpdateLabel?: (key: string, value: string) => void
 }
 
+// ─── Direct On-Template Text Resizing Quick Bar ───
+export function TCOnTemplateSizingBar({
+  schoolNameFontSize,
+  titleFontSize,
+  subtitleFontSize,
+  bodyFontSize,
+  onUpdateField
+}: {
+  schoolNameFontSize: number
+  titleFontSize: number
+  subtitleFontSize: number
+  bodyFontSize: number
+  onUpdateField?: (field: string, val: string) => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 p-2 mb-2.5 bg-blue-50/95 dark:bg-slate-800/95 border border-blue-200 dark:border-blue-700 rounded-xl shadow-xs print:hidden select-none">
+      <div className="flex items-center gap-1.5 text-xs font-bold text-blue-900 dark:text-blue-200">
+        <Type className="w-3.5 h-3.5 text-blue-600" />
+        <span>Resize Text on Template:</span>
+      </div>
+      <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+        {/* Institute Name */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Institute:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateField?.('schoolNameFontSize', String(Math.max(10, schoolNameFontSize - 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Institute Name smaller (A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-blue-600 min-w-5 text-center">{schoolNameFontSize}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateField?.('schoolNameFontSize', String(Math.min(36, schoolNameFontSize + 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Institute Name bigger (A+)"
+          >
+            A+
+          </button>
+        </div>
+
+        {/* TC Title */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Title:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateField?.('titleFontSize', String(Math.max(12, titleFontSize - 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make TC Title smaller (A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-blue-600 min-w-5 text-center">{titleFontSize}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateField?.('titleFontSize', String(Math.min(36, titleFontSize + 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make TC Title bigger (A+)"
+          >
+            A+
+          </button>
+        </div>
+
+        {/* Subtitle */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Subtitle:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateField?.('subtitleFontSize', String(Math.max(8, subtitleFontSize - 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Subtitle smaller (A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-blue-600 min-w-5 text-center">{subtitleFontSize}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateField?.('subtitleFontSize', String(Math.min(20, subtitleFontSize + 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Subtitle bigger (A+)"
+          >
+            A+
+          </button>
+        </div>
+
+        {/* Body Text */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Body:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateField?.('bodyFontSize', String(Math.max(8, bodyFontSize - 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Body Text smaller (A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-blue-600 min-w-5 text-center">{bodyFontSize}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateField?.('bodyFontSize', String(Math.min(18, bodyFontSize + 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Body Text bigger (A+)"
+          >
+            A+
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ============================================================================
 // TEMPLATE 1: AUTHENTIC INDIAN CBSE TRANSFER CERTIFICATE (Exact Image 2)
 // Exact layout of Indian CBSE School TC (e.g. Indian School Al Seeb format):
@@ -169,7 +282,6 @@ export function TCTemplate1(props: TCCustomProps) {
     >
       {/* Inner Fine Border */}
       <div className="border-2 border-slate-700 p-4 flex flex-col flex-1 relative justify-between h-full overflow-hidden">
-        
         {/* School Header (Exact Image 2) */}
         <div className="flex items-center gap-3 pb-2.5 border-b-2" style={{ borderColor: primary }}>
           
@@ -199,7 +311,16 @@ export function TCTemplate1(props: TCCustomProps) {
           {/* School Name & Affiliation (Customizable Font Sizes) */}
           <div className="flex-1 text-center px-2">
             <div className="font-bold text-slate-500 tracking-wide font-sans mb-0.5" style={{ fontSize: `${Math.max(8.5, subtitleFontSize)}px` }}>
-              केंद्रीय माध्यमिक शिक्षा बोर्ड से सम्बद्ध • AFFILIATED TO CBSE
+              <LiveEditableText
+                tag="span"
+                value="केंद्रीय माध्यमिक शिक्षा बोर्ड से सम्बद्ध • AFFILIATED TO CBSE"
+                editable={props.editable}
+                fontSizeControl={{
+                  label: 'Subtitle Size',
+                  value: subtitleFontSize,
+                  onChange: (val) => props.onUpdateField?.('subtitleFontSize', val)
+                }}
+              />
             </div>
             <LiveEditableText 
               tag="h1"
@@ -208,6 +329,11 @@ export function TCTemplate1(props: TCCustomProps) {
               onSave={(val) => props.onUpdateField?.('schoolName', val)}
               className="font-black uppercase tracking-wider leading-tight" 
               style={{ color: primary, fontSize: `${schoolNameFontSize}px` }}
+              fontSizeControl={{
+                label: 'Institute Name',
+                value: schoolNameFontSize,
+                onChange: (val) => props.onUpdateField?.('schoolNameFontSize', val)
+              }}
             />
             <p className="font-sans text-slate-600 mt-0.5" style={{ fontSize: `${subtitleFontSize}px` }}>
               <LiveEditableText
@@ -261,6 +387,11 @@ export function TCTemplate1(props: TCCustomProps) {
             onSave={(val) => props.onUpdateField?.('title', val)}
             className="font-black uppercase tracking-widest text-slate-900 underline underline-offset-4 decoration-2" 
             style={{ textDecorationColor: primary, fontSize: `${titleFontSize}px` }}
+            fontSizeControl={{
+              label: 'TC Title',
+              value: titleFontSize,
+              onChange: (val) => props.onUpdateField?.('titleFontSize', val)
+            }}
           />
         </div>
 
@@ -383,7 +514,6 @@ export function TCTemplate2(props: TCCustomProps) {
       >
         {/* Inner Fine Border */}
         <div className="w-full flex-1 min-h-0 border border-slate-300 flex flex-col justify-between p-4 relative">
-          
           {/* Top Curved Wave Header (Contained & Clean) */}
           <div className="rounded-xl overflow-hidden mb-2 relative shadow-xs p-3 text-white" style={{ background: `linear-gradient(135deg, ${primary}, ${adjustHex(primary, -25)})` }}>
             <div className="flex items-center justify-between gap-3 relative z-10">
@@ -410,6 +540,11 @@ export function TCTemplate2(props: TCCustomProps) {
                   onSave={(val) => props.onUpdateField?.('schoolName', val)}
                   className="font-bold uppercase tracking-wider leading-tight" 
                   style={{ fontSize: `${schoolNameFontSize}px` }}
+                  fontSizeControl={{
+                    label: 'Institute Name',
+                    value: schoolNameFontSize,
+                    onChange: (val) => props.onUpdateField?.('schoolNameFontSize', val)
+                  }}
                 />
                 <p className="text-white/90 font-medium mt-0.5" style={{ fontSize: `${subtitleFontSize}px` }}>
                   <LiveEditableText
@@ -457,6 +592,11 @@ export function TCTemplate2(props: TCCustomProps) {
               onSave={(val) => props.onUpdateField?.('title', val)}
               className="font-serif italic text-slate-800 font-normal tracking-wide" 
               style={{ color: primary, fontSize: `${titleFontSize * 1.15}px` }}
+              fontSizeControl={{
+                label: 'TC Title',
+                value: titleFontSize,
+                onChange: (val) => props.onUpdateField?.('titleFontSize', val)
+              }}
             />
             <h3 
               className="font-serif italic text-slate-800 font-normal tracking-wide" 
@@ -698,6 +838,11 @@ export function TCTemplate3(props: TCCustomProps) {
               onSave={(val) => props.onUpdateField?.('schoolName', val)}
               className="font-black uppercase tracking-wider leading-tight" 
               style={{ color: primary, fontSize: `${schoolNameFontSize}px` }}
+              fontSizeControl={{
+                label: 'Institute Name',
+                value: schoolNameFontSize,
+                onChange: (val) => props.onUpdateField?.('schoolNameFontSize', val)
+              }}
             />
             <p className="font-sans font-medium text-slate-600 text-[9px] mt-0.5">
               <LiveEditableText
@@ -745,6 +890,11 @@ export function TCTemplate3(props: TCCustomProps) {
             onSave={(val) => props.onUpdateField?.('title', val)}
             className="font-sans font-black uppercase tracking-widest text-[9.5px]" 
             style={{ color: primary }}
+            fontSizeControl={{
+              label: 'TC Title',
+              value: titleFontSize,
+              onChange: (val) => props.onUpdateField?.('titleFontSize', val)
+            }}
           />
         </div>
 
@@ -883,6 +1033,11 @@ export function TCTemplate4(props: TCCustomProps) {
                 onSave={(val) => props.onUpdateField?.('schoolName', val)}
                 className="font-black uppercase tracking-tight mt-0.5" 
                 style={{ fontSize: `${schoolNameFontSize}px` }}
+                fontSizeControl={{
+                  label: 'Institute Name',
+                  value: schoolNameFontSize,
+                  onChange: (val) => props.onUpdateField?.('schoolNameFontSize', val)
+                }}
               />
               <p className="opacity-90 font-medium" style={{ fontSize: `${subtitleFontSize}px` }}>
                 <LiveEditableText

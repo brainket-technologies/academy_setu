@@ -5,9 +5,13 @@ import {
   Check, Printer, Download, Save, RefreshCw, Eye, Sliders, Palette,
   Building2, School, Phone, Mail, MapPin, QrCode, FileText, CheckCircle2,
   Sparkles, Layers, ShieldCheck, ArrowRight, Copy, Share2, Stamp, Upload,
-  X, CheckSquare, Square, AlertCircle, Sparkle, Image as ImageIcon
+  X, CheckSquare, Square, AlertCircle, Sparkle, Image as ImageIcon,
+  Search, Plus, Pencil, Trash2, Award, Calendar, ZoomIn, ZoomOut, Type
 } from 'lucide-react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { LiveEditableText } from '@/components/admit-card/AdmitCardModalPreview'
 
 export interface InvoiceTemplateConfig {
   templateId: number
@@ -37,6 +41,51 @@ export interface InvoiceTemplateConfig {
   showStamp: boolean
   termsAndConditions: string
   footerNote: string
+  schoolNameFontSize?: string
+  receiptTitleFontSize?: string
+  bodyFontSize?: string
+  studentMetaFontSize?: string
+}
+
+export interface ReceiptTypeItem {
+  id: number | string
+  title: string
+  subtitle?: string
+  prefix: string
+  startNo: string
+  classes: string[]
+  designId: 1 | 2 | 3 | 4
+  designName: string
+  themeColor: string
+  isActive?: boolean
+  schoolName?: string
+  tagline?: string
+  address?: string
+  affiliation?: string
+  phone?: string
+  email?: string
+  website?: string
+  logoUrl?: string
+  session?: string
+  currency?: string
+  watermarkEnabled?: boolean
+  watermarkText?: string
+  showQrCode?: boolean
+  showBarcode?: boolean
+  signatory1?: string
+  signature1Url?: string
+  signatory2?: string
+  signature2Url?: string
+  stampUrl?: string
+  showStamp?: boolean
+  termsAndConditions?: string
+  footerNote?: string
+  schoolNameFontSize?: string
+  receiptTitleFontSize?: string
+  bodyFontSize?: string
+  studentMetaFontSize?: string
+  date: string
+  time: string
 }
 
 export const DEFAULT_CONFIG: InvoiceTemplateConfig = {
@@ -66,8 +115,143 @@ export const DEFAULT_CONFIG: InvoiceTemplateConfig = {
   stampUrl: '',
   showStamp: true,
   termsAndConditions: '1. Fees once paid are non-refundable.\n2. Please preserve this receipt for future administrative reference.\n3. Dishonored cheques/reversals are subject to a ₹500 penalty.',
-  footerNote: 'This is a computer-generated fee receipt and does not require a physical signature if verified digitally.'
+  footerNote: 'This is a computer-generated fee receipt and does not require a physical signature if verified digitally.',
+  schoolNameFontSize: '22',
+  receiptTitleFontSize: '13',
+  bodyFontSize: '12',
+  studentMetaFontSize: '11'
 }
+
+export const DEFAULT_RECEIPT_TYPES: ReceiptTypeItem[] = [
+  {
+    id: 1,
+    title: 'Student Fee Receipt',
+    subtitle: 'Official Tuition & Term Collection',
+    prefix: 'REC-2026-',
+    startNo: '1001',
+    classes: ['All Classes'],
+    designId: 1,
+    designName: 'Design 1 (Executive Modern)',
+    themeColor: '#0f766e',
+    isActive: true,
+    schoolName: 'Cosmopolitan International Academy',
+    tagline: 'Excellence in Education & Character Building',
+    address: 'Knowledge Park, Institutional Enclave, Sector 62, New Delhi - 110001',
+    affiliation: 'Affiliated to CBSE Board • Affiliation No: 2130892 • School Code: 84920',
+    phone: '+91 11 2894 5821 / +91 98765 43210',
+    email: 'accounts@cosmopolitan.edu.in',
+    website: 'www.cosmopolitan.edu.in',
+    session: '2026-27',
+    currency: '₹',
+    watermarkEnabled: true,
+    watermarkText: 'PAID',
+    showQrCode: true,
+    showBarcode: true,
+    signatory1: 'Authorized Cashier / Accountant',
+    signatory2: 'Principal / Bursar',
+    showStamp: true,
+    termsAndConditions: '1. Fees once paid are non-refundable.\n2. Please preserve this receipt for future administrative reference.\n3. Dishonored cheques/reversals are subject to a ₹500 penalty.',
+    footerNote: 'This is a computer-generated fee receipt and does not require a physical signature if verified digitally.',
+    date: '28/11/2026',
+    time: '10:00 AM'
+  },
+  {
+    id: 2,
+    title: 'Institutional Fee Invoice',
+    subtitle: 'Itemized Term Billing & Clearance Record',
+    prefix: 'INV/2026/',
+    startNo: '501',
+    classes: ['Class IX', 'Class X', 'Class XI - Science', 'Class XII - Science'],
+    designId: 2,
+    designName: 'Design 2 (Corporate Minimalist)',
+    themeColor: '#1e293b',
+    isActive: false,
+    schoolName: 'Cosmopolitan International Academy',
+    tagline: 'Excellence in Education & Character Building',
+    address: 'Knowledge Park, Institutional Enclave, Sector 62, New Delhi - 110001',
+    affiliation: 'Affiliated to CBSE Board • Affiliation No: 2130892 • School Code: 84920',
+    phone: '+91 11 2894 5821 / +91 98765 43210',
+    email: 'accounts@cosmopolitan.edu.in',
+    website: 'www.cosmopolitan.edu.in',
+    session: '2026-27',
+    currency: '₹',
+    watermarkEnabled: true,
+    watermarkText: 'VERIFIED',
+    showQrCode: true,
+    showBarcode: true,
+    signatory1: 'Authorized Accounts Clerk',
+    signatory2: 'Administrative Officer',
+    showStamp: true,
+    termsAndConditions: '1. Fees once paid are non-refundable.\n2. Official clearance invoice valid for annual hall tickets.',
+    footerNote: 'Generated automatically by Academy Setu ERP portal.',
+    date: '26/11/2026',
+    time: '02:30 PM'
+  },
+  {
+    id: 3,
+    title: 'Tuition & Term Fee Voucher',
+    subtitle: 'Authorized Academic Fee Voucher',
+    prefix: 'FEE/2026/',
+    startNo: '201',
+    classes: ['Class I', 'Class II', 'Class III', 'Class IV', 'Class V'],
+    designId: 3,
+    designName: 'Design 3 (Royal Academy)',
+    themeColor: '#3730a3',
+    isActive: false,
+    schoolName: 'Cosmopolitan International Academy',
+    tagline: 'Excellence in Education & Character Building',
+    address: 'Knowledge Park, Institutional Enclave, Sector 62, New Delhi - 110001',
+    affiliation: 'Affiliated to CBSE Board • Affiliation No: 2130892 • School Code: 84920',
+    phone: '+91 11 2894 5821 / +91 98765 43210',
+    email: 'accounts@cosmopolitan.edu.in',
+    website: 'www.cosmopolitan.edu.in',
+    session: '2026-27',
+    currency: '₹',
+    watermarkEnabled: true,
+    watermarkText: 'FEES PAID',
+    showQrCode: true,
+    showBarcode: true,
+    signatory1: 'Bursar & Accounts Incharge',
+    signatory2: 'Head of Institution',
+    showStamp: true,
+    termsAndConditions: '1. Official receipt for primary academic schooling.\n2. Subject to realization of remittance.',
+    footerNote: 'Valid with official institutional watermark and seal.',
+    date: '24/11/2026',
+    time: '11:15 AM'
+  },
+  {
+    id: 4,
+    title: 'Smart Digital QR Fee Receipt',
+    subtitle: 'Dynamic UPI Verification & GST Validation',
+    prefix: 'DIGI-REC-',
+    startNo: '101',
+    classes: ['All Classes'],
+    designId: 4,
+    designName: 'Design 4 (Smart Digital QR)',
+    themeColor: '#059669',
+    isActive: false,
+    schoolName: 'Cosmopolitan International Academy',
+    tagline: 'Excellence in Education & Character Building',
+    address: 'Knowledge Park, Institutional Enclave, Sector 62, New Delhi - 110001',
+    affiliation: 'Affiliated to CBSE Board • Affiliation No: 2130892 • School Code: 84920',
+    phone: '+91 11 2894 5821 / +91 98765 43210',
+    email: 'accounts@cosmopolitan.edu.in',
+    website: 'www.cosmopolitan.edu.in',
+    session: '2026-27',
+    currency: '₹',
+    watermarkEnabled: true,
+    watermarkText: 'E-PAID',
+    showQrCode: true,
+    showBarcode: true,
+    signatory1: 'Finance Controller',
+    signatory2: 'Authorized Signatory',
+    showStamp: true,
+    termsAndConditions: '1. Digital E-Invoice recognized under IT Rule 2026.\n2. Scan QR code to verify authenticity in real-time.',
+    footerNote: 'Digitally verified e-receipt authenticated via Setu Gateway.',
+    date: '22/11/2026',
+    time: '04:45 PM'
+  }
+]
 
 export const SAMPLE_STUDENT = {
   name: 'Arjun Kumar',
@@ -79,7 +263,7 @@ export const SAMPLE_STUDENT = {
   motherName: 'Sunita Devi',
   mobile: '+91 98765 43210',
   receiptNo: 'REC-2026-10482',
-  date: '27/11/2026',
+  date: '28/11/2026',
   monthPeriod: 'November 2026',
   paymentMode: 'Online UPI (GPay)',
   txnId: 'UPI-9821739281',
@@ -93,7 +277,6 @@ export const SAMPLE_STUDENT = {
   amountInWords: 'Ten Thousand Seven Hundred Rupees Only'
 }
 
-// Circular Rubber Verification Stamp component
 export function OfficialStampSeal({ schoolName, color = '#dc2626' }: { schoolName: string; color?: string }) {
   return (
     <div
@@ -117,105 +300,180 @@ export function OfficialStampSeal({ schoolName, color = '#dc2626' }: { schoolNam
   )
 }
 
-export default function InvoiceDesignPage() {
-  const [config, setConfig] = useState<InvoiceTemplateConfig>(DEFAULT_CONFIG)
-  const [activeTab, setActiveTab] = useState<'TEMPLATES' | 'CUSTOMIZE' | 'PREVIEW'>('TEMPLATES')
-  const [mounted, setMounted] = useState(false)
-  const [previewZoom, setPreviewZoom] = useState<number>(80)
-  const printRef = useRef<HTMLDivElement>(null)
-
-  // Load from localStorage on mount
-  useEffect(() => {
-    setMounted(true)
-    try {
-      const saved = localStorage.getItem('school_fee_invoice_design_config')
-      if (saved) {
-        setConfig(prev => ({ ...prev, ...JSON.parse(saved) }))
-      }
-      const savedTid = localStorage.getItem('school_fee_invoice_template_id')
-      if (savedTid) {
-        const tid = parseInt(savedTid, 10)
-        if (!isNaN(tid)) setConfig(prev => ({ ...prev, templateId: tid }))
-      }
-    } catch (e) {
-      console.error('Failed to load invoice config from storage', e)
-    }
-  }, [])
-
-  // Save to localStorage
-  const handleSaveConfig = () => {
-    try {
-      localStorage.setItem('school_fee_invoice_design_config', JSON.stringify(config))
-      localStorage.setItem('school_fee_invoice_template_id', String(config.templateId))
-      toast.success(`Template ${config.templateId} settings saved successfully! Active for all receipts.`)
-    } catch (e) {
-      toast.error('Failed to save settings to local storage')
-    }
+export function receiptItemToConfig(item: ReceiptTypeItem): InvoiceTemplateConfig {
+  return {
+    templateId: item.designId,
+    schoolName: item.schoolName || DEFAULT_CONFIG.schoolName,
+    tagline: item.tagline || DEFAULT_CONFIG.tagline,
+    address: item.address || DEFAULT_CONFIG.address,
+    affiliation: item.affiliation || DEFAULT_CONFIG.affiliation,
+    phone: item.phone || DEFAULT_CONFIG.phone,
+    email: item.email || DEFAULT_CONFIG.email,
+    website: item.website || DEFAULT_CONFIG.website,
+    logoUrl: item.logoUrl || DEFAULT_CONFIG.logoUrl,
+    receiptTitle: item.title || DEFAULT_CONFIG.receiptTitle,
+    receiptPrefix: item.prefix || DEFAULT_CONFIG.receiptPrefix,
+    session: item.session || DEFAULT_CONFIG.session,
+    currency: item.currency || DEFAULT_CONFIG.currency,
+    accentColor: item.themeColor || DEFAULT_CONFIG.accentColor,
+    watermarkEnabled: item.watermarkEnabled !== undefined ? item.watermarkEnabled : DEFAULT_CONFIG.watermarkEnabled,
+    watermarkText: item.watermarkText || DEFAULT_CONFIG.watermarkText,
+    showQrCode: item.showQrCode !== undefined ? item.showQrCode : DEFAULT_CONFIG.showQrCode,
+    showBarcode: item.showBarcode !== undefined ? item.showBarcode : DEFAULT_CONFIG.showBarcode,
+    showDualCopy: false,
+    signatory1: item.signatory1 || DEFAULT_CONFIG.signatory1,
+    signature1Url: item.signature1Url || DEFAULT_CONFIG.signature1Url,
+    signatory2: item.signatory2 || DEFAULT_CONFIG.signatory2,
+    signature2Url: item.signature2Url || DEFAULT_CONFIG.signature2Url,
+    stampUrl: item.stampUrl || DEFAULT_CONFIG.stampUrl,
+    showStamp: item.showStamp !== undefined ? item.showStamp : DEFAULT_CONFIG.showStamp,
+    termsAndConditions: item.termsAndConditions || DEFAULT_CONFIG.termsAndConditions,
+    footerNote: item.footerNote || DEFAULT_CONFIG.footerNote,
+    schoolNameFontSize: item.schoolNameFontSize || DEFAULT_CONFIG.schoolNameFontSize,
+    receiptTitleFontSize: item.receiptTitleFontSize || DEFAULT_CONFIG.receiptTitleFontSize,
+    bodyFontSize: item.bodyFontSize || DEFAULT_CONFIG.bodyFontSize,
+    studentMetaFontSize: item.studentMetaFontSize || DEFAULT_CONFIG.studentMetaFontSize
   }
+}
 
-  const handlePrint = () => {
-    window.print()
-  }
+// Reusable Receipt Renderer used across List Preview Modal & Customizer
+// ── Direct On-Template Text Resizing Quick Bar ──
+export function FeeReceiptOnTemplateSizingBar({
+  config,
+  onUpdateConfig
+}: {
+  config: InvoiceTemplateConfig;
+  onUpdateConfig?: (field: keyof InvoiceTemplateConfig, value: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 mb-3 bg-teal-50/95 dark:bg-slate-800/95 border border-teal-200 dark:border-teal-700 rounded-xl shadow-xs print:hidden select-none">
+      <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900 dark:text-teal-200">
+        <Type className="w-3.5 h-3.5 text-[#0f766e]" />
+        <span>Resize Text on Template:</span>
+      </div>
+      <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+        {/* Institute Name */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Institute:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateConfig?.('schoolNameFontSize', String(Math.max(12, Number(config.schoolNameFontSize || 22) - 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Institute Name smaller (Less A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-[#0f766e] min-w-5 text-center">{config.schoolNameFontSize || 22}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateConfig?.('schoolNameFontSize', String(Math.min(36, Number(config.schoolNameFontSize || 22) + 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Institute Name bigger (More A+)"
+          >
+            A+
+          </button>
+        </div>
 
-  const handleReset = () => {
-    if (confirm('Are you sure you want to reset invoice design settings to default?')) {
-      setConfig(DEFAULT_CONFIG)
-      localStorage.removeItem('school_fee_invoice_design_config')
-      toast.success('Reset to default configuration')
-    }
-  }
+        {/* Receipt Title */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Title:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateConfig?.('receiptTitleFontSize', String(Math.max(10, Number(config.receiptTitleFontSize || 13) - 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Receipt Title smaller (Less A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-[#0f766e] min-w-5 text-center">{config.receiptTitleFontSize || 13}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateConfig?.('receiptTitleFontSize', String(Math.min(28, Number(config.receiptTitleFontSize || 13) + 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Receipt Title bigger (More A+)"
+          >
+            A+
+          </button>
+        </div>
 
-  // File Upload Helper (converts to Base64 data URL)
-  const handleFileUpload = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    field: 'logoUrl' | 'signature1Url' | 'signature2Url' | 'stampUrl'
-  ) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (file.size > 3 * 1024 * 1024) {
-      toast.error('File size must be under 3MB')
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result as string
-      setConfig(prev => ({ ...prev, [field]: dataUrl }))
-      const label = field === 'logoUrl' ? 'Logo' : field === 'stampUrl' ? 'Stamp' : 'Signature'
-      toast.success(`${label} uploaded and applied!`)
-    }
-    reader.readAsDataURL(file)
-  }
+        {/* Table Items */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Table:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateConfig?.('bodyFontSize', String(Math.max(9, Number(config.bodyFontSize || 12) - 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Fee Table text smaller (Less A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-[#0f766e] min-w-5 text-center">{config.bodyFontSize || 12}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateConfig?.('bodyFontSize', String(Math.min(20, Number(config.bodyFontSize || 12) + 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Fee Table text bigger (More A+)"
+          >
+            A+
+          </button>
+        </div>
 
+        {/* Student Meta Box */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Student Box:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateConfig?.('studentMetaFontSize', String(Math.max(9, Number(config.studentMetaFontSize || 11) - 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Student Details smaller (Less A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-[#0f766e] min-w-5 text-center">{config.studentMetaFontSize || 11}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateConfig?.('studentMetaFontSize', String(Math.min(18, Number(config.studentMetaFontSize || 11) + 1)))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Student Details bigger (More A+)"
+          >
+            A+
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function RenderReceiptTemplateView({ 
+  config, 
+  isMini = false, 
+  scale = 1,
+  editable = false,
+  onUpdateConfig
+}: { 
+  config: InvoiceTemplateConfig; 
+  isMini?: boolean; 
+  scale?: number;
+  editable?: boolean;
+  onUpdateConfig?: (field: keyof InvoiceTemplateConfig, value: string) => void;
+}) {
   const totalGross = SAMPLE_STUDENT.items.reduce((s, i) => s + i.gross, 0)
   const totalDiscount = SAMPLE_STUDENT.items.reduce((s, i) => s + i.discount, 0)
   const totalNet = SAMPLE_STUDENT.items.reduce((s, i) => s + i.net, 0)
 
-  // Preset Colors
-  const COLOR_OPTIONS = [
-    { label: 'Deep Teal', value: '#0f766e' },
-    { label: 'Classic Slate / Orange', value: '#ea580c' },
-    { label: 'Royal Navy / Indigo', value: '#3730a3' },
-    { label: 'Emerald Green', value: '#059669' },
-    { label: 'Burgundy / Rose', value: '#be123c' },
-    { label: 'Charcoal Dark', value: '#1e293b' },
-    { label: 'Electric Blue', value: '#2563eb' },
-    { label: 'Warm Amber', value: '#d97706' },
-  ]
-
-  // QR Code URL for UPI verification
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
     `upi://pay?pa=accounts@okhdfcbank&pn=${encodeURIComponent(config.schoolName)}&am=${totalNet}&cu=INR&tn=${encodeURIComponent(SAMPLE_STUDENT.receiptNo)}`
   )}`
 
-  if (!mounted) return null
-
-  // Reusable Template Renderer (used for Live Preview and Full Print Preview)
-  const renderReceiptTemplate = (tId: number, isMini = false) => {
-    return (
-      <div className={`relative z-10 font-sans ${isMini ? 'space-y-3 text-[11px]' : 'space-y-6 text-xs'}`}>
+  return (
+    <div
+      className="w-full bg-white text-slate-800 transition-transform origin-top relative"
+      style={{ transform: scale !== 1 ? `scale(${scale})` : undefined }}
+    >
+      <div className={`relative z-10 font-sans ${isMini ? 'space-y-3 text-[11px]' : 'space-y-5 text-xs'}`}>
         
         {/* ── TEMPLATE 1: EXECUTIVE MODERN ── */}
-        {tId === 1 && (
+        {config.templateId === 1 && (
           <>
             <div className={`relative rounded-2xl overflow-hidden bg-slate-900 text-white shadow-md ${isMini ? 'p-4' : 'p-6'}`}>
               <div
@@ -240,18 +498,52 @@ export default function InvoiceDesignPage() {
                     <span className="text-[9px] uppercase font-black tracking-widest text-orange-200 block">
                       OFFICIAL RECEIPT &bull; {config.session}
                     </span>
-                    <h2 className={`font-black tracking-tight ${isMini ? 'text-base' : 'text-2xl'}`}>{config.schoolName}</h2>
-                    <p className={`text-slate-300 ${isMini ? 'text-[10px]' : 'text-xs'}`}>{config.address}</p>
-                    <p className="text-[10px] text-orange-200 font-semibold">{config.affiliation}</p>
+                    <LiveEditableText 
+                      tag="h2"
+                      value={config.schoolName}
+                      editable={editable && !isMini}
+                      onSave={(val) => onUpdateConfig?.('schoolName', val)}
+                      className={`font-black tracking-tight leading-tight ${isMini ? 'text-base' : 'text-2xl'}`}
+                      style={{ fontSize: config.schoolNameFontSize ? `${config.schoolNameFontSize}px` : undefined }}
+                      fontSizeControl={{
+                        label: 'Institute Name',
+                        value: config.schoolNameFontSize || 22,
+                        onChange: (val) => onUpdateConfig?.('schoolNameFontSize', val)
+                      }}
+                    />
+                    <LiveEditableText
+                      tag="p"
+                      value={config.address}
+                      editable={editable && !isMini}
+                      onSave={(val) => onUpdateConfig?.('address', val)}
+                      className={`text-slate-300 ${isMini ? 'text-[10px]' : 'text-xs'}`}
+                    />
+                    <LiveEditableText
+                      tag="p"
+                      value={config.affiliation}
+                      editable={editable && !isMini}
+                      onSave={(val) => onUpdateConfig?.('affiliation', val)}
+                      className="text-[10px] text-orange-200 font-semibold"
+                    />
                   </div>
                 </div>
 
                 <div className="text-right space-y-1 shrink-0">
-                  <span className="inline-block px-3 py-1 rounded-full bg-white text-slate-900 font-black text-xs uppercase shadow-sm">
-                    {config.receiptTitle}
-                  </span>
+                  <LiveEditableText 
+                    tag="span"
+                    value={config.receiptTitle}
+                    editable={editable && !isMini}
+                    onSave={(val) => onUpdateConfig?.('receiptTitle', val)}
+                    className="inline-block px-3 py-1 rounded-full bg-white text-slate-900 font-black text-xs uppercase shadow-sm"
+                    style={{ fontSize: config.receiptTitleFontSize ? `${config.receiptTitleFontSize}px` : undefined }}
+                    fontSizeControl={{
+                      label: 'Receipt Title',
+                      value: config.receiptTitleFontSize || 13,
+                      onChange: (val) => onUpdateConfig?.('receiptTitleFontSize', val)
+                    }}
+                  />
                   <div className="text-xs font-mono font-bold text-white pt-1">
-                    No: {SAMPLE_STUDENT.receiptNo}
+                    No: {config.receiptPrefix}10482
                   </div>
                   <div className="text-xs text-white/90">
                     Date: {SAMPLE_STUDENT.date}
@@ -260,9 +552,22 @@ export default function InvoiceDesignPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div 
+              className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              style={{ fontSize: config.studentMetaFontSize ? `${config.studentMetaFontSize}px` : undefined }}
+            >
               <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Student Name</span>
+                <LiveEditableText
+                  tag="span"
+                  value="Student Name"
+                  editable={editable && !isMini}
+                  className="text-[10px] uppercase font-bold text-slate-400 block"
+                  fontSizeControl={{
+                    label: 'Student Box Size',
+                    value: config.studentMetaFontSize || 11,
+                    onChange: (val) => onUpdateConfig?.('studentMetaFontSize', val)
+                  }}
+                />
                 <strong className="text-slate-900 font-black">{SAMPLE_STUDENT.name}</strong>
               </div>
               <div>
@@ -282,7 +587,7 @@ export default function InvoiceDesignPage() {
         )}
 
         {/* ── TEMPLATE 2: CORPORATE MINIMALIST ── */}
-        {tId === 2 && (
+        {config.templateId === 2 && (
           <>
             <div className="border-b-2 border-slate-900 pb-4 flex flex-col sm:flex-row justify-between items-start gap-4">
               <div className="flex items-center gap-3">
@@ -296,20 +601,53 @@ export default function InvoiceDesignPage() {
                   </div>
                 )}
                 <div className="space-y-0.5">
-                  <h2 className={`font-black tracking-tight ${isMini ? 'text-lg' : 'text-2xl'}`} style={{ color: config.accentColor }}>
-                    {config.schoolName}
-                  </h2>
-                  <p className="text-xs text-slate-500 font-medium">{config.address}</p>
-                  <p className="text-[11px] font-semibold" style={{ color: config.accentColor }}>{config.affiliation}</p>
+                  <LiveEditableText 
+                    tag="h2"
+                    value={config.schoolName}
+                    editable={editable && !isMini}
+                    onSave={(val) => onUpdateConfig?.('schoolName', val)}
+                    className={`font-black tracking-tight leading-tight ${isMini ? 'text-lg' : 'text-2xl'}`} 
+                    style={{ color: config.accentColor, fontSize: config.schoolNameFontSize ? `${config.schoolNameFontSize}px` : undefined }}
+                    fontSizeControl={{
+                      label: 'Institute Name',
+                      value: config.schoolNameFontSize || 22,
+                      onChange: (val) => onUpdateConfig?.('schoolNameFontSize', val)
+                    }}
+                  />
+                  <LiveEditableText
+                    tag="p"
+                    value={config.address}
+                    editable={editable && !isMini}
+                    onSave={(val) => onUpdateConfig?.('address', val)}
+                    className="text-xs text-slate-500 font-medium"
+                  />
+                  <LiveEditableText
+                    tag="p"
+                    value={config.affiliation}
+                    editable={editable && !isMini}
+                    onSave={(val) => onUpdateConfig?.('affiliation', val)}
+                    className="text-[11px] font-semibold"
+                    style={{ color: config.accentColor }}
+                  />
                 </div>
               </div>
 
               <div className="sm:text-right space-y-1 shrink-0">
-                <span className="inline-block px-3 py-1 rounded-lg text-white font-black text-xs uppercase" style={{ backgroundColor: config.accentColor }}>
-                  {config.receiptTitle}
-                </span>
+                <LiveEditableText 
+                  tag="span"
+                  value={config.receiptTitle}
+                  editable={editable && !isMini}
+                  onSave={(val) => onUpdateConfig?.('receiptTitle', val)}
+                  className="inline-block px-3 py-1 rounded-lg text-white font-black text-xs uppercase" 
+                  style={{ backgroundColor: config.accentColor, fontSize: config.receiptTitleFontSize ? `${config.receiptTitleFontSize}px` : undefined }}
+                  fontSizeControl={{
+                    label: 'Receipt Title',
+                    value: config.receiptTitleFontSize || 13,
+                    onChange: (val) => onUpdateConfig?.('receiptTitleFontSize', val)
+                  }}
+                />
                 <div className="text-xs font-mono font-bold text-slate-800">
-                  Invoice No: {SAMPLE_STUDENT.receiptNo}
+                  Invoice No: {config.receiptPrefix}10482
                 </div>
                 <div className="text-xs text-slate-500">
                   Issued: {SAMPLE_STUDENT.date} &bull; Session: {config.session}
@@ -317,9 +655,23 @@ export default function InvoiceDesignPage() {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl border grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs" style={{ backgroundColor: `${config.accentColor}0a`, borderColor: `${config.accentColor}30` }}>
+            <div 
+              className="p-3.5 rounded-xl border grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs" 
+              style={{ backgroundColor: `${config.accentColor}0a`, borderColor: `${config.accentColor}30`, fontSize: config.studentMetaFontSize ? `${config.studentMetaFontSize}px` : undefined }}
+            >
               <div>
-                <span className="text-[10px] uppercase font-bold block" style={{ color: config.accentColor }}>Student</span>
+                <LiveEditableText
+                  tag="span"
+                  value="Student"
+                  editable={editable && !isMini}
+                  className="text-[10px] uppercase font-bold block"
+                  style={{ color: config.accentColor }}
+                  fontSizeControl={{
+                    label: 'Student Box Size',
+                    value: config.studentMetaFontSize || 11,
+                    onChange: (val) => onUpdateConfig?.('studentMetaFontSize', val)
+                  }}
+                />
                 <strong className="text-slate-900 font-black">{SAMPLE_STUDENT.name}</strong>
               </div>
               <div>
@@ -339,7 +691,7 @@ export default function InvoiceDesignPage() {
         )}
 
         {/* ── TEMPLATE 3: ROYAL ACADEMY ── */}
-        {tId === 3 && (
+        {config.templateId === 3 && (
           <>
             <div className={`rounded-2xl border-2 border-indigo-950 bg-gradient-to-br from-indigo-950 to-slate-900 text-white text-center space-y-2 shadow-md ${isMini ? 'p-4' : 'p-6'}`}>
               {config.logoUrl ? (
@@ -351,35 +703,69 @@ export default function InvoiceDesignPage() {
                   <School className="w-5 h-5" />
                 </div>
               )}
-              <h2 className={`font-serif font-black tracking-wide text-amber-300 ${isMini ? 'text-lg' : 'text-2xl'}`}>
-                {config.schoolName}
-              </h2>
-              <p className="text-xs text-indigo-200 max-w-xl mx-auto">{config.address}</p>
+              <LiveEditableText 
+                tag="h2"
+                value={config.schoolName}
+                editable={editable && !isMini}
+                onSave={(val) => onUpdateConfig?.('schoolName', val)}
+                className={`font-serif font-black tracking-wide text-amber-300 leading-tight ${isMini ? 'text-lg' : 'text-2xl'}`}
+                style={{ fontSize: config.schoolNameFontSize ? `${config.schoolNameFontSize}px` : undefined }}
+                fontSizeControl={{
+                  label: 'Institute Name',
+                  value: config.schoolNameFontSize || 22,
+                  onChange: (val) => onUpdateConfig?.('schoolNameFontSize', val)
+                }}
+              />
+              <LiveEditableText
+                tag="p"
+                value={config.address}
+                editable={editable && !isMini}
+                onSave={(val) => onUpdateConfig?.('address', val)}
+                className="text-xs text-indigo-200 max-w-xl mx-auto"
+              />
               <div className="flex items-center justify-center gap-4 text-[11px] text-amber-200/90 font-medium pt-1">
-                <span>{config.affiliation}</span>
+                <LiveEditableText
+                  tag="span"
+                  value={config.affiliation}
+                  editable={editable && !isMini}
+                  onSave={(val) => onUpdateConfig?.('affiliation', val)}
+                />
                 <span>&bull;</span>
                 <span>Session: {config.session}</span>
               </div>
             </div>
 
-            <div className="border border-indigo-900 rounded-xl p-3 bg-indigo-50/50 flex justify-between items-center text-xs">
+            <div 
+              className="border border-indigo-900 rounded-xl p-3 bg-indigo-50/50 flex justify-between items-center text-xs"
+              style={{ fontSize: config.studentMetaFontSize ? `${config.studentMetaFontSize}px` : undefined }}
+            >
               <div className="flex items-center gap-2.5">
-                <span className="px-2.5 py-1 rounded bg-indigo-900 text-amber-300 font-black text-xs uppercase tracking-wider">
-                  {config.receiptTitle}
-                </span>
+                <LiveEditableText 
+                  tag="span"
+                  value={config.receiptTitle}
+                  editable={editable && !isMini}
+                  onSave={(val) => onUpdateConfig?.('receiptTitle', val)}
+                  className="px-2.5 py-1 rounded bg-indigo-900 text-amber-300 font-black text-xs uppercase tracking-wider"
+                  style={{ fontSize: config.receiptTitleFontSize ? `${config.receiptTitleFontSize}px` : undefined }}
+                  fontSizeControl={{
+                    label: 'Receipt Title',
+                    value: config.receiptTitleFontSize || 13,
+                    onChange: (val) => onUpdateConfig?.('receiptTitleFontSize', val)
+                  }}
+                />
                 <span className="font-bold text-indigo-950">
                   Scholar: <strong>{SAMPLE_STUDENT.name}</strong> ({SAMPLE_STUDENT.class} - {SAMPLE_STUDENT.section})
                 </span>
               </div>
               <div className="text-right text-indigo-900 font-bold">
-                <span>Receipt: {SAMPLE_STUDENT.receiptNo} &bull; Date: {SAMPLE_STUDENT.date}</span>
+                <span>Receipt: {config.receiptPrefix}10482 &bull; Date: {SAMPLE_STUDENT.date}</span>
               </div>
             </div>
           </>
         )}
 
-        {/* ── TEMPLATE 4: SMART DIGITAL QR & BARCODE ── */}
-        {tId === 4 && (
+        {/* ── TEMPLATE 4: SMART DIGITAL QR ── */}
+        {config.templateId === 4 && (
           <>
             <div className="border-b-2 pb-4 flex flex-col sm:flex-row justify-between items-center gap-4" style={{ borderColor: config.accentColor }}>
               <div className="flex items-center gap-3">
@@ -394,16 +780,42 @@ export default function InvoiceDesignPage() {
                 )}
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded text-white text-[9px] font-black uppercase" style={{ backgroundColor: config.accentColor }}>
+                    <span 
+                      className="px-2 py-0.5 rounded text-white text-[9px] font-black uppercase" 
+                      style={{ backgroundColor: config.accentColor, fontSize: config.receiptTitleFontSize ? `${config.receiptTitleFontSize}px` : undefined }}
+                    >
                       E-INVOICE &bull; GSTIN VALIDATED
                     </span>
                     <span className="text-xs text-slate-400 font-mono">CODE: 84920</span>
                   </div>
-                  <h2 className={`font-black tracking-tight ${isMini ? 'text-lg' : 'text-2xl'}`} style={{ color: config.accentColor }}>
-                    {config.schoolName}
-                  </h2>
-                  <p className="text-xs text-slate-500">{config.address}</p>
-                  <p className="text-[11px] font-semibold" style={{ color: config.accentColor }}>{config.affiliation}</p>
+                  <LiveEditableText 
+                    tag="h2"
+                    value={config.schoolName}
+                    editable={editable && !isMini}
+                    onSave={(val) => onUpdateConfig?.('schoolName', val)}
+                    className={`font-black tracking-tight leading-tight ${isMini ? 'text-lg' : 'text-2xl'}`} 
+                    style={{ color: config.accentColor, fontSize: config.schoolNameFontSize ? `${config.schoolNameFontSize}px` : undefined }}
+                    fontSizeControl={{
+                      label: 'Institute Name',
+                      value: config.schoolNameFontSize || 22,
+                      onChange: (val) => onUpdateConfig?.('schoolNameFontSize', val)
+                    }}
+                  />
+                  <LiveEditableText
+                    tag="p"
+                    value={config.address}
+                    editable={editable && !isMini}
+                    onSave={(val) => onUpdateConfig?.('address', val)}
+                    className="text-xs text-slate-500"
+                  />
+                  <LiveEditableText
+                    tag="p"
+                    value={config.affiliation}
+                    editable={editable && !isMini}
+                    onSave={(val) => onUpdateConfig?.('affiliation', val)}
+                    className="text-[11px] font-semibold"
+                    style={{ color: config.accentColor }}
+                  />
                 </div>
               </div>
 
@@ -423,9 +835,22 @@ export default function InvoiceDesignPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div 
+              className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              style={{ fontSize: config.studentMetaFontSize ? `${config.studentMetaFontSize}px` : undefined }}
+            >
               <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Student</span>
+                <LiveEditableText
+                  tag="span"
+                  value="Student"
+                  editable={editable && !isMini}
+                  className="text-[10px] uppercase font-bold text-slate-400 block"
+                  fontSizeControl={{
+                    label: 'Student Box Size',
+                    value: config.studentMetaFontSize || 11,
+                    onChange: (val) => onUpdateConfig?.('studentMetaFontSize', val)
+                  }}
+                />
                 <strong className="text-slate-900 font-black">{SAMPLE_STUDENT.name}</strong>
               </div>
               <div>
@@ -434,7 +859,7 @@ export default function InvoiceDesignPage() {
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-400 block">Receipt ID</span>
-                <strong className="text-slate-900 font-mono font-bold">{SAMPLE_STUDENT.receiptNo}</strong>
+                <strong className="text-slate-900 font-mono font-bold">{config.receiptPrefix}10482</strong>
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-400 block">Payment Mode</span>
@@ -444,8 +869,11 @@ export default function InvoiceDesignPage() {
           </>
         )}
 
-        {/* ── ITEMIZED FEE PARTICULARS TABLE ── */}
-        <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+        {/* ── ITEMIZED FEE TABLE ── */}
+        <div 
+          className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs"
+          style={{ fontSize: config.bodyFontSize ? `${config.bodyFontSize}px` : undefined }}
+        >
           <table className="w-full text-xs text-left border-collapse">
             <thead
               className="text-white text-[11px] font-black uppercase tracking-wider"
@@ -453,7 +881,18 @@ export default function InvoiceDesignPage() {
             >
               <tr>
                 <th className="py-2.5 px-3.5 w-10 text-center">#</th>
-                <th className="py-2.5 px-3.5">Fee Particulars</th>
+                <th className="py-2.5 px-3.5">
+                  <LiveEditableText
+                    tag="span"
+                    value="Fee Particulars"
+                    editable={editable && !isMini}
+                    fontSizeControl={{
+                      label: 'Table Items Size',
+                      value: config.bodyFontSize || 12,
+                      onChange: (val) => onUpdateConfig?.('bodyFontSize', val)
+                    }}
+                  />
+                </th>
                 <th className="py-2.5 px-3.5 text-right">Gross Fee</th>
                 <th className="py-2.5 px-3.5 text-right">Discount</th>
                 <th className="py-2.5 px-3.5 text-right">Net Payable</th>
@@ -502,7 +941,7 @@ export default function InvoiceDesignPage() {
           </table>
         </div>
 
-        {/* Amount in words & Transaction detail banner */}
+        {/* Amount In Words & Ref */}
         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
           <div>
             <span className="text-[10px] uppercase font-bold text-slate-400 block">Amount In Words:</span>
@@ -518,11 +957,11 @@ export default function InvoiceDesignPage() {
           </div>
         </div>
 
-        {/* Barcode Ref */}
+        {/* Barcode Token */}
         {config.showBarcode && (
           <div className="flex items-center justify-between p-2 rounded-xl bg-slate-100/70 border border-slate-200 text-[10px] text-slate-500">
             <span className="font-mono tracking-widest text-sm font-bold text-slate-800">
-              * {SAMPLE_STUDENT.receiptNo} *
+              * {config.receiptPrefix}10482 *
             </span>
             <span className="text-slate-400">
               Official Fee Reconciliation Token &bull; Cosmopolitan Setu
@@ -538,10 +977,8 @@ export default function InvoiceDesignPage() {
           </div>
         )}
 
-        {/* ── SIGNATURES & OFFICIAL STAMP SECTION ── */}
-        <div className={`flex justify-between items-end text-xs relative ${isMini ? 'pt-5' : 'pt-7'}`}>
-          
-          {/* Signatory 1: Cashier */}
+        {/* Signatures & Seal */}
+        <div className={`flex justify-between items-end text-xs relative ${isMini ? 'pt-4' : 'pt-6'}`}>
           <div className="text-center space-y-1 z-10">
             <div className="h-10 flex items-end justify-center">
               {config.signature1Url ? (
@@ -556,7 +993,6 @@ export default function InvoiceDesignPage() {
             <span className="text-[10px] text-slate-400 block">Desk Cashier / Accounts</span>
           </div>
 
-          {/* Center: Official Rubber Stamp */}
           {config.showStamp && (
             <div className="absolute left-1/2 -translate-x-1/2 bottom-0 flex items-center justify-center pointer-events-none z-10">
               {config.stampUrl ? (
@@ -571,7 +1007,6 @@ export default function InvoiceDesignPage() {
             </div>
           )}
 
-          {/* Signatory 2: Principal / Bursar */}
           <div className="text-center space-y-1 z-10">
             <div className="h-10 flex items-end justify-center">
               {config.signature2Url ? (
@@ -585,910 +1020,592 @@ export default function InvoiceDesignPage() {
             </div>
             <span className="text-[10px] text-slate-400 block">Institution Seal &bull; Registrar</span>
           </div>
-
         </div>
 
-        {/* Computer Generated Footer Note */}
+        {/* Footer Note */}
         <div className="pt-2 border-t border-slate-100 text-center text-[10px] text-slate-400">
           {config.footerNote}
         </div>
 
       </div>
-    )
+    </div>
+  )
+}
+
+export default function SetupFeeReceiptPage() {
+  const router = useRouter()
+  const [types, setTypes] = useState<ReceiptTypeItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [previewItem, setPreviewItem] = useState<ReceiptTypeItem | null>(null)
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [activeView, setActiveView] = useState<'TABLE' | 'GRID'>('TABLE')
+  const [modalZoom, setModalZoom] = useState<number>(100)
+
+  // Load types from localStorage (or fallback to defaults)
+  useEffect(() => {
+    loadReceiptTypes()
+  }, [])
+
+  const loadReceiptTypes = () => {
+    setLoading(true)
+    try {
+      const saved = localStorage.getItem('school_fee_receipt_types')
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setTypes(parsed)
+          setLoading(false)
+          return
+        }
+      }
+      // Initialize with defaults if none saved
+      setTypes(DEFAULT_RECEIPT_TYPES)
+      localStorage.setItem('school_fee_receipt_types', JSON.stringify(DEFAULT_RECEIPT_TYPES))
+    } catch (e) {
+      console.error(e)
+      setTypes(DEFAULT_RECEIPT_TYPES)
+    } finally {
+      setLoading(false)
+    }
   }
 
+  // Set default active template
+  const handleSetActive = (id: number | string) => {
+    const updated = types.map(t => ({
+      ...t,
+      isActive: t.id === id
+    }))
+    setTypes(updated)
+    try {
+      localStorage.setItem('school_fee_receipt_types', JSON.stringify(updated))
+      const target = updated.find(t => t.id === id)
+      if (target) {
+        localStorage.setItem('school_fee_invoice_template_id', String(target.designId))
+        const cfg = receiptItemToConfig(target)
+        localStorage.setItem('school_fee_invoice_design_config', JSON.stringify(cfg))
+      }
+    } catch (e) {}
+    setToastMessage(`"${types.find(t => t.id === id)?.title}" set as active default receipt!`)
+    setTimeout(() => setToastMessage(null), 3000)
+  }
+
+  // Delete a receipt template
+  const handleDelete = (id: number | string) => {
+    if (!confirm('Are you sure you want to delete this fee receipt template?')) return
+    const updated = types.filter(t => t.id !== id)
+    setTypes(updated)
+    try {
+      localStorage.setItem('school_fee_receipt_types', JSON.stringify(updated))
+    } catch (e) {}
+    setToastMessage('Fee receipt template removed successfully.')
+    setTimeout(() => setToastMessage(null), 3000)
+  }
+
+  // Types list
+  const filteredTypes = types
+
   return (
-    <div className="w-full pb-16 space-y-6 animate-in fade-in duration-300">
+    <div className="flex flex-col gap-6 w-full pb-14 animate-in fade-in duration-300">
       
-      {/* ── TOP HEADER & ACTIONS ── */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed top-6 right-6 z-50 bg-[#0f766e] text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-2 text-xs font-bold animate-in slide-in-from-top-4 duration-300">
+          <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* ── HEADER (MATCHING CERTIFICATE TYPE HEADER) ── */}
+      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 md:p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-black text-[#0f766e] dark:text-teal-400 uppercase tracking-wider">
-            <Sliders className="w-4 h-4" />
-            <span>Fees Collection &bull; Invoice Customization</span>
-          </div>
-          <h1 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white mt-1">
-            Invoice Design &amp; Receipt Templates
+          <h1 className="text-xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <span>Setup Fee Receipt</span>
+            <span className="text-xs bg-teal-50 dark:bg-teal-900/40 text-[#0f766e] dark:text-teal-300 border border-teal-200 dark:border-teal-800 px-2.5 py-0.5 rounded-full font-bold">
+              {types.length} Templates
+            </span>
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Choose from 4 professional templates, upload institute logo &amp; signatures, select custom brand colors, and configure printed receipts.
+          <p className="text-xs text-slate-500 font-medium mt-0.5">
+            Configure fee receipt categories, serial numbering, multiple applicable classes, and print layouts
           </p>
         </div>
+        
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* Quick View Switcher Pill */}
+          <div className="flex items-center p-0.5 bg-slate-100 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => setActiveView('TABLE')}
+              className={`px-2.5 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                activeView === 'TABLE' ? 'bg-white dark:bg-slate-800 text-[#0f766e] shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Table View
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('GRID')}
+              className={`px-2.5 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                activeView === 'GRID' ? 'bg-white dark:bg-slate-800 text-[#0f766e] shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              4 Templates Grid
+            </button>
+          </div>
 
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          <button
-            type="button"
-            onClick={handleReset}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+          {/* Fees Collection Link */}
+          <Link 
+            href="/institute/fees-collection" 
+            className="px-3.5 h-9 flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-200 transition-colors text-xs font-bold shadow-2xs"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Reset</span>
-          </button>
-          
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="px-4 py-2 rounded-xl border border-[#0f766e] text-[#0f766e] dark:text-teal-300 bg-teal-50/50 dark:bg-teal-950/40 hover:bg-teal-100/60 text-xs font-black flex items-center gap-1.5 cursor-pointer transition-colors"
-          >
-            <Printer className="w-4 h-4" />
-            <span>Print Sample</span>
-          </button>
+            <FileText className="w-4 h-4 text-slate-500" />
+            <span>Fees Collection</span>
+          </Link>
 
-          <button
-            type="button"
-            onClick={handleSaveConfig}
-            className="px-5 py-2.5 rounded-xl bg-[#0f766e] hover:bg-teal-700 text-white text-xs font-black flex items-center gap-2 shadow-md transition-all active:scale-[0.99] cursor-pointer"
+          {/* Add Receipt Type Button */}
+          <Link 
+            href="/institute/fees-collection/invoice-design/create" 
+            className="px-4 h-9 flex items-center gap-1.5 rounded-lg bg-[#0f766e] text-white hover:bg-teal-800 transition-colors shadow-sm text-xs font-black cursor-pointer"
           >
-            <Save className="w-4 h-4" />
-            <span>Save Settings</span>
-          </button>
+            <Plus className="w-4 h-4" />
+            <span>Add Receipt Type</span>
+          </Link>
         </div>
       </div>
 
-      {/* ── TOP NAV TABS ── */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 pb-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab('TEMPLATES')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
-            activeTab === 'TEMPLATES'
-              ? 'bg-[#0f766e] text-white shadow-xs'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Layers className="w-4 h-4" />
-          <span>4 Templates Grid</span>
-          <span className="px-1.5 py-0.5 rounded text-[10px] bg-white/20 text-white">
-            T{config.templateId} Active
-          </span>
-        </button>
+      {/* ===================================================================== */}
+      {/* 1. SETUP CERTIFICATE STYLE DATA TABLE */}
+      {/* ===================================================================== */}
+      {activeView === 'TABLE' && (
+        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 md:p-6 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+            <table className="w-full text-xs text-center whitespace-nowrap">
+              <thead className="bg-slate-50 dark:bg-slate-800/80 font-black text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                <tr>
+                  <th className="px-4 py-4 text-left">S. No.</th>
+                  <th className="px-4 py-4 text-left">Receipt Title &amp; Subtitle</th>
+                  <th className="px-4 py-4">Prefix / Serial</th>
+                  <th className="px-4 py-4 text-left">Applicable Classes</th>
+                  <th className="px-4 py-4">Receipt Design</th>
+                  <th className="px-4 py-4">Default Status</th>
+                  <th className="px-4 py-4">Created At</th>
+                  <th className="px-4 py-4">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTypes.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-12 text-center text-slate-400 font-medium">
+                      No fee receipt types found matching your criteria.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTypes.map((item, i) => (
+                    <tr 
+                      key={item.id} 
+                      className={`border-b border-slate-100 dark:border-slate-700/50 last:border-0 hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors ${
+                        item.isActive ? 'bg-teal-50/30 dark:bg-teal-950/20' : ''
+                      }`}
+                    >
+                      <td className="px-4 py-4 text-left text-slate-500 font-semibold">{i + 1}.</td>
+                      
+                      {/* Title & Subtitle */}
+                      <td className="px-4 py-4 text-left">
+                        <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                          <span>{item.title}</span>
+                          {item.isActive && (
+                            <span className="text-[9px] bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 px-2 py-0.5 rounded-full font-black">
+                              Default
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-medium mt-0.5">{item.subtitle}</div>
+                      </td>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('CUSTOMIZE')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
-            activeTab === 'CUSTOMIZE'
-              ? 'bg-[#0f766e] text-white shadow-xs'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Sliders className="w-4 h-4" />
-          <span>Edit &amp; Customize</span>
-          {config.logoUrl && <span className="w-2 h-2 rounded-full bg-emerald-400" />}
-        </button>
+                      {/* Prefix & Start No */}
+                      <td className="px-4 py-4">
+                        <span className="font-mono font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2.5 py-1 rounded-md text-[11px] border border-slate-200 dark:border-slate-600">
+                          {item.prefix}{item.startNo}
+                        </span>
+                      </td>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('PREVIEW')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
-            activeTab === 'PREVIEW'
-              ? 'bg-[#0f766e] text-white shadow-xs'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Eye className="w-4 h-4" />
-          <span>Live Full-Size Preview</span>
-        </button>
-      </div>
+                      {/* Multiple Applicable Classes */}
+                      <td className="px-4 py-4 text-left">
+                        <div className="flex flex-wrap items-center gap-1 max-w-xs">
+                          {item.classes.slice(0, 3).map((cls, idx) => (
+                            <span key={idx} className="bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[10px] font-bold px-2 py-0.5 rounded-md">
+                              {cls}
+                            </span>
+                          ))}
+                          {item.classes.length > 3 && (
+                            <span className="bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold px-1.5 py-0.5 rounded-md">
+                              +{item.classes.length - 3} more
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Receipt Design & Theme Palette Swatch */}
+                      <td className="px-4 py-4">
+                        <div className="flex justify-center">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewItem(item)}
+                            className="group flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:border-teal-500 hover:bg-teal-50/50 transition-all shadow-2xs cursor-pointer"
+                            title="Click to view full receipt design preview"
+                          >
+                            <span 
+                              className="w-3.5 h-3.5 rounded-full border border-black/10 shrink-0 shadow-2xs"
+                              style={{ backgroundColor: item.themeColor || '#0f766e' }}
+                            />
+                            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-[#0f766e] flex items-center gap-1">
+                              <span>Design {item.designId}</span>
+                              <Eye className="w-3 h-3 text-slate-400 group-hover:text-[#0f766e]" />
+                            </span>
+                          </button>
+                        </div>
+                      </td>
+
+                      {/* Default Toggle / Status */}
+                      <td className="px-4 py-4">
+                        {item.isActive ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-black">
+                            <Check className="w-3 h-3" /> Active Default
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleSetActive(item.id)}
+                            className="px-2.5 py-1 rounded-full border border-slate-200 hover:border-teal-500 hover:bg-teal-50 text-slate-500 hover:text-teal-700 text-[10px] font-bold transition-all cursor-pointer"
+                          >
+                            Set as Default
+                          </button>
+                        )}
+                      </td>
+
+                      {/* Created Date */}
+                      <td className="px-4 py-4">
+                        <div className="flex flex-col text-[10px] text-slate-500">
+                          <span className="font-semibold text-slate-700 dark:text-slate-300">🗓 {item.date}</span>
+                          <span>🕒 {item.time}</span>
+                        </div>
+                      </td>
+
+                      {/* Actions */}
+                      <td className="px-4 py-4">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button 
+                            type="button"
+                            onClick={() => setPreviewItem(item)}
+                            title="Preview Fee Receipt Design"
+                            className="w-7 h-7 rounded-md bg-teal-50 text-teal-700 flex items-center justify-center hover:bg-teal-100 border border-teal-100 transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <Link 
+                            href={`/institute/fees-collection/invoice-design/create?id=${item.id}`}
+                            title="Edit Receipt Template"
+                            className="w-7 h-7 rounded-md bg-emerald-50 text-emerald-700 flex items-center justify-center hover:bg-emerald-100 border border-emerald-100 transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Link>
+                          <button 
+                            type="button"
+                            onClick={() => handleDelete(item.id)}
+                            title="Delete Receipt Type"
+                            className="w-7 h-7 rounded-md bg-red-50 text-red-600 flex items-center justify-center hover:bg-red-100 border border-red-100 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Table Footer Info */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-5 text-xs font-medium text-slate-500">
+            <span>Showing 1-{filteredTypes.length} of {types.length} Entries</span>
+            <div className="flex gap-1">
+              <button className="px-3 py-1.5 rounded hover:bg-slate-100 text-slate-400">«</button>
+              <button className="px-3 py-1.5 rounded hover:bg-slate-100 text-slate-400">‹</button>
+              <button className="px-3 py-1.5 rounded bg-[#0f766e] text-white font-bold shadow-xs">1</button>
+              <button className="px-3 py-1.5 rounded hover:bg-slate-100 text-slate-400">›</button>
+              <button className="px-3 py-1.5 rounded hover:bg-slate-100 text-slate-400">»</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ===================================================================== */}
-      {/* VIEW 1: 4 TEMPLATES GRID SELECTION */}
+      {/* 2. 4 TEMPLATES GRID VIEW (OPTIONAL SWITCH) */}
       {/* ===================================================================== */}
-      {activeTab === 'TEMPLATES' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-            {[
-              {
-                id: 1,
-                name: 'Executive Modern',
-                desc: 'Bold geometric header, high-contrast slate subtotal block, dynamic accent color ribbon. Perfect for secondary schools & institutes.',
-                accent: config.accentColor || '#ea580c',
-                features: ['Angled Accent Banner', 'Student Meta Box', 'Double Signature Slots', 'Watermark Supported']
-              },
-              {
-                id: 2,
-                name: 'Corporate Minimalist',
-                desc: 'Clean and modern layout with clean border aesthetics, clear fee head lines, discount chips, and organized student meta.',
-                accent: config.accentColor || '#0f766e',
-                features: ['Minimalist Border Lines', 'High Contrast Data Cells', 'Clean Ledger Look', 'Instant Print Ready']
-              },
-              {
-                id: 3,
-                name: 'Royal Academy',
-                desc: 'Prestigious heritage aesthetic, deep navy banner with gold insignia, serif academic typography, and formal registrar verification.',
-                accent: '#3730a3',
-                features: ['Heritage Royal Style', 'Academic Crest Frame', 'Traditional Fee Heads', 'Gold Accent Ribbons']
-              },
-              {
-                id: 4,
-                name: 'Smart Digital QR',
-                desc: 'Smart digital fee receipt featuring dynamic UPI QR code, barcode graphics, GSTIN tax validation, and online verification badge.',
-                accent: '#059669',
-                features: ['Live UPI QR Verification', 'Barcode Reference Token', 'E-Receipt Tax Layout', 'Mobile App Sync Ready']
-              }
-            ].map(tpl => (
+      {activeView === 'GRID' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+          {[
+            {
+              id: 1,
+              name: 'Executive Modern',
+              desc: 'Bold geometric header, high-contrast slate subtotal block, dynamic accent ribbon. Perfect for secondary schools & institutes.',
+              accent: '#0f766e',
+              features: ['Angled Accent Banner', 'Student Meta Box', 'Double Signature Slots', 'Watermark Supported']
+            },
+            {
+              id: 2,
+              name: 'Corporate Minimalist',
+              desc: 'Clean and modern layout with clean border aesthetics, clear fee head lines, discount chips, and organized student meta.',
+              accent: '#1e293b',
+              features: ['Minimalist Border Lines', 'High Contrast Data Cells', 'Clean Ledger Look', 'Instant Print Ready']
+            },
+            {
+              id: 3,
+              name: 'Royal Academy',
+              desc: 'Prestigious heritage aesthetic, deep navy banner with gold insignia, serif academic typography, and formal registrar verification.',
+              accent: '#3730a3',
+              features: ['Heritage Royal Style', 'Academic Crest Frame', 'Traditional Fee Heads', 'Gold Accent Ribbons']
+            },
+            {
+              id: 4,
+              name: 'Smart Digital QR',
+              desc: 'Smart digital fee receipt featuring dynamic UPI QR code, barcode graphics, GSTIN tax validation, and online verification badge.',
+              accent: '#059669',
+              features: ['Live UPI QR Verification', 'Barcode Reference Token', 'E-Receipt Tax Layout', 'Mobile App Sync Ready']
+            }
+          ].map(tpl => {
+            const matchedItem = types.find(t => t.designId === tpl.id)
+            const isCurrentlyActive = matchedItem?.isActive || false
+
+            return (
               <div
                 key={tpl.id}
                 onClick={() => {
-                  setConfig(prev => ({ ...prev, templateId: tpl.id }))
-                  toast.success(`Template ${tpl.id} selected as active!`)
+                  if (matchedItem) handleSetActive(matchedItem.id)
                 }}
-                className={`group bg-white dark:bg-slate-800 rounded-2xl border-2 p-4 flex flex-col justify-between transition-all duration-200 cursor-pointer shadow-xs hover:shadow-md ${
-                  config.templateId === tpl.id
-                    ? 'border-[#0f766e] dark:border-teal-400 ring-4 ring-teal-500/10 dark:ring-teal-400/10'
+                className={`bg-white dark:bg-slate-800 rounded-2xl border-2 p-4 flex flex-col justify-between transition-all duration-200 cursor-pointer shadow-xs hover:shadow-md ${
+                  isCurrentlyActive
+                    ? 'border-[#0f766e] ring-4 ring-teal-500/10'
                     : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
                 }`}
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: tpl.accent }} />
+                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: tpl.accent }} />
                       <span>Template {tpl.id} &bull; {tpl.name}</span>
                     </span>
-                    {config.templateId === tpl.id ? (
+                    {isCurrentlyActive ? (
                       <span className="px-2 py-0.5 rounded-full bg-teal-50 text-[#0f766e] text-[10px] font-black border border-teal-200 flex items-center gap-1">
                         <Check className="w-3 h-3" /> Active
                       </span>
                     ) : (
-                      <span className="text-[10px] text-slate-400 font-bold group-hover:text-teal-600">
+                      <span className="text-[10px] font-bold text-slate-400 group-hover:text-teal-600">
                         Click to select
                       </span>
                     )}
                   </div>
 
-                  {/* Thumbnail Scaled Document */}
-                  <div className="w-full aspect-[1/1.25] rounded-xl border border-slate-200 dark:border-slate-700 bg-white p-2.5 shadow-2xs flex flex-col justify-between text-[7px] text-slate-800 overflow-hidden">
-                    <div className="border-b pb-1 text-center">
-                      <div className="flex items-center justify-center gap-1 mb-0.5">
-                        {config.logoUrl ? (
-                          <img src={config.logoUrl} alt="Logo" className="w-4 h-4 object-contain" />
-                        ) : (
-                          <div className="w-3.5 h-3.5 rounded text-white flex items-center justify-center text-[5px]" style={{ backgroundColor: config.accentColor }}>★</div>
-                        )}
-                        <strong className="text-[8px] truncate max-w-[130px]" style={{ color: config.accentColor }}>{config.schoolName}</strong>
-                      </div>
-                      <span className="text-[6px] text-slate-400 uppercase font-bold tracking-wider block">{config.receiptTitle}</span>
-                    </div>
-
-                    <div className="my-1 p-1 rounded bg-slate-50 border flex justify-between text-[5.5px]">
-                      <div>Student: <strong>{SAMPLE_STUDENT.name}</strong></div>
-                      <div>Roll: <strong>{SAMPLE_STUDENT.rollNo}</strong></div>
-                      <div>Rec: <strong>{SAMPLE_STUDENT.receiptNo}</strong></div>
-                    </div>
-
-                    <div className="flex-1 border rounded flex flex-col overflow-hidden text-[6px]">
-                      <div className="text-white font-bold p-0.5 flex justify-between" style={{ backgroundColor: config.accentColor }}>
-                        <span>Fee Item</span>
-                        <span>Net</span>
-                      </div>
-                      <div className="p-1 space-y-0.5 text-slate-600">
-                        <div className="flex justify-between"><span>Tuition Fee</span><span>₹5,500</span></div>
-                        <div className="flex justify-between"><span>Transport Fee</span><span>₹2,500</span></div>
-                        <div className="flex justify-between"><span>Practical Fee</span><span>₹1,200</span></div>
-                      </div>
-                      <div className="mt-auto border-t p-0.5 flex justify-between font-black text-[6.5px]" style={{ color: config.accentColor }}>
-                        <span>TOTAL:</span>
-                        <span>₹{totalNet.toLocaleString('en-IN')}/-</span>
-                      </div>
-                    </div>
-
-                    <div className="mt-1 flex justify-between items-center text-[5px] text-slate-400 border-t pt-1">
-                      <span>{config.signatory1}</span>
-                      <span className="text-[6px] text-red-500 font-bold">★ SEAL</span>
-                      <span>{config.signatory2}</span>
+                  {/* Thumbnail Container */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 overflow-hidden h-72 relative">
+                    <div className="pointer-events-none select-none origin-top scale-[0.42] w-[238%]">
+                      <RenderReceiptTemplateView
+                        config={matchedItem ? receiptItemToConfig(matchedItem) : { ...DEFAULT_CONFIG, templateId: tpl.id, accentColor: tpl.accent }}
+                        isMini={true}
+                      />
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
                     {tpl.desc}
                   </p>
-
-                  <div className="space-y-1">
-                    {tpl.features.map((f, i) => (
-                      <div key={i} className="flex items-center gap-1.5 text-[10px] text-slate-600 dark:text-slate-300">
-                        <CheckCircle2 className="w-3 h-3 text-[#0f766e]" />
-                        <span>{f}</span>
-                      </div>
-                    ))}
-                  </div>
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 dark:border-slate-700 flex gap-2">
+                <div className="pt-3 border-t border-slate-100 mt-3 flex items-center justify-between">
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation()
-                      setConfig(prev => ({ ...prev, templateId: tpl.id }))
-                      setActiveTab('CUSTOMIZE')
+                      if (matchedItem) setPreviewItem(matchedItem)
                     }}
-                    className="flex-1 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                    className="text-xs font-bold text-[#0f766e] hover:underline flex items-center gap-1 cursor-pointer"
                   >
-                    <Sliders className="w-3 h-3" />
-                    <span>Customize</span>
+                    <Eye className="w-3.5 h-3.5" /> Full Preview
                   </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setConfig(prev => ({ ...prev, templateId: tpl.id }))
-                      setActiveTab('PREVIEW')
-                    }}
-                    className="py-1.5 px-3 rounded-lg bg-teal-50 dark:bg-teal-950 text-[#0f766e] dark:text-teal-300 hover:bg-teal-100 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                  <Link
+                    href={`/institute/fees-collection/invoice-design/create?id=${matchedItem?.id || tpl.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
                   >
-                    <Eye className="w-3 h-3" />
-                  </button>
+                    <Pencil className="w-3.5 h-3.5" /> Edit
+                  </Link>
                 </div>
               </div>
-            ))}
-          </div>
+            )
+          })}
         </div>
       )}
 
       {/* ===================================================================== */}
-      {/* VIEW 2: EDIT & CUSTOMIZE WITH FULL-FIDELITY LIVE PREVIEW */}
+      {/* ─── FULL HIGH-RESOLUTION RECEIPT PREVIEW MODAL (LIKE CERTIFICATE) ─── */}
       {/* ===================================================================== */}
-      {activeTab === 'CUSTOMIZE' && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          
-          {/* LEFT 6 COLS: FORM CONTROLS */}
-          <div className="xl:col-span-6 space-y-6">
-
-            {/* Template Switcher Bar */}
-            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-[#0f766e]" />
-                <span>Currently Customizing:</span>
-              </span>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {[
-                  { id: 1, name: 'Executive Modern' },
-                  { id: 2, name: 'Minimalist' },
-                  { id: 3, name: 'Royal Academy' },
-                  { id: 4, name: 'Smart Digital QR' },
-                ].map(t => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setConfig(prev => ({ ...prev, templateId: t.id }))}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
-                      config.templateId === t.id
-                        ? 'bg-[#0f766e] text-white shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
-                    }`}
-                  >
-                    Template {t.id} ({t.name})
-                  </button>
-                ))}
-              </div>
-            </div>
+      {previewItem && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-4xl max-h-[92vh] overflow-hidden flex flex-col">
             
-            {/* 1. School Information & Logo Card */}
-            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-xs space-y-4">
-              <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-700 pb-2">
-                <School className="w-4 h-4 text-[#0f766e]" />
-                <span>1. Institute Header, Branding &amp; Logo</span>
-              </h3>
-
-              {/* Logo Upload Card */}
-              <div className="p-4 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/40 space-y-2">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    {config.logoUrl ? (
-                      <div className="w-16 h-16 rounded-xl border border-slate-200 bg-white p-1.5 flex items-center justify-center shrink-0 shadow-xs">
-                        <img src={config.logoUrl} alt="Logo" className="w-full h-full object-contain" />
-                      </div>
-                    ) : (
-                      <div className="w-16 h-16 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 flex flex-col items-center justify-center text-slate-400 shrink-0">
-                        <School className="w-7 h-7 text-slate-400" />
-                      </div>
-                    )}
-                    <div>
-                      <h4 className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                        <span>Institute Official Crest / Logo</span>
-                        {config.logoUrl && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
-                      </h4>
-                      <p className="text-[11px] text-slate-400">
-                        {config.logoUrl ? 'Active logo applied to all template headers' : 'Upload school crest / logo (PNG, JPG, SVG up to 3MB)'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <label className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{config.logoUrl ? 'Change Logo' : 'Upload Logo'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={e => handleFileUpload(e, 'logoUrl')}
-                      />
-                    </label>
-
-                    {config.logoUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setConfig(prev => ({ ...prev, logoUrl: '' }))}
-                        className="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer transition-colors"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                <div className="md:col-span-2 space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Institute / School Legal Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={config.schoolName}
-                    onChange={e => setConfig(prev => ({ ...prev, schoolName: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Tagline / Motto
-                  </label>
-                  <input
-                    type="text"
-                    value={config.tagline}
-                    onChange={e => setConfig(prev => ({ ...prev, tagline: e.target.value }))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Board Affiliation &amp; Code
-                  </label>
-                  <input
-                    type="text"
-                    value={config.affiliation}
-                    onChange={e => setConfig(prev => ({ ...prev, affiliation: e.target.value }))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                </div>
-
-                <div className="md:col-span-2 space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Complete Address Line
-                  </label>
-                  <input
-                    type="text"
-                    value={config.address}
-                    onChange={e => setConfig(prev => ({ ...prev, address: e.target.value }))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Phone Numbers
-                  </label>
-                  <input
-                    type="text"
-                    value={config.phone}
-                    onChange={e => setConfig(prev => ({ ...prev, phone: e.target.value }))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Accounts Email &amp; Web
-                  </label>
-                  <input
-                    type="text"
-                    value={config.email}
-                    onChange={e => setConfig(prev => ({ ...prev, email: e.target.value }))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* 2. Receipt Layout, Custom Color & Brand Settings */}
-            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-xs space-y-4">
-              <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-700 pb-2">
-                <Palette className="w-4 h-4 text-[#0f766e]" />
-                <span>2. Receipt Branding, Custom Colors &amp; Format</span>
-              </h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Receipt Heading / Title
-                  </label>
-                  <input
-                    type="text"
-                    value={config.receiptTitle}
-                    onChange={e => setConfig(prev => ({ ...prev, receiptTitle: e.target.value }))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Receipt Prefix
-                  </label>
-                  <input
-                    type="text"
-                    value={config.receiptPrefix}
-                    onChange={e => setConfig(prev => ({ ...prev, receiptPrefix: e.target.value }))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Academic Session
-                  </label>
-                  <input
-                    type="text"
-                    value={config.session}
-                    onChange={e => setConfig(prev => ({ ...prev, session: e.target.value }))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                </div>
-
-                {/* Color Palette Selector + Custom Color Picker */}
-                <div className="md:col-span-3 space-y-2 pt-1 border-t border-slate-100 dark:border-slate-700">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                      Primary Accent Color &amp; Custom Brand Color
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono font-bold text-slate-500">{config.accentColor}</span>
-                      <span className="w-4 h-4 rounded border shadow-2xs" style={{ backgroundColor: config.accentColor }} />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {COLOR_OPTIONS.map(c => (
-                      <button
-                        key={c.value}
-                        type="button"
-                        onClick={() => setConfig(prev => ({ ...prev, accentColor: c.value }))}
-                        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-black cursor-pointer transition-all ${
-                          config.accentColor.toLowerCase() === c.value.toLowerCase()
-                            ? 'border-slate-900 dark:border-white shadow-xs scale-105 ring-2 ring-teal-500/20'
-                            : 'border-slate-200 dark:border-slate-700 hover:border-slate-400'
-                        }`}
-                      >
-                        <span className="w-3.5 h-3.5 rounded-full shadow-2xs" style={{ backgroundColor: c.value }} />
-                        <span className="text-slate-800 dark:text-slate-200">{c.label}</span>
-                      </button>
-                    ))}
-
-                    {/* Custom Color Input & Color Picker */}
-                    <div className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-700">
-                      <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-teal-500 cursor-pointer shadow-2xs text-xs font-bold">
-                        <input
-                          type="color"
-                          value={config.accentColor.startsWith('#') && config.accentColor.length === 7 ? config.accentColor : '#0f766e'}
-                          onChange={e => setConfig(prev => ({ ...prev, accentColor: e.target.value }))}
-                          className="w-5 h-5 rounded cursor-pointer border-0 p-0 bg-transparent"
-                        />
-                        <span className="text-slate-700 dark:text-slate-200">Custom Color</span>
-                      </label>
-
-                      <input
-                        type="text"
-                        value={config.accentColor}
-                        onChange={e => setConfig(prev => ({ ...prev, accentColor: e.target.value }))}
-                        placeholder="#0f766e"
-                        className="w-24 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono font-bold text-slate-800 dark:text-white outline-none focus:border-teal-500"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Toggles */}
-                <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                  <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={config.watermarkEnabled}
-                      onChange={e => setConfig(prev => ({ ...prev, watermarkEnabled: e.target.checked }))}
-                      className="w-4 h-4 text-teal-600 rounded"
-                    />
-                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      Watermark ({config.watermarkText})
-                    </div>
-                  </label>
-
-                  <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={config.showQrCode}
-                      onChange={e => setConfig(prev => ({ ...prev, showQrCode: e.target.checked }))}
-                      className="w-4 h-4 text-teal-600 rounded"
-                    />
-                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      Include UPI QR Code
-                    </div>
-                  </label>
-
-                  <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={config.showBarcode}
-                      onChange={e => setConfig(prev => ({ ...prev, showBarcode: e.target.checked }))}
-                      className="w-4 h-4 text-teal-600 rounded"
-                    />
-                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      Include Barcode Ref
-                    </div>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            {/* 3. Signatures, Stamp & Signed Receipt Settings */}
-            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2">
-                <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <Stamp className="w-4 h-4 text-[#0f766e]" />
-                  <span>3. Signed Receipt: Signatures &amp; Official Rubber Stamp</span>
-                </h3>
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-300">
-                  <input
-                    type="checkbox"
-                    checked={config.showStamp}
-                    onChange={e => setConfig(prev => ({ ...prev, showStamp: e.target.checked }))}
-                    className="w-4 h-4 text-teal-600 rounded"
-                  />
-                  <span>Show Official Stamp on Receipt</span>
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Signatory 1 (Cashier / Desk) */}
-                <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 space-y-2.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Left Signatory (Cashier)
-                  </label>
-                  <input
-                    type="text"
-                    value={config.signatory1}
-                    onChange={e => setConfig(prev => ({ ...prev, signatory1: e.target.value }))}
-                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                  
-                  {/* Signature 1 Upload */}
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center gap-2">
-                      {config.signature1Url ? (
-                        <img src={config.signature1Url} alt="Signature 1" className="h-8 max-w-[80px] object-contain border rounded bg-white p-0.5" />
-                      ) : (
-                        <span className="text-[11px] text-slate-400 italic">No signature file</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <label className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950 text-[#0f766e] dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[11px] font-bold cursor-pointer hover:bg-teal-100">
-                        <span>{config.signature1Url ? 'Replace' : 'Upload'}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={e => handleFileUpload(e, 'signature1Url')}
-                        />
-                      </label>
-                      {config.signature1Url && (
-                        <button
-                          type="button"
-                          onClick={() => setConfig(prev => ({ ...prev, signature1Url: '' }))}
-                          className="p-1 text-rose-500 hover:text-rose-700"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Center: Official Stamp / Seal */}
-                <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 space-y-2.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Institution Rubber Stamp
-                  </label>
-                  <div className="text-[11px] text-slate-400">
-                    Overlaps receipt verification section
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center gap-2">
-                      {config.stampUrl ? (
-                        <img src={config.stampUrl} alt="Stamp" className="w-8 h-8 object-contain border rounded-full bg-white p-0.5" />
-                      ) : (
-                        <span className="text-[11px] text-teal-600 font-bold">Auto Setu Seal</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <label className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950 text-[#0f766e] dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[11px] font-bold cursor-pointer hover:bg-teal-100">
-                        <span>{config.stampUrl ? 'Replace' : 'Upload Stamp'}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={e => handleFileUpload(e, 'stampUrl')}
-                        />
-                      </label>
-                      {config.stampUrl && (
-                        <button
-                          type="button"
-                          onClick={() => setConfig(prev => ({ ...prev, stampUrl: '' }))}
-                          className="p-1 text-rose-500 hover:text-rose-700"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Signatory 2 (Principal / Bursar) */}
-                <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 space-y-2.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Right Signatory (Principal)
-                  </label>
-                  <input
-                    type="text"
-                    value={config.signatory2}
-                    onChange={e => setConfig(prev => ({ ...prev, signatory2: e.target.value }))}
-                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                  
-                  {/* Signature 2 Upload */}
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center gap-2">
-                      {config.signature2Url ? (
-                        <img src={config.signature2Url} alt="Signature 2" className="h-8 max-w-[80px] object-contain border rounded bg-white p-0.5" />
-                      ) : (
-                        <span className="text-[11px] text-slate-400 italic">No signature file</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <label className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950 text-[#0f766e] dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[11px] font-bold cursor-pointer hover:bg-teal-100">
-                        <span>{config.signature2Url ? 'Replace' : 'Upload'}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={e => handleFileUpload(e, 'signature2Url')}
-                        />
-                      </label>
-                      {config.signature2Url && (
-                        <button
-                          type="button"
-                          onClick={() => setConfig(prev => ({ ...prev, signature2Url: '' }))}
-                          className="p-1 text-rose-500 hover:text-rose-700"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="md:col-span-3 space-y-1 pt-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Terms &amp; Instructions (Printed at bottom)
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={config.termsAndConditions}
-                    onChange={e => setConfig(prev => ({ ...prev, termsAndConditions: e.target.value }))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                </div>
-
-                <div className="md:col-span-3 space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
-                    Computer Generated Disclaimer Note
-                  </label>
-                  <input
-                    type="text"
-                    value={config.footerNote}
-                    onChange={e => setConfig(prev => ({ ...prev, footerNote: e.target.value }))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                  />
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          {/* RIGHT 6 COLS: LIVE FULL-FIDELITY PREVIEW & QUICK ACTIONS */}
-          <div className="xl:col-span-6 space-y-3 sticky top-4">
-            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-xs space-y-3">
-              
-              {/* Header with Template Selector & Zoom */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-700 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <Eye className="w-3.5 h-3.5 text-[#0f766e]" /> Live Preview
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-slate-50 dark:bg-slate-900/50 shrink-0">
+              <div>
+                <h3 className="font-black text-slate-800 dark:text-slate-100 text-base flex items-center gap-2">
+                  <span>{previewItem.title}</span>
+                  <span className="text-[10px] bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-300 px-2.5 py-0.5 rounded-full font-bold">
+                    {previewItem.designName}
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-[#0f766e] dark:text-teal-300 text-[10px] font-black border border-teal-200">
-                    Template {config.templateId}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 flex-wrap">
-                  {/* Template Switcher Pills */}
-                  <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-700/60 p-0.5 rounded-lg text-[10px] font-bold">
-                    {[
-                      { id: 1, label: 'T1' },
-                      { id: 2, label: 'T2' },
-                      { id: 3, label: 'T3' },
-                      { id: 4, label: 'T4' },
-                    ].map(t => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setConfig(prev => ({ ...prev, templateId: t.id }))}
-                        className={`px-2 py-0.5 rounded cursor-pointer transition-all ${
-                          config.templateId === t.id
-                            ? 'bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 font-black shadow-2xs'
-                            : 'text-slate-500 hover:text-slate-900'
-                        }`}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Zoom Controls */}
-                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-700/60 p-0.5 rounded-lg text-[11px] font-mono">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewZoom(prev => Math.max(50, prev - 10))}
-                      className="px-1.5 py-0.5 rounded hover:bg-white text-slate-600 font-bold cursor-pointer"
-                      title="Zoom Out"
-                    >
-                      -
-                    </button>
-                    <span className="font-bold text-[10px] px-1 text-slate-700 dark:text-slate-200">{previewZoom}%</span>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewZoom(prev => Math.min(120, prev + 10))}
-                      className="px-1.5 py-0.5 rounded hover:bg-white text-slate-600 font-bold cursor-pointer"
-                      title="Zoom In"
-                    >
-                      +
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewZoom(78)}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${previewZoom === 78 ? 'bg-white shadow-2xs text-teal-700' : 'text-slate-500'}`}
-                      title="Fit full receipt on screen"
-                    >
-                      Fit Page
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewZoom(100)}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${previewZoom === 100 ? 'bg-white shadow-2xs text-teal-700' : 'text-slate-500'}`}
-                    >
-                      100%
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Full-Fidelity Scaled Live Preview Canvas */}
-              <div className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-900/80 p-3 sm:p-5 overflow-auto shadow-inner max-h-[calc(100vh-140px)] flex justify-center">
-                <div
-                  style={{
-                    transform: `scale(${previewZoom / 100})`,
-                    transformOrigin: 'top center',
-                    width: '620px',
-                    marginBottom: `${Math.min(0, (previewZoom - 100) * 8.5)}px`
-                  }}
-                  className="bg-white text-slate-900 rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-8 relative select-none shrink-0 transition-transform duration-150"
-                >
-                  {/* Watermark overlay */}
-                  {config.watermarkEnabled && (
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0 opacity-[0.04] select-none rotate-[-30deg]">
-                      <span className="text-[100px] font-black uppercase tracking-widest text-slate-900">
-                        {config.watermarkText}
-                      </span>
-                    </div>
+                  {previewItem.isActive && (
+                    <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
+                      Active Default
+                    </span>
                   )}
-
-                  {/* Render the full authentic template */}
-                  {renderReceiptTemplate(config.templateId, false)}
-                </div>
+                </h3>
+                <p className="text-xs text-slate-500 font-medium mt-0.5">
+                  Prefix: <strong className="font-mono text-slate-700 dark:text-slate-300">{previewItem.prefix}{previewItem.startNo}</strong> &bull; Applicable to: {previewItem.classes.join(', ')}
+                </p>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2 pt-1">
-                <button
+              <div className="flex items-center gap-2">
+                {/* Font Size Sizing (Less A- / More A+) */}
+                <div className="flex items-center bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 text-xs">
+                  <span className="text-[10px] font-bold text-slate-400 px-1.5 flex items-center gap-1">
+                    <Type className="w-3 h-3 text-[#0f766e]" />
+                    <span>Font:</span>
+                  </span>
+                  <button
+                    type="button"
+                    title="Make receipt text smaller (Less A-)"
+                    onClick={() => {
+                      if (!previewItem) return
+                      setPreviewItem({
+                        ...previewItem,
+                        schoolNameFontSize: String(Math.max(12, Number(previewItem.schoolNameFontSize || 22) - 1)),
+                        receiptTitleFontSize: String(Math.max(10, Number(previewItem.receiptTitleFontSize || 13) - 1)),
+                        bodyFontSize: String(Math.max(9, Number(previewItem.bodyFontSize || 12) - 1)),
+                        studentMetaFontSize: String(Math.max(9, Number(previewItem.studentMetaFontSize || 11) - 1))
+                      })
+                    }}
+                    className="p-1 px-1.5 hover:bg-slate-100 rounded text-slate-700 font-black cursor-pointer text-xs"
+                  >
+                    A-
+                  </button>
+                  <button
+                    type="button"
+                    title="Make receipt text larger (More A+)"
+                    onClick={() => {
+                      if (!previewItem) return
+                      setPreviewItem({
+                        ...previewItem,
+                        schoolNameFontSize: String(Math.min(36, Number(previewItem.schoolNameFontSize || 22) + 1)),
+                        receiptTitleFontSize: String(Math.min(28, Number(previewItem.receiptTitleFontSize || 13) + 1)),
+                        bodyFontSize: String(Math.min(20, Number(previewItem.bodyFontSize || 12) + 1)),
+                        studentMetaFontSize: String(Math.min(18, Number(previewItem.studentMetaFontSize || 11) + 1))
+                      })
+                    }}
+                    className="p-1 px-1.5 hover:bg-slate-100 rounded text-slate-700 font-black cursor-pointer text-xs"
+                  >
+                    A+
+                  </button>
+                </div>
+
+                <div className="flex items-center bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setModalZoom(prev => Math.max(60, prev - 10))}
+                    className="p-1 hover:bg-slate-100 rounded text-slate-600 cursor-pointer"
+                    title="Zoom Out"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="px-2 font-mono font-bold text-[11px] text-slate-700">{modalZoom}%</span>
+                  <button
+                    type="button"
+                    onClick={() => setModalZoom(prev => Math.min(130, prev + 10))}
+                    className="p-1 hover:bg-slate-100 rounded text-slate-600 cursor-pointer"
+                    title="Zoom In"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <button 
                   type="button"
-                  onClick={handleSaveConfig}
-                  className="flex-1 py-2.5 rounded-xl bg-[#0f766e] hover:bg-teal-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md cursor-pointer transition-all"
+                  onClick={() => setPreviewItem(null)}
+                  className="w-8 h-8 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                 >
-                  <Save className="w-4 h-4" />
-                  <span>Save Configuration</span>
+                  <X className="w-4 h-4" />
                 </button>
+              </div>
+            </div>
+
+            {/* Modal Receipt Viewport */}
+            <div className="p-6 md:p-8 flex flex-col items-center justify-start bg-slate-100 dark:bg-slate-900/60 overflow-y-auto flex-1">
+              <div className="w-full max-w-2xl mb-3">
+                <FeeReceiptOnTemplateSizingBar
+                  config={receiptItemToConfig(previewItem)}
+                  onUpdateConfig={(field, val) => {
+                    setPreviewItem(prev => prev ? ({ ...prev, [field]: val }) : null)
+                  }}
+                />
+              </div>
+              <div
+                className="w-full max-w-2xl bg-white rounded-2xl shadow-lg border border-slate-200 p-6 md:p-8 transition-transform duration-200"
+                style={{ transform: modalZoom !== 100 ? `scale(${modalZoom / 100})` : undefined, transformOrigin: 'top center' }}
+              >
+                <RenderReceiptTemplateView
+                  config={receiptItemToConfig(previewItem)}
+                  isMini={false}
+                />
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-between shrink-0">
+              <div className="text-xs text-slate-400 font-medium">
+                Receipt Layout: <strong>Design {previewItem.designId}</strong> &bull; Color: <span className="font-mono">{previewItem.themeColor}</span>
+              </div>
+
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={handlePrint}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  onClick={() => window.print()}
+                  className="px-4 py-2 rounded-xl border border-[#0f766e] text-[#0f766e] hover:bg-teal-50 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Sample</span>
                 </button>
+
+                {!previewItem.isActive && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSetActive(previewItem.id)
+                      setPreviewItem(prev => prev ? ({ ...prev, isActive: true }) : null)
+                    }}
+                    className="px-4 py-2 rounded-xl border border-slate-300 hover:border-slate-400 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Set as Default</span>
+                  </button>
+                )}
+
+                <Link
+                  href={`/institute/fees-collection/invoice-design/create?id=${previewItem.id}`}
+                  className="px-4 py-2 rounded-xl bg-[#0f766e] hover:bg-teal-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit Template</span>
+                </Link>
               </div>
             </div>
-          </div>
 
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* VIEW 3: FULL-SIZE PRINTABLE INVOICE PREVIEW */}
-      {/* ===================================================================== */}
-      {activeTab === 'PREVIEW' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-800/80 p-3 rounded-xl">
-            <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
-              Showing active print preview for: <strong>Template {config.templateId}</strong>
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handlePrint}
-                className="px-4 py-1.5 rounded-lg bg-[#0f766e] hover:bg-teal-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print Invoice</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Printable Invoice Container */}
-          <div
-            ref={printRef}
-            id="printable-invoice"
-            className="w-full max-w-4xl mx-auto bg-white text-slate-900 rounded-3xl shadow-xl border border-slate-200 p-8 sm:p-12 relative overflow-hidden font-sans"
-          >
-            {/* Watermark overlay */}
-            {config.watermarkEnabled && (
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0 opacity-[0.04] select-none rotate-[-30deg]">
-                <span className="text-[130px] font-black uppercase tracking-widest text-slate-900">
-                  {config.watermarkText}
-                </span>
-              </div>
-            )}
-
-            {renderReceiptTemplate(config.templateId, false)}
           </div>
         </div>
       )}

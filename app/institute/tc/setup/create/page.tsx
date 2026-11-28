@@ -45,6 +45,7 @@ import {
   TCTemplate3, 
   TCTemplate4, 
   TCMiniPreview,
+  TCOnTemplateSizingBar,
   TC_COLOR_PRESETS,
   TCCustomProps 
 } from '@/components/tc/TCTemplates'
@@ -414,6 +415,10 @@ function TCSetupCreateContent() {
     else if (field === 'generalConduct') setSampleConduct(val)
     else if (field === 'dateOfIssue') setSampleDateOfIssue(val)
     else if (field === 'schoolLogo') setSchoolLogo(val)
+    else if (field === 'schoolNameFontSize') setSchoolNameFontSize(Number(val))
+    else if (field === 'titleFontSize') setTitleFontSize(Number(val))
+    else if (field === 'subtitleFontSize') setSubtitleFontSize(Number(val))
+    else if (field === 'bodyFontSize') setBodyFontSize(Number(val))
   }
 
   const handleCanvasUpdateLabel = (key: string, val: string) => {
@@ -987,7 +992,7 @@ function TCSetupCreateContent() {
 
         {/* ─── 5. LIVE INTERACTIVE CERTIFICATE CANVAS (LIVE EDITABLE) ─── */}
         <section>
-          <div className="flex items-center justify-between gap-4 mb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-4">
               <div className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                 5
@@ -998,35 +1003,71 @@ function TCSetupCreateContent() {
               </h2>
             </div>
             
-            {/* Zoom / Scale Controls */}
-            <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
-              <button 
-                type="button"
-                onClick={() => setPreviewScale(prev => Math.max(0.55, prev - 0.10))}
-                className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 cursor-pointer"
-                title="Zoom Out"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <span className="font-mono text-[11px] font-bold text-slate-600 px-1">
-                {Math.round(previewScale * 100)}%
-              </span>
-              <button 
-                type="button"
-                onClick={() => setPreviewScale(prev => Math.min(1.30, prev + 0.10))}
-                className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 cursor-pointer"
-                title="Zoom In"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-              <button 
-                type="button"
-                onClick={() => setPreviewScale(0.92)}
-                className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 cursor-pointer"
-                title="Reset Zoom"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Quick Font Sizing Buttons (Less / More A- & A+) */}
+              <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                <span className="text-[10px] font-bold text-slate-400 pl-1 flex items-center gap-1">
+                  <Type className="w-3 h-3 text-blue-600" />
+                  <span>Text:</span>
+                </span>
+                <button
+                  type="button"
+                  title="Decrease all text font sizes (Less A-)"
+                  onClick={() => {
+                    setSchoolNameFontSize(p => Math.max(10, p - 1))
+                    setTitleFontSize(p => Math.max(12, p - 1))
+                    setSubtitleFontSize(p => Math.max(8, p - 1))
+                    setBodyFontSize(p => Math.max(8, p - 1))
+                  }}
+                  className="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-black text-xs cursor-pointer border border-slate-200/60 dark:border-slate-600 shadow-2xs"
+                >
+                  A-
+                </button>
+                <button
+                  type="button"
+                  title="Increase all text font sizes (More A+)"
+                  onClick={() => {
+                    setSchoolNameFontSize(p => Math.min(36, p + 1))
+                    setTitleFontSize(p => Math.min(36, p + 1))
+                    setSubtitleFontSize(p => Math.min(20, p + 1))
+                    setBodyFontSize(p => Math.min(18, p + 1))
+                  }}
+                  className="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-black text-xs cursor-pointer border border-slate-200/60 dark:border-slate-600 shadow-2xs"
+                >
+                  A+
+                </button>
+              </div>
+
+              {/* Zoom / Scale Controls */}
+              <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                <button 
+                  type="button"
+                  onClick={() => setPreviewScale(prev => Math.max(0.55, prev - 0.10))}
+                  className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 cursor-pointer"
+                  title="Zoom Out"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+                <span className="font-mono text-[11px] font-bold text-slate-600 px-1">
+                  {Math.round(previewScale * 100)}%
+                </span>
+                <button 
+                  type="button"
+                  onClick={() => setPreviewScale(prev => Math.min(1.30, prev + 0.10))}
+                  className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 cursor-pointer"
+                  title="Zoom In"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+                <button 
+                  type="button"
+                  onClick={() => setPreviewScale(0.92)}
+                  className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 cursor-pointer"
+                  title="Reset Zoom"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1477,11 +1518,15 @@ function TCSetupCreateContent() {
             </div>
           </div>
 
-          <div className="p-3 bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/80 rounded-xl mb-4 text-xs font-medium text-blue-800 dark:text-blue-200 flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
-            <span>
-              <strong>Direct Live Canvas Editing:</strong> You can click directly on the School Name, Address, Certificate Title, Subtitle, Student Name, Content narrative, or Principal Signature inside the preview below to edit them live!
-            </span>
+          {/* Quick Font Sizing Bar (Placed OUTSIDE the certificate canvas) */}
+          <div className="mb-3">
+            <TCOnTemplateSizingBar
+              schoolNameFontSize={schoolNameFontSize}
+              titleFontSize={titleFontSize}
+              subtitleFontSize={subtitleFontSize}
+              bodyFontSize={bodyFontSize}
+              onUpdateField={handleCanvasUpdateField}
+            />
           </div>
 
           {/* Interactive Canvas Viewport */}

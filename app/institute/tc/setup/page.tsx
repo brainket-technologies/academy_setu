@@ -19,7 +19,11 @@ import {
   Star,
   Check,
   RefreshCw,
-  Settings
+  Settings,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Type
 } from 'lucide-react'
 import Link from 'next/link'
 import { 
@@ -28,6 +32,7 @@ import {
   TCTemplate3, 
   TCTemplate4, 
   TCMiniPreview,
+  TCOnTemplateSizingBar,
   TCCustomProps 
 } from '@/components/tc/TCTemplates'
 import { fetchTCTemplates, deleteTCTemplate, setDefaultTCTemplate, TCTemplateData } from '../actions'
@@ -135,6 +140,7 @@ export default function TCSetupPage() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [previewTemplate, setPreviewTemplate] = useState<TCTemplateData | null>(null)
+  const [modalScale, setModalScale] = useState(0.85)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   useEffect(() => {
@@ -245,7 +251,15 @@ export default function TCSetupPage() {
       showQrCode: tpl.showQrCode !== false,
       showLogo: tpl.showLogo !== false,
       showPhoto: tpl.showPhoto !== false,
-      showStamp: false
+      showStamp: false,
+      schoolNameFontSize: tpl.schoolNameFontSize,
+      titleFontSize: tpl.titleFontSize,
+      subtitleFontSize: tpl.subtitleFontSize,
+      bodyFontSize: tpl.bodyFontSize,
+      editable: true,
+      onUpdateField: (field: string, val: string) => {
+        setPreviewTemplate(prev => prev ? ({ ...prev, [field]: val }) : null)
+      }
     }
 
     switch (Number(tpl.designId)) {
@@ -329,106 +343,6 @@ export default function TCSetupPage() {
             <Plus className="w-4 h-4" />
             <span>Add TC Template</span>
           </Link>
-        </div>
-      </div>
-
-      {/* 4 Template Archetypes Showcase Cards */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-amber-500" />
-              <span>4 Official Transfer Certificate Template Designs</span>
-            </h2>
-            <p className="text-[11px] text-slate-400 font-medium">
-              Choose from 4 government-compliant, state &amp; CBSE board certified styles
-            </p>
-          </div>
-
-          <Link 
-            href="/institute/tc/setup/create"
-            className="text-xs font-bold text-[#007A78] hover:underline flex items-center gap-1"
-          >
-            <span>Create Custom Template</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            {
-              id: 1,
-              title: 'Template 1: Indian CBSE Standard (Image 2)',
-              desc: 'Official CBSE board format with crest, 16 points and declaration paragraph',
-              color: '#1E3A8A'
-            },
-            {
-              id: 2,
-              title: 'Template 2: Modern Wave Certificate (Image 1)',
-              desc: 'Golden wave ribbon header, elegant cursive calligraphy title, clean spaced records & notch',
-              color: '#005D5B'
-            },
-            {
-              id: 3,
-              title: 'Template 3: State Board SLC (दाखिला खारिज)',
-              desc: 'Traditional Indian Ledger Register table, Sanskrit invocation, PEN & APAAR',
-              color: '#660033'
-            },
-            {
-              id: 4,
-              title: 'Template 4: Modern Digital Smart TC (NEP 2020)',
-              desc: 'Attested student photo, dynamic security verification QR code, 1D barcode & digital signature',
-              color: '#0F766E'
-            }
-          ].map(tpl => (
-            <div 
-              key={tpl.id}
-              className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 p-4 flex flex-col justify-between shadow-xs hover:shadow-md transition group"
-            >
-              <div>
-                {/* Visual Thumbnail */}
-                <div className="w-full h-36 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden mb-3 p-1 group-hover:scale-[1.02] transition">
-                  <TCMiniPreview designId={tpl.id} themeColor={tpl.color} />
-                </div>
-                <h3 className="text-xs font-black text-slate-900 dark:text-slate-100 line-clamp-1">
-                  {tpl.title}
-                </h3>
-                <p className="text-[11px] text-slate-500 font-medium mt-0.5 line-clamp-2">
-                  {tpl.desc}
-                </p>
-              </div>
-
-              <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const match = templates.find(t => t.designId === tpl.id) || {
-                      id: tpl.id,
-                      title: tpl.title,
-                      designId: tpl.id,
-                      themeColor: tpl.color,
-                      prefix: `TC/${currentYear}/`,
-                      startNo: '1001',
-                      classes: ['All Classes']
-                    }
-                    setPreviewTemplate(match)
-                  }}
-                  className="text-slate-600 hover:text-slate-900 transition flex items-center gap-1 cursor-pointer"
-                >
-                  <Eye className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Preview</span>
-                </button>
-
-                <Link
-                  href={`/institute/tc/setup/create?design=${tpl.id}&color=${encodeURIComponent(tpl.color)}`}
-                  className="text-[#007A78] hover:text-teal-700 transition flex items-center gap-0.5 cursor-pointer"
-                >
-                  <span>Use This</span>
-                  <ChevronRight className="w-3 h-3" />
-                </Link>
-              </div>
-            </div>
-          ))}
         </div>
       </div>
 
@@ -618,11 +532,82 @@ export default function TCSetupPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Text Sizing Controls (A- / A+) */}
+                <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                  <span className="text-[10px] font-bold text-slate-400 pl-1 flex items-center gap-1">
+                    <Type className="w-3 h-3 text-[#007A78]" />
+                    <span>Text:</span>
+                  </span>
+                  <button
+                    type="button"
+                    title="Decrease all text sizes (A-)"
+                    onClick={() => {
+                      setPreviewTemplate(prev => prev ? ({
+                        ...prev,
+                        schoolNameFontSize: Math.max(10, (Number(prev.schoolNameFontSize) || 22) - 1),
+                        titleFontSize: Math.max(12, (Number(prev.titleFontSize) || 18) - 1),
+                        subtitleFontSize: Math.max(8, (Number(prev.subtitleFontSize) || 9.5) - 1),
+                        bodyFontSize: Math.max(8, (Number(prev.bodyFontSize) || 9.5) - 1),
+                      }) : null)
+                    }}
+                    className="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-black text-xs cursor-pointer border border-slate-200/60 shadow-2xs"
+                  >
+                    A-
+                  </button>
+                  <button
+                    type="button"
+                    title="Increase all text sizes (A+)"
+                    onClick={() => {
+                      setPreviewTemplate(prev => prev ? ({
+                        ...prev,
+                        schoolNameFontSize: Math.min(36, (Number(prev.schoolNameFontSize) || 22) + 1),
+                        titleFontSize: Math.min(36, (Number(prev.titleFontSize) || 18) + 1),
+                        subtitleFontSize: Math.min(20, (Number(prev.subtitleFontSize) || 9.5) + 1),
+                        bodyFontSize: Math.min(18, (Number(prev.bodyFontSize) || 9.5) + 1),
+                      }) : null)
+                    }}
+                    className="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-black text-xs cursor-pointer border border-slate-200/60 shadow-2xs"
+                  >
+                    A+
+                  </button>
+                </div>
+
+                {/* Zoom Controls */}
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setModalScale(prev => Math.max(0.45, prev - 0.05))}
+                    className="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-white text-slate-600 cursor-pointer"
+                    title="Zoom Out"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="font-mono text-[10.5px] font-bold text-slate-600 px-1 min-w-[36px] text-center">
+                    {Math.round(modalScale * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setModalScale(prev => Math.min(1.25, prev + 0.05))}
+                    className="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-white text-slate-600 cursor-pointer"
+                    title="Zoom In"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalScale(0.85)}
+                    className="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-white text-slate-400 hover:text-slate-700 cursor-pointer"
+                    title="Reset Zoom"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="px-4 py-2 bg-[#007A78] hover:bg-teal-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  className="px-3.5 py-1.5 bg-[#007A78] hover:bg-teal-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Test</span>
@@ -638,8 +623,21 @@ export default function TCSetupPage() {
             </div>
 
             {/* Scrollable Preview Area */}
-            <div className="overflow-auto p-6 flex-1 flex justify-center items-start bg-slate-200/60">
-              {renderTemplateFull(previewTemplate)}
+            <div className="overflow-auto p-6 flex-1 flex flex-col items-center justify-start bg-slate-200/60">
+              <div className="mb-3 max-w-full">
+                <TCOnTemplateSizingBar
+                  schoolNameFontSize={Number(previewTemplate.schoolNameFontSize) || 22}
+                  titleFontSize={Number(previewTemplate.titleFontSize) || 18}
+                  subtitleFontSize={Number(previewTemplate.subtitleFontSize) || 9.5}
+                  bodyFontSize={Number(previewTemplate.bodyFontSize) || 9.5}
+                  onUpdateField={(field, val) => {
+                    setPreviewTemplate(prev => prev ? ({ ...prev, [field]: Number(val) }) : null)
+                  }}
+                />
+              </div>
+              <div style={{ transform: `scale(${modalScale})`, transformOrigin: 'top center', transition: 'transform 0.1s ease-out' }}>
+                {renderTemplateFull(previewTemplate)}
+              </div>
             </div>
           </div>
         </div>

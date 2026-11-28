@@ -3,8 +3,9 @@
 import React from 'react'
 import {
   Building2, User, Calendar, CreditCard, ShieldCheck, CheckCircle2,
-  Clock, Hash, QrCode, FileText, Check, Award
+  Clock, Hash, QrCode, FileText, Check, Award, Type
 } from 'lucide-react'
+import { LiveEditableText } from '@/components/admit-card/AdmitCardModalPreview'
 
 export interface PayrollSlipData {
   schoolName?: string
@@ -127,6 +128,145 @@ interface TemplateProps {
   data: PayrollSlipData
   previewMode?: boolean
   customization?: PayrollSlipCustomization
+  editable?: boolean
+  onUpdateCustomization?: (field: keyof PayrollSlipCustomization, val: any) => void
+}
+
+// ── Direct On-Template Text Resizing Quick Bar ──
+export function PayrollOnTemplateSizingBar({
+  schoolNameSize,
+  slipTitleSize,
+  addressSize,
+  bodySize,
+  netSalarySize,
+  onUpdateCustomization
+}: {
+  schoolNameSize: number
+  slipTitleSize: number
+  addressSize: number
+  bodySize: number
+  netSalarySize: number
+  onUpdateCustomization?: (field: keyof PayrollSlipCustomization, val: any) => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 p-2 mb-3 bg-teal-50/95 dark:bg-slate-800/95 border border-teal-200 dark:border-teal-700 rounded-xl shadow-xs print:hidden select-none">
+      <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900 dark:text-teal-200">
+        <Type className="w-3.5 h-3.5 text-teal-600" />
+        <span>Resize Text on Template:</span>
+      </div>
+      <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+        {/* Institute Name */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Institute:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateCustomization?.('schoolNameSize', Math.max(12, schoolNameSize - 1))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Institute Name smaller (A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-teal-600 min-w-5 text-center">{schoolNameSize}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateCustomization?.('schoolNameSize', Math.min(32, schoolNameSize + 1))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Institute Name bigger (A+)"
+          >
+            A+
+          </button>
+        </div>
+
+        {/* Slip Title */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Title:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateCustomization?.('slipTitleSize', Math.max(8, slipTitleSize - 1))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Slip Title smaller (A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-teal-600 min-w-5 text-center">{slipTitleSize}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateCustomization?.('slipTitleSize', Math.min(20, slipTitleSize + 1))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Slip Title bigger (A+)"
+          >
+            A+
+          </button>
+        </div>
+
+        {/* Address */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Address:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateCustomization?.('addressSize', Math.max(8, addressSize - 1))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Address smaller (A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-teal-600 min-w-5 text-center">{addressSize}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateCustomization?.('addressSize', Math.min(18, addressSize + 1))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Address bigger (A+)"
+          >
+            A+
+          </button>
+        </div>
+
+        {/* Body Text */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Body:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateCustomization?.('bodySize', Math.max(9, bodySize - 1))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Body Text smaller (A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-teal-600 min-w-5 text-center">{bodySize}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateCustomization?.('bodySize', Math.min(16, bodySize + 1))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Body Text bigger (A+)"
+          >
+            A+
+          </button>
+        </div>
+
+        {/* Net Salary Amount */}
+        <div className="flex items-center gap-1 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Net Salary:</span>
+          <button
+            type="button"
+            onClick={() => onUpdateCustomization?.('netSalarySize', Math.max(16, netSalarySize - 1))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Net Salary smaller (A-)"
+          >
+            A-
+          </button>
+          <span className="font-mono text-[10.5px] font-black text-teal-600 min-w-5 text-center">{netSalarySize}px</span>
+          <button
+            type="button"
+            onClick={() => onUpdateCustomization?.('netSalarySize', Math.min(36, netSalarySize + 1))}
+            className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-2xs"
+            title="Make Net Salary bigger (A+)"
+          >
+            A+
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 // Helper to calculate lighter color tint with alpha
@@ -162,7 +302,7 @@ function getTypography(customization: PayrollSlipCustomization, previewMode: boo
 // ─────────────────────────────────────────────────────────────────────────────
 // ── TEMPLATE 1: MODERN CORPORATE (TEAL & SLATE ACCENTS) ──────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
-export function TemplateModernTeal({ data, previewMode = false, customization = {} }: TemplateProps) {
+export function TemplateModernTeal({ data, previewMode = false, customization = {}, editable = false, onUpdateCustomization }: TemplateProps) {
   const primary = customization.primaryColor || '#0d9488'
   const schoolName = customization.schoolName || data.schoolName || 'COSMOPOLITAN INSTITUTE OF ACADEMICS'
   const schoolAddress = customization.schoolAddress || data.schoolAddress || 'Campus Avenue, Sector 14, Educational Enclave, New Delhi - 110001'
@@ -218,24 +358,45 @@ export function TemplateModernTeal({ data, previewMode = false, customization = 
               <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <h1 
+              <LiveEditableText
+                value={schoolName}
+                onSave={(val: string) => onUpdateCustomization?.('schoolName', val)}
+                editable={editable}
                 className="font-black text-slate-900 tracking-tight uppercase leading-tight"
                 style={{ fontSize: `${schoolNameSize}px` }}
-              >
-                {schoolName}
-              </h1>
-              <p 
+                fontSizeControl={
+                  editable && onUpdateCustomization
+                    ? {
+                        value: customization.schoolNameSize || 18,
+                        onChange: (val: string) => onUpdateCustomization('schoolNameSize', Number(val)),
+                        label: 'Institute Name'
+                      }
+                    : undefined
+                }
+              />
+              <LiveEditableText
+                value={schoolAddress}
+                onSave={(val: string) => onUpdateCustomization?.('schoolAddress', val)}
+                editable={editable}
                 className="text-slate-500 font-medium leading-tight mt-0.5"
                 style={{ fontSize: `${addressSize}px` }}
-              >
-                {schoolAddress}
-              </p>
-              <p 
-                className="font-bold mt-0.5" 
+                fontSizeControl={
+                  editable && onUpdateCustomization
+                    ? {
+                        value: customization.addressSize || 11,
+                        onChange: (val: string) => onUpdateCustomization('addressSize', Number(val)),
+                        label: 'Address'
+                      }
+                    : undefined
+                }
+              />
+              <LiveEditableText
+                value={affiliation}
+                onSave={(val: string) => onUpdateCustomization?.('schoolAffiliation', val)}
+                editable={editable}
+                className="font-bold mt-0.5"
                 style={{ color: primary, fontSize: `${Math.max(8, addressSize - 1)}px` }}
-              >
-                {affiliation}
-              </p>
+              />
               {(customization.schoolPhone || customization.schoolEmail) && (
                 <p className="text-slate-400 mt-0.5" style={{ fontSize: `${Math.max(8, addressSize - 2)}px` }}>
                   {[customization.schoolPhone, customization.schoolEmail].filter(Boolean).join(' • ')}
@@ -245,7 +406,10 @@ export function TemplateModernTeal({ data, previewMode = false, customization = 
           </div>
 
           <div className={`${isCentered ? 'text-center' : 'sm:text-right'} shrink-0`}>
-            <span 
+            <LiveEditableText
+              value={slipTitle}
+              onSave={(val: string) => onUpdateCustomization?.('slipTitle', val)}
+              editable={editable}
               className="px-3 py-1 rounded-full font-black uppercase tracking-wider inline-block mb-1 border"
               style={{ 
                 backgroundColor: hexToRgba(primary, 0.1),
@@ -253,9 +417,16 @@ export function TemplateModernTeal({ data, previewMode = false, customization = 
                 borderColor: hexToRgba(primary, 0.3),
                 fontSize: `${slipTitleSize}px`
               }}
-            >
-              {slipTitle}
-            </span>
+              fontSizeControl={
+                editable && onUpdateCustomization
+                  ? {
+                      value: customization.slipTitleSize || 10,
+                      onChange: (val: string) => onUpdateCustomization('slipTitleSize', Number(val)),
+                      label: 'Slip Title'
+                    }
+                  : undefined
+              }
+            />
             <div className="font-black text-slate-800" style={{ fontSize: `${bodySize}px` }}>
               Period: {data.monthYear}
             </div>
@@ -447,7 +618,7 @@ export function TemplateModernTeal({ data, previewMode = false, customization = 
 // ─────────────────────────────────────────────────────────────────────────────
 // ── TEMPLATE 2: CLASSIC NAVY & GOLD INSTITUTIONAL CREST ──────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
-export function TemplateClassicNavy({ data, previewMode = false, customization = {} }: TemplateProps) {
+export function TemplateClassicNavy({ data, previewMode = false, customization = {}, editable = false, onUpdateCustomization }: TemplateProps) {
   const primary = customization.primaryColor || '#172554' // deep navy
   const accent = customization.accentColor || '#fbbf24' // gold
   const schoolName = customization.schoolName || data.schoolName || 'COSMOPOLITAN INSTITUTE OF ACADEMICS'
@@ -505,24 +676,45 @@ export function TemplateClassicNavy({ data, previewMode = false, customization =
               <Award className="w-5 h-5" style={{ color: accent }} />
             </div>
             <div>
-              <h1 
+              <LiveEditableText
+                value={schoolName}
+                onSave={(val: string) => onUpdateCustomization?.('schoolName', val)}
+                editable={editable}
                 className="font-serif font-black tracking-wider uppercase leading-tight"
                 style={{ color: accent, fontSize: `${schoolNameSize}px` }}
-              >
-                {schoolName}
-              </h1>
-              <p 
+                fontSizeControl={
+                  editable && onUpdateCustomization
+                    ? {
+                        value: customization.schoolNameSize || 18,
+                        onChange: (val: string) => onUpdateCustomization('schoolNameSize', Number(val)),
+                        label: 'Institute Name'
+                      }
+                    : undefined
+                }
+              />
+              <LiveEditableText
+                value={schoolAddress}
+                onSave={(val: string) => onUpdateCustomization?.('schoolAddress', val)}
+                editable={editable}
                 className="text-indigo-100/90 font-medium leading-tight mt-0.5"
                 style={{ fontSize: `${addressSize}px` }}
-              >
-                {schoolAddress}
-              </p>
-              <p 
+                fontSizeControl={
+                  editable && onUpdateCustomization
+                    ? {
+                        value: customization.addressSize || 11,
+                        onChange: (val: string) => onUpdateCustomization('addressSize', Number(val)),
+                        label: 'Address'
+                      }
+                    : undefined
+                }
+              />
+              <LiveEditableText
+                value={affiliation}
+                onSave={(val: string) => onUpdateCustomization?.('schoolAffiliation', val)}
+                editable={editable}
                 className="font-semibold opacity-90 mt-0.5"
                 style={{ fontSize: `${Math.max(8, addressSize - 1)}px` }}
-              >
-                {affiliation}
-              </p>
+              />
               {(customization.schoolPhone || customization.schoolEmail) && (
                 <p className="text-indigo-200 mt-0.5" style={{ fontSize: `${Math.max(8, addressSize - 2)}px` }}>
                   {[customization.schoolPhone, customization.schoolEmail].filter(Boolean).join(' • ')}
@@ -531,16 +723,26 @@ export function TemplateClassicNavy({ data, previewMode = false, customization =
             </div>
           </div>
           <div className={`${isCentered ? 'text-center' : 'sm:text-right'} shrink-0`}>
-            <span 
+            <LiveEditableText
+              value={slipTitle}
+              onSave={(val: string) => onUpdateCustomization?.('slipTitle', val)}
+              editable={editable}
               className="px-3 py-1 rounded font-black uppercase tracking-wider inline-block shadow-sm"
               style={{ 
                 backgroundColor: accent, 
                 color: primary,
                 fontSize: `${slipTitleSize}px` 
               }}
-            >
-              {slipTitle}
-            </span>
+              fontSizeControl={
+                editable && onUpdateCustomization
+                  ? {
+                      value: customization.slipTitleSize || 10,
+                      onChange: (val: string) => onUpdateCustomization('slipTitleSize', Number(val)),
+                      label: 'Slip Title'
+                    }
+                  : undefined
+              }
+            />
             <div className="font-mono text-indigo-100 text-xs mt-1">
               For: {data.monthYear}
             </div>
@@ -663,7 +865,7 @@ export function TemplateClassicNavy({ data, previewMode = false, customization =
 // ─────────────────────────────────────────────────────────────────────────────
 // ── TEMPLATE 3: EXECUTIVE MINIMALIST (WITH VERIFICATION BARCODE / QR) ────────
 // ─────────────────────────────────────────────────────────────────────────────
-export function TemplateMinimalistQr({ data, previewMode = false, customization = {} }: TemplateProps) {
+export function TemplateMinimalistQr({ data, previewMode = false, customization = {}, editable = false, onUpdateCustomization }: TemplateProps) {
   const primary = customization.primaryColor || '#0f172a' // slate-900
   const accent = customization.accentColor || '#10b981' // emerald
   const schoolName = customization.schoolName || data.schoolName || 'COSMOPOLITAN INSTITUTE OF ACADEMICS'
@@ -705,19 +907,54 @@ export function TemplateMinimalistQr({ data, previewMode = false, customization 
       {/* Top Header with Barcode / QR */}
       <div className="flex items-start justify-between border-b pb-4">
         <div>
-          <span 
+          <LiveEditableText
+            value={slipTitle}
+            onSave={(val: string) => onUpdateCustomization?.('slipTitle', val)}
+            editable={editable}
             className="font-mono tracking-widest text-slate-400 uppercase block mb-0.5"
             style={{ fontSize: `${slipTitleSize}px` }}
-          >
-            {slipTitle}
-          </span>
-          <h1 
+            fontSizeControl={
+              editable && onUpdateCustomization
+                ? {
+                    value: customization.slipTitleSize || 10,
+                    onChange: (val: string) => onUpdateCustomization('slipTitleSize', Number(val)),
+                    label: 'Slip Title'
+                  }
+                : undefined
+            }
+          />
+          <LiveEditableText
+            value={schoolName}
+            onSave={(val: string) => onUpdateCustomization?.('schoolName', val)}
+            editable={editable}
             className="font-black text-slate-900 tracking-tight leading-tight"
             style={{ fontSize: `${schoolNameSize}px` }}
-          >
-            {schoolName}
-          </h1>
-          <p className="text-slate-500 mt-0.5" style={{ fontSize: `${addressSize}px` }}>{schoolAddress}</p>
+            fontSizeControl={
+              editable && onUpdateCustomization
+                ? {
+                    value: customization.schoolNameSize || 18,
+                    onChange: (val: string) => onUpdateCustomization('schoolNameSize', Number(val)),
+                    label: 'Institute Name'
+                  }
+                : undefined
+            }
+          />
+          <LiveEditableText
+            value={schoolAddress}
+            onSave={(val: string) => onUpdateCustomization?.('schoolAddress', val)}
+            editable={editable}
+            className="text-slate-500 mt-0.5"
+            style={{ fontSize: `${addressSize}px` }}
+            fontSizeControl={
+              editable && onUpdateCustomization
+                ? {
+                    value: customization.addressSize || 11,
+                    onChange: (val: string) => onUpdateCustomization('addressSize', Number(val)),
+                    label: 'Address'
+                  }
+                : undefined
+            }
+          />
           <p className="text-slate-400 mt-0.5" style={{ fontSize: `${Math.max(8, addressSize - 1)}px` }}>
             Pay Cycle: <strong className="text-slate-700 font-bold">{data.monthYear}</strong>
           </p>
@@ -840,7 +1077,7 @@ export function TemplateMinimalistQr({ data, previewMode = false, customization 
 // ─────────────────────────────────────────────────────────────────────────────
 // ── TEMPLATE 4: DUAL-TONE ELEGANT VOUCHER (BURGUNDY & GOLD ACCENT) ───────────
 // ─────────────────────────────────────────────────────────────────────────────
-export function TemplateDualToneVoucher({ data, previewMode = false, customization = {} }: TemplateProps) {
+export function TemplateDualToneVoucher({ data, previewMode = false, customization = {}, editable = false, onUpdateCustomization }: TemplateProps) {
   const primary = customization.primaryColor || '#4c0519' // deep burgundy
   const accent = customization.accentColor || '#f59e0b' // amber
   const schoolName = customization.schoolName || data.schoolName || 'COSMOPOLITAN INSTITUTE OF ACADEMICS'
@@ -881,21 +1118,56 @@ export function TemplateDualToneVoucher({ data, previewMode = false, customizati
       {/* Top Banner Ribbon */}
       <div className="flex items-center justify-between border-b-2 pb-3" style={{ borderColor: primary }}>
         <div>
-          <h1 
+          <LiveEditableText
+            value={schoolName}
+            onSave={(val: string) => onUpdateCustomization?.('schoolName', val)}
+            editable={editable}
             className="font-serif font-black tracking-tight uppercase leading-tight"
             style={{ color: primary, fontSize: `${schoolNameSize}px` }}
-          >
-            {schoolName}
-          </h1>
-          <p className="text-slate-500 mt-0.5" style={{ fontSize: `${addressSize}px` }}>{schoolAddress}</p>
+            fontSizeControl={
+              editable && onUpdateCustomization
+                ? {
+                    value: customization.schoolNameSize || 18,
+                    onChange: (val: string) => onUpdateCustomization('schoolNameSize', Number(val)),
+                    label: 'Institute Name'
+                  }
+                : undefined
+            }
+          />
+          <LiveEditableText
+            value={schoolAddress}
+            onSave={(val: string) => onUpdateCustomization?.('schoolAddress', val)}
+            editable={editable}
+            className="text-slate-500 mt-0.5"
+            style={{ fontSize: `${addressSize}px` }}
+            fontSizeControl={
+              editable && onUpdateCustomization
+                ? {
+                    value: customization.addressSize || 11,
+                    onChange: (val: string) => onUpdateCustomization('addressSize', Number(val)),
+                    label: 'Address'
+                  }
+                : undefined
+            }
+          />
         </div>
         <div className="text-right">
-          <div 
+          <LiveEditableText
+            value={slipTitle}
+            onSave={(val: string) => onUpdateCustomization?.('slipTitle', val)}
+            editable={editable}
             className="text-white font-bold px-3 py-1 rounded uppercase tracking-wider inline-block shadow-xs"
             style={{ backgroundColor: primary, fontSize: `${slipTitleSize}px` }}
-          >
-            {slipTitle}
-          </div>
+            fontSizeControl={
+              editable && onUpdateCustomization
+                ? {
+                    value: customization.slipTitleSize || 10,
+                    onChange: (val: string) => onUpdateCustomization('slipTitleSize', Number(val)),
+                    label: 'Slip Title'
+                  }
+                : undefined
+            }
+          />
           <div className="font-bold text-slate-700 text-xs mt-1">Period: {data.monthYear}</div>
         </div>
       </div>
@@ -999,30 +1271,34 @@ export function TemplateDualToneVoucher({ data, previewMode = false, customizati
 // ─────────────────────────────────────────────────────────────────────────────
 // ── MASTER PAYROLL SLIP COMPONENT ───────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
-interface MasterSlipProps {
+export interface PayrollSlipTemplateProps {
   templateId?: number | string
   data: PayrollSlipData
   previewMode?: boolean
   customization?: PayrollSlipCustomization
+  editable?: boolean
+  onUpdateCustomization?: (field: keyof PayrollSlipCustomization, val: any) => void
 }
 
 export default function PayrollSlipTemplate({ 
   templateId = 1, 
   data, 
   previewMode = false,
-  customization = {}
-}: MasterSlipProps) {
+  customization = {},
+  editable = false,
+  onUpdateCustomization
+}: PayrollSlipTemplateProps) {
   const tId = Number(templateId) || 1
 
   switch (tId) {
     case 2:
-      return <TemplateClassicNavy data={data} previewMode={previewMode} customization={customization} />
+      return <TemplateClassicNavy data={data} previewMode={previewMode} customization={customization} editable={editable} onUpdateCustomization={onUpdateCustomization} />
     case 3:
-      return <TemplateMinimalistQr data={data} previewMode={previewMode} customization={customization} />
+      return <TemplateMinimalistQr data={data} previewMode={previewMode} customization={customization} editable={editable} onUpdateCustomization={onUpdateCustomization} />
     case 4:
-      return <TemplateDualToneVoucher data={data} previewMode={previewMode} customization={customization} />
+      return <TemplateDualToneVoucher data={data} previewMode={previewMode} customization={customization} editable={editable} onUpdateCustomization={onUpdateCustomization} />
     case 1:
     default:
-      return <TemplateModernTeal data={data} previewMode={previewMode} customization={customization} />
+      return <TemplateModernTeal data={data} previewMode={previewMode} customization={customization} editable={editable} onUpdateCustomization={onUpdateCustomization} />
   }
 }

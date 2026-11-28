@@ -84,6 +84,7 @@ export function InstituteSidebar({ isOpen, onClose }: { isOpen?: boolean; onClos
       subItems: [
         { label: 'All Employee', href: '/institute/employees' },
         { label: 'Employee Role', href: '/institute/employees/roles' },
+        { label: 'Offer Letter Setup', href: '/institute/employees/offer-letter' },
         { label: 'Deleted Employee', href: '/institute/employees/deleted' },
       ]
     },
