@@ -125,14 +125,12 @@ export function loadInstituteClasses(savedQuestions: QuestionRecord[] = []): str
     console.error('Error reading school_masters_classes:', e)
   }
 
-  // 2. Also include any classes that already have questions in the bank
-  savedQuestions.forEach(q => {
-    if (q.className?.trim()) {
-      pushUnique(q.className)
-    }
-  })
+  // If institute added classes in Masters > Classes, return STRICTLY those classes!
+  if (list.length > 0) {
+    return list
+  }
 
-  // 3. Fallback to school_masters_sections if classes are referenced there
+  // 2. Fallback to school_masters_sections if classes are referenced there
   try {
     const rawSec = localStorage.getItem('school_masters_sections')
     if (rawSec) {
@@ -144,8 +142,9 @@ export function loadInstituteClasses(savedQuestions: QuestionRecord[] = []): str
       }
     }
   } catch (e) {}
+  if (list.length > 0) return list
 
-  // 4. Fallback to student records if classes configured there
+  // 3. Fallback to student records if classes configured there
   try {
     const rawStu = localStorage.getItem('school_students') || localStorage.getItem('school_institute_students')
     if (rawStu) {
@@ -158,11 +157,10 @@ export function loadInstituteClasses(savedQuestions: QuestionRecord[] = []): str
       }
     }
   } catch (e) {}
+  if (list.length > 0) return list
 
-  // 5. Ultimate fallback if totally fresh session with no data yet
-  if (list.length === 0) {
-    return ['Class 1', 'Class VIII', 'Class X']
-  }
+  // 4. Default fallback if totally fresh session with no data yet
+  return ['Class 1', 'Class 2', 'Class 3', 'Class 4']
 
   return list
 }
@@ -210,7 +208,307 @@ export function getInstituteSubjectsForClass(
   return Array.from(subSet)
 }
 
+export const CLASS_1_ENGLISH_QUESTIONS: QuestionRecord[] = [
+  {
+    id: 201,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Vowels & Consonants',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Which of the following is a Vowel letter?',
+    options: ['B', 'E', 'M', 'T'],
+    option1: 'B',
+    option2: 'E',
+    option3: 'M',
+    option4: 'T',
+    answer: 'E',
+    answerKey: 'B',
+    explanation: 'The five vowels in the English alphabet are A, E, I, O, and U.',
+    createdAt: '28/11/2026\n10:00 AM'
+  },
+  {
+    id: 202,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Rhyming Words',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Choose the word that rhymes with "CAT":',
+    options: ['BAT', 'DOG', 'PIG', 'CUP'],
+    option1: 'BAT',
+    option2: 'DOG',
+    option3: 'PIG',
+    option4: 'CUP',
+    answer: 'BAT',
+    answerKey: 'A',
+    explanation: 'Cat and Bat share the same ending sound "-at".',
+    createdAt: '28/11/2026\n10:05 AM'
+  },
+  {
+    id: 203,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Articles (A / An)',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Fill in the blank with the correct article: "I saw ____ elephant at the zoo."',
+    options: ['a', 'an', 'the', 'two'],
+    option1: 'a',
+    option2: 'an',
+    option3: 'the',
+    option4: 'two',
+    answer: 'an',
+    answerKey: 'B',
+    explanation: 'We use "an" before words starting with a vowel sound like elephant.',
+    createdAt: '28/11/2026\n10:10 AM'
+  },
+  {
+    id: 204,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Opposite Words (Antonyms)',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'What is the opposite of "HOT"?',
+    options: ['Cold', 'Warm', 'Big', 'Fast'],
+    option1: 'Cold',
+    option2: 'Warm',
+    option3: 'Big',
+    option4: 'Fast',
+    answer: 'Cold',
+    answerKey: 'A',
+    explanation: 'The opposite of hot is cold.',
+    createdAt: '28/11/2026\n10:15 AM'
+  },
+  {
+    id: 205,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Singular & Plural',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'What is the plural form of "BOOK" (more than one book)?',
+    options: ['Bookes', 'Books', 'Booking', 'Bookies'],
+    option1: 'Bookes',
+    option2: 'Books',
+    option3: 'Booking',
+    option4: 'Bookies',
+    answer: 'Books',
+    answerKey: 'B',
+    explanation: 'We add "s" to book to make the plural form: books.',
+    createdAt: '28/11/2026\n10:20 AM'
+  },
+  {
+    id: 206,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Naming Words (Nouns)',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Which of these words is a Naming Word (Noun)?',
+    options: ['Run', 'Apple', 'Quickly', 'Blue'],
+    option1: 'Run',
+    option2: 'Apple',
+    option3: 'Quickly',
+    option4: 'Blue',
+    answer: 'Apple',
+    answerKey: 'B',
+    explanation: 'Apple is the name of a fruit, so it is a naming word (noun).',
+    createdAt: '28/11/2026\n10:25 AM'
+  },
+  {
+    id: 207,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Spelling & Vocabulary',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Fill in the missing letter to complete the fruit name: "M _ N G O"',
+    options: ['A', 'E', 'I', 'U'],
+    option1: 'A',
+    option2: 'E',
+    option3: 'I',
+    option4: 'U',
+    answer: 'A',
+    answerKey: 'A',
+    explanation: 'The correct spelling is M-A-N-G-O.',
+    createdAt: '28/11/2026\n10:30 AM'
+  },
+  {
+    id: 208,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Pronouns (He / She / It)',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Choose the correct pronoun for a boy: "____ is my brother."',
+    options: ['He', 'She', 'It', 'They'],
+    option1: 'He',
+    option2: 'She',
+    option3: 'It',
+    option4: 'They',
+    answer: 'He',
+    answerKey: 'A',
+    explanation: 'We use the pronoun "He" to refer to a boy or a man.',
+    createdAt: '28/11/2026\n10:35 AM'
+  },
+  {
+    id: 209,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Action Words (Verbs)',
+    type: 'MCQ',
+    difficulty: 'Medium',
+    marks: 1,
+    questionText: 'Which word is an Action Word (Verb)?',
+    options: ['Chair', 'Jump', 'Table', 'Sun'],
+    option1: 'Chair',
+    option2: 'Jump',
+    option3: 'Table',
+    option4: 'Sun',
+    answer: 'Jump',
+    answerKey: 'B',
+    explanation: 'Jump is an action word (verb) showing something you do.',
+    createdAt: '28/11/2026\n10:40 AM'
+  },
+  {
+    id: 210,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'General Knowledge in English',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Complete the sentence: "The sun rises in the ____."',
+    options: ['East', 'West', 'North', 'South'],
+    option1: 'East',
+    option2: 'West',
+    option3: 'North',
+    option4: 'South',
+    answer: 'East',
+    answerKey: 'A',
+    explanation: 'The sun rises in the East every morning.',
+    createdAt: '28/11/2026\n10:45 AM'
+  },
+  {
+    id: 211,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Rhyming Words',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Which word rhymes with "SUN"?',
+    options: ['FAN', 'RUN', 'PIN', 'BAT'],
+    option1: 'FAN',
+    option2: 'RUN',
+    option3: 'PIN',
+    option4: 'BAT',
+    answer: 'RUN',
+    answerKey: 'B',
+    explanation: 'Sun and Run share the ending sound "-un".',
+    createdAt: '28/11/2026\n10:50 AM'
+  },
+  {
+    id: 212,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Opposite Words (Antonyms)',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'What is the opposite of "BIG"?',
+    options: ['Small', 'Tall', 'Heavy', 'Fat'],
+    option1: 'Small',
+    option2: 'Tall',
+    option3: 'Heavy',
+    option4: 'Fat',
+    answer: 'Small',
+    answerKey: 'A',
+    explanation: 'The opposite of big is small.',
+    createdAt: '28/11/2026\n10:55 AM'
+  },
+  {
+    id: 213,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Punctuation & Sentences',
+    type: 'T&F',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Every English sentence should begin with a capital letter.',
+    options: ['True', 'False'],
+    option1: 'True',
+    option2: 'False',
+    answer: 'True',
+    answerKey: 'True',
+    explanation: 'A sentence always starts with a capital letter and ends with a punctuation mark.',
+    createdAt: '28/11/2026\n11:00 AM'
+  },
+  {
+    id: 214,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Colours & Describing Words',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Choose the correct colour: "The grass is ____."',
+    options: ['Red', 'Green', 'Yellow', 'Blue'],
+    option1: 'Red',
+    option2: 'Green',
+    option3: 'Yellow',
+    option4: 'Blue',
+    answer: 'Green',
+    answerKey: 'B',
+    explanation: 'Healthy grass is green in colour.',
+    createdAt: '28/11/2026\n11:05 AM'
+  },
+  {
+    id: 215,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Alphabet Basics',
+    type: 'T&F',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'The English alphabet has 26 letters in total.',
+    options: ['True', 'False'],
+    option1: 'True',
+    option2: 'False',
+    answer: 'True',
+    answerKey: 'True',
+    explanation: 'There are exactly 26 letters in the English alphabet, from A to Z.',
+    createdAt: '28/11/2026\n11:10 AM'
+  }
+]
+
 export const INITIAL_CURRICULUM_QUESTIONS: QuestionRecord[] = [
+  ...CLASS_1_ENGLISH_QUESTIONS,
   {
     id: 101,
     className: 'Class X',
@@ -643,7 +941,16 @@ export default function QuestionsPage() {
       if (saved) {
         const parsed = JSON.parse(saved)
         if (Array.isArray(parsed) && parsed.length > 0) {
-          initialQs = parsed
+          // Ensure all 15 Class 1 English questions are present in the bank
+          const missingClass1English = CLASS_1_ENGLISH_QUESTIONS.filter(
+            c1q => !parsed.some((pq: QuestionRecord) => pq.id === c1q.id || (isClassMatch(pq.className, 'Class 1') && pq.subject?.toLowerCase() === 'english' && pq.questionText === c1q.questionText))
+          )
+          if (missingClass1English.length > 0) {
+            initialQs = [...missingClass1English, ...parsed]
+            localStorage.setItem('school_questions', JSON.stringify(initialQs))
+          } else {
+            initialQs = parsed
+          }
         }
       } else {
         localStorage.setItem('school_questions', JSON.stringify(INITIAL_CURRICULUM_QUESTIONS))

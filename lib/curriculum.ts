@@ -1,7 +1,7 @@
 export interface CurriculumQuestion {
   id: number
   className: string
-  section: string
+  section?: string
   subject: string
   book?: string
   topic?: string
@@ -22,11 +22,13 @@ export interface CurriculumQuestion {
 
 export interface StudentProfile {
   admissionNo: string
-  rollNo: string
+  rollNo?: string
   name: string
-  className: string
-  section: string
-  gender: string
+  fatherName?: string
+  dob?: string
+  className?: string
+  section?: string
+  gender?: string
   avatar?: string
 }
 
@@ -73,8 +75,308 @@ export function getSubjectsForClass(className: string): string[] {
   return ['Hindi', 'English', 'Mathematics', 'Science', 'Social Science', 'Computer Science']
 }
 
+export function isClassMatch(a?: string, b?: string): boolean {
+  if (!a || !b) return false
+  const strA = a.trim().toLowerCase()
+  const strB = b.trim().toLowerCase()
+  if (strA === strB) return true
+  const numA = strA.replace(/[^0-9]/g, '')
+  const numB = strB.replace(/[^0-9]/g, '')
+  if (numA && numB && numA === numB) return true
+  const romanMap: Record<string, string> = {
+    '1': 'i', '2': 'ii', '3': 'iii', '4': 'iv', '5': 'v',
+    '6': 'vi', '7': 'vii', '8': 'viii', '9': 'ix', '10': 'x',
+    '11': 'xi', '12': 'xii'
+  }
+  if (numA && romanMap[numA] && (strB === `class ${romanMap[numA]}` || strB === romanMap[numA] || strB.endsWith(` ${romanMap[numA]}`))) return true
+  if (numB && romanMap[numB] && (strA === `class ${romanMap[numB]}` || strA === romanMap[numB] || strA.endsWith(` ${romanMap[numB]}`))) return true
+  return false
+}
+
 // ── COMPREHENSIVE INITIAL QUESTIONS ALIGNED BY CLASS & SUBJECT ──
 export const INITIAL_CURRICULUM_QUESTIONS: CurriculumQuestion[] = [
+  // Class 1 English Questions (15 Questions)
+  {
+    id: 201,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Vowels & Consonants',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Which of the following is a Vowel letter?',
+    option1: 'B',
+    option2: 'E',
+    option3: 'M',
+    option4: 'T',
+    answer: 'E',
+    answerKey: 'B',
+    explanation: 'The five vowels in the English alphabet are A, E, I, O, and U.',
+    createdAt: '28/11/2026\n10:00 AM'
+  },
+  {
+    id: 202,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Rhyming Words',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Choose the word that rhymes with "CAT":',
+    option1: 'BAT',
+    option2: 'DOG',
+    option3: 'PIG',
+    option4: 'CUP',
+    answer: 'BAT',
+    answerKey: 'A',
+    explanation: 'Cat and Bat share the same ending sound "-at".',
+    createdAt: '28/11/2026\n10:05 AM'
+  },
+  {
+    id: 203,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Articles (A / An)',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Fill in the blank with the correct article: "I saw ____ elephant at the zoo."',
+    option1: 'a',
+    option2: 'an',
+    option3: 'the',
+    option4: 'two',
+    answer: 'an',
+    answerKey: 'B',
+    explanation: 'We use "an" before words starting with a vowel sound like elephant.',
+    createdAt: '28/11/2026\n10:10 AM'
+  },
+  {
+    id: 204,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Opposite Words (Antonyms)',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'What is the opposite of "HOT"?',
+    option1: 'Cold',
+    option2: 'Warm',
+    option3: 'Big',
+    option4: 'Fast',
+    answer: 'Cold',
+    answerKey: 'A',
+    explanation: 'The opposite of hot is cold.',
+    createdAt: '28/11/2026\n10:15 AM'
+  },
+  {
+    id: 205,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Singular & Plural',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'What is the plural form of "BOOK" (more than one book)?',
+    option1: 'Bookes',
+    option2: 'Books',
+    option3: 'Booking',
+    option4: 'Bookies',
+    answer: 'Books',
+    answerKey: 'B',
+    explanation: 'We add "s" to book to make the plural form: books.',
+    createdAt: '28/11/2026\n10:20 AM'
+  },
+  {
+    id: 206,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Naming Words (Nouns)',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Which of these words is a Naming Word (Noun)?',
+    option1: 'Run',
+    option2: 'Apple',
+    option3: 'Quickly',
+    option4: 'Blue',
+    answer: 'Apple',
+    answerKey: 'B',
+    explanation: 'Apple is the name of a fruit, so it is a naming word (noun).',
+    createdAt: '28/11/2026\n10:25 AM'
+  },
+  {
+    id: 207,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Spelling & Vocabulary',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Fill in the missing letter to complete the fruit name: "M _ N G O"',
+    option1: 'A',
+    option2: 'E',
+    option3: 'I',
+    option4: 'U',
+    answer: 'A',
+    answerKey: 'A',
+    explanation: 'The correct spelling is M-A-N-G-O.',
+    createdAt: '28/11/2026\n10:30 AM'
+  },
+  {
+    id: 208,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Pronouns (He / She / It)',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Choose the correct pronoun for a boy: "____ is my brother."',
+    option1: 'He',
+    option2: 'She',
+    option3: 'It',
+    option4: 'They',
+    answer: 'He',
+    answerKey: 'A',
+    explanation: 'We use the pronoun "He" to refer to a boy or a man.',
+    createdAt: '28/11/2026\n10:35 AM'
+  },
+  {
+    id: 209,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Action Words (Verbs)',
+    type: 'MCQ',
+    difficulty: 'Medium',
+    marks: 1,
+    questionText: 'Which word is an Action Word (Verb)?',
+    option1: 'Chair',
+    option2: 'Jump',
+    option3: 'Table',
+    option4: 'Sun',
+    answer: 'Jump',
+    answerKey: 'B',
+    explanation: 'Jump is an action word (verb) showing something you do.',
+    createdAt: '28/11/2026\n10:40 AM'
+  },
+  {
+    id: 210,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'General Knowledge in English',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Complete the sentence: "The sun rises in the ____."',
+    option1: 'East',
+    option2: 'West',
+    option3: 'North',
+    option4: 'South',
+    answer: 'East',
+    answerKey: 'A',
+    explanation: 'The sun rises in the East every morning.',
+    createdAt: '28/11/2026\n10:45 AM'
+  },
+  {
+    id: 211,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Rhyming Words',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Which word rhymes with "SUN"?',
+    option1: 'FAN',
+    option2: 'RUN',
+    option3: 'PIN',
+    option4: 'BAT',
+    answer: 'RUN',
+    answerKey: 'B',
+    explanation: 'Sun and Run share the ending sound "-un".',
+    createdAt: '28/11/2026\n10:50 AM'
+  },
+  {
+    id: 212,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Opposite Words (Antonyms)',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'What is the opposite of "BIG"?',
+    option1: 'Small',
+    option2: 'Tall',
+    option3: 'Heavy',
+    option4: 'Fat',
+    answer: 'Small',
+    answerKey: 'A',
+    explanation: 'The opposite of big is small.',
+    createdAt: '28/11/2026\n10:55 AM'
+  },
+  {
+    id: 213,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Punctuation & Sentences',
+    type: 'T&F',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Every English sentence should begin with a capital letter.',
+    option1: 'True',
+    option2: 'False',
+    answer: 'True',
+    answerKey: 'True',
+    explanation: 'A sentence always starts with a capital letter and ends with a punctuation mark.',
+    createdAt: '28/11/2026\n11:00 AM'
+  },
+  {
+    id: 214,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Colours & Describing Words',
+    type: 'MCQ',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'Choose the correct colour: "The grass is ____."',
+    option1: 'Red',
+    option2: 'Green',
+    option3: 'Yellow',
+    option4: 'Blue',
+    answer: 'Green',
+    answerKey: 'B',
+    explanation: 'Healthy grass is green in colour.',
+    createdAt: '28/11/2026\n11:05 AM'
+  },
+  {
+    id: 215,
+    className: 'Class 1',
+    subject: 'English',
+    book: 'Marigold (NCERT)',
+    topic: 'Alphabet Basics',
+    type: 'T&F',
+    difficulty: 'Easy',
+    marks: 1,
+    questionText: 'The English alphabet has 26 letters in total.',
+    option1: 'True',
+    option2: 'False',
+    answer: 'True',
+    answerKey: 'True',
+    explanation: 'There are exactly 26 letters in the English alphabet, from A to Z.',
+    createdAt: '28/11/2026\n11:10 AM'
+  },
   // Class X Questions
   {
     id: 101,

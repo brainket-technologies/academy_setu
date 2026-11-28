@@ -7,6 +7,28 @@ export async function fetchInstituteName() {
   return session?.name || 'Name'
 }
 
+export async function fetchCurrentInstituteSlug(): Promise<string> {
+  const session = await getSession('institute_session')
+  const institutionId = session?.userId
+  try {
+    const { default: pool } = await import('@/lib/db')
+    if (institutionId && institutionId !== 'default_institution') {
+      const res = await pool.query(
+        'SELECT slug FROM institute_website_settings WHERE institution_id = $1 LIMIT 1',
+        [institutionId]
+      )
+      if (res.rows[0]?.slug) return res.rows[0].slug
+    }
+    const fallback = await pool.query(
+      'SELECT slug FROM institute_website_settings ORDER BY updated_at DESC LIMIT 1'
+    )
+    if (fallback.rows[0]?.slug) return fallback.rows[0].slug
+  } catch (err) {
+    console.error('Error fetching institute slug:', err)
+  }
+  return 'cosmopolitan-inter'
+}
+
 export async function fetchCurrentInstituteInfo() {
   const session = await getSession('institute_session')
   if (!session?.userId) return null
