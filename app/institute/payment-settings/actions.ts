@@ -73,6 +73,17 @@ export interface CashVerificationItem {
   verifiedBy?: string
   depositRef?: string
   notes?: string
+  attachments?: {
+    id?: string
+    name?: string
+    fileName?: string
+    size?: string
+    type?: string
+    dataUrl?: string
+    fileData?: string
+    amount?: number
+    ref?: string
+  }[]
 }
 
 export interface VerifierRecord {
@@ -655,7 +666,12 @@ export async function fetchReceiverById(id: string): Promise<{
         verifiedAt: q.verified_at ? new Date(q.verified_at).toLocaleDateString('en-GB') : undefined,
         verifiedBy: q.verified_by || undefined,
         depositRef: q.deposit_ref || undefined,
-        notes: q.notes || ''
+        notes: q.notes || '',
+        attachments: (() => {
+          try {
+            return q.proof_attachments ? JSON.parse(q.proof_attachments) : []
+          } catch { return [] }
+        })()
       }
     })
 
@@ -791,7 +807,12 @@ export async function fetchVerifierById(id: string): Promise<{
         verifiedAt: q.verified_at ? new Date(q.verified_at).toLocaleDateString('en-GB') : undefined,
         verifiedBy: q.verified_by || undefined,
         depositRef: q.deposit_ref || undefined,
-        notes: q.notes || ''
+        notes: q.notes || '',
+        attachments: (() => {
+          try {
+            return q.proof_attachments ? JSON.parse(q.proof_attachments) : []
+          } catch { return [] }
+        })()
       }
     })
 
@@ -902,7 +923,7 @@ export async function fetchVerificationQueue(): Promise<{
     const res = await pool.query(`
       SELECT id, receiver_id, receiver_name, receiver_role, student_name, student_id,
              receipt_no, fee_type, amount, bank_name, bank_account_no,
-             collection_date, status, verified_at, verified_by, deposit_ref, notes
+             collection_date, status, verified_at, verified_by, deposit_ref, notes, proof_attachments
       FROM institute_cash_verification_queue
       ORDER BY collection_date DESC, created_at DESC
     `)
@@ -933,7 +954,12 @@ export async function fetchVerificationQueue(): Promise<{
         verifiedAt: r.verified_at ? new Date(r.verified_at).toLocaleDateString('en-GB') : undefined,
         verifiedBy: r.verified_by || undefined,
         depositRef: r.deposit_ref || undefined,
-        notes: r.notes || ''
+        notes: r.notes || '',
+        attachments: (() => {
+          try {
+            return r.proof_attachments ? JSON.parse(r.proof_attachments) : []
+          } catch { return [] }
+        })()
       }
     })
 
@@ -1057,6 +1083,7 @@ export async function recordCashCollection(payload: {
   bankName?: string
   bankAccountNo?: string
   notes?: string
+  attachments?: any[]
 }): Promise<{ success: boolean; id?: string; error?: string }> {
   try {
     await ensurePaymentSettingsTables()
@@ -1079,8 +1106,8 @@ export async function recordCashCollection(payload: {
 
     const insRes = await pool.query(
       `INSERT INTO institute_cash_verification_queue
-        (receiver_name, receiver_role, student_name, student_id, receipt_no, fee_type, amount, bank_name, bank_account_no, collection_date, status, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), 'Pending', $10)
+        (receiver_name, receiver_role, student_name, student_id, receipt_no, fee_type, amount, bank_name, bank_account_no, collection_date, status, notes, proof_attachments)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), 'Pending', $10, $11)
        RETURNING id`,
       [
         payload.receiverName,
@@ -1092,7 +1119,8 @@ export async function recordCashCollection(payload: {
         payload.amount,
         bName,
         bAcc,
-        payload.notes || 'Desk counter cash collected'
+        payload.notes || 'Desk counter cash collected',
+        payload.attachments && payload.attachments.length > 0 ? JSON.stringify(payload.attachments) : null
       ]
     )
 

@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -9,75 +6,2135 @@ datasource db {
   provider = "postgresql"
 }
 
-enum Role {
-  ADMIN
-  INSTITUTE
-  MANAGER
-  BDM
+model admins {
+  id                                                     String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                                                   String                  @db.VarChar(255)
+  email                                                  String                  @unique @db.VarChar(255)
+  password_hash                                          String                  @db.VarChar(255)
+  role                                                   String                  @default("admin") @db.VarChar(50)
+  phone                                                  String?                 @default("") @db.VarChar(20)
+  avatar_url                                             String?                 @default("")
+  is_active                                              Boolean?                @default(true)
+  id_no                                                  String?                 @default("") @db.VarChar(50)
+  id_card_url                                            String?                 @default("")
+  joining_date                                           DateTime?               @db.Date
+  permissions                                            String[]                @default([])
+  gender                                                 String?                 @db.VarChar(50)
+  address                                                String?
+  state                                                  String?                 @db.VarChar(100)
+  district                                               String?                 @db.VarChar(100)
+  pincode                                                String?                 @db.VarChar(20)
+  aadhar_no                                              String?                 @db.VarChar(50)
+  aadhar_card_url                                        String?
+  signature_url                                          String?
+  login_time_type                                        String?                 @default("Always") @db.VarChar(50)
+  login_time                                             String?                 @db.VarChar(50)
+  logout_time                                            String?                 @db.VarChar(50)
+  login_expire_date                                      DateTime?               @db.Date
+  device_permission_count                                Int?                    @default(1)
+  last_login_at                                          DateTime?               @db.Timestamptz(6)
+  created_at                                             DateTime?               @default(now()) @db.Timestamptz(6)
+  updated_at                                             DateTime?               @default(now()) @db.Timestamptz(6)
+  applications                                           applications[]
+  expense_records_expense_records_approved_by_idToadmins expense_records[]       @relation("expense_records_approved_by_idToadmins")
+  expense_records_expense_records_paid_by_idToadmins     expense_records[]       @relation("expense_records_paid_by_idToadmins")
+  institutions                                           institutions[]
+  leads_leads_assigned_to_idToadmins                     leads[]                 @relation("leads_assigned_to_idToadmins")
+  leads_leads_created_byToadmins                         leads[]                 @relation("leads_created_byToadmins")
+  messages_messages_receiver_idToadmins                  messages[]              @relation("messages_receiver_idToadmins")
+  messages_messages_sender_idToadmins                    messages[]              @relation("messages_sender_idToadmins")
+  referrals                                              referrals[]
+  sms_template_requests                                  sms_template_requests[]
+  tickets                                                tickets[]
+
+  @@index([email], map: "idx_admins_email")
+  @@index([role], map: "idx_admins_role")
 }
 
-enum SegmentType {
-  SCHOOL
-  COLLEGE
-  INSTITUTE
+model applications {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  application_no String        @unique @db.VarChar(50)
+  institution_id String?       @db.Uuid
+  school_name    String?       @db.VarChar(255)
+  contact_person String?       @db.VarChar(255)
+  status         String        @default("Applied") @db.VarChar(50)
+  enquiry_status String?       @db.VarChar(100)
+  plan_id        String?       @db.Uuid
+  promo_code     String?       @db.VarChar(255)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  created_by     String?       @db.Uuid
+  payment_mode   String?       @db.VarChar(100)
+  amount         Decimal?      @db.Decimal(10, 2)
+  admins         admins?       @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_applications_inst_id")
 }
 
-model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String
-  name         String?
-  role         Role     @default(ADMIN)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+model bills {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  plan_id        String?       @db.Uuid
+  school_name    String?       @db.VarChar(255)
+  plan_name      String?       @db.VarChar(255)
+  payment_mode   String        @db.VarChar(50)
+  payment_date   DateTime      @default(dbgenerated("CURRENT_DATE")) @db.Date
+  amount         Decimal       @default(0) @db.Decimal(10, 2)
+  transaction_id String?       @db.VarChar(100)
+  status         String        @default("Paid") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  bill_type      String?       @default("new") @db.VarChar(50)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  plans          plans?        @relation(fields: [plan_id], references: [id], onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_bills_inst_id")
+  @@index([status], map: "idx_bills_status")
 }
 
-// Driving KPI: School, College, Institute counts
-model Institution {
-  id          String      @id @default(uuid())
-  name        String
-  segment     SegmentType
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+model device_brands {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String         @unique @db.VarChar(255)
+  device_plans device_plans[]
 }
 
-// Driving KPI: Application, Lead counts
-model Application {
-  id          String   @id @default(uuid())
-  title       String
-  status      String   @default("Pending")
-  isLead      Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+model device_plans {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                     String                     @db.VarChar(255)
+  duration_type            String?                    @default("Days") @db.VarChar(50)
+  duration                 Int
+  amount                   Decimal                    @db.Decimal(10, 2)
+  tax_percent              Decimal?                   @default(18) @db.Decimal(5, 2)
+  total_amount             Decimal                    @db.Decimal(10, 2)
+  status                   String?                    @default("Active") @db.VarChar(50)
+  brand_id                 String?                    @db.Uuid
+  type_id                  String?                    @db.Uuid
+  device_name              String?                    @default("Device 1") @db.VarChar(255)
+  imei_no                  String?                    @default("1234567890") @db.VarChar(100)
+  description              String?                    @default("")
+  plan_description         String?                    @default("")
+  image_url                String?                    @default("")
+  created_at               DateTime?                  @default(now()) @db.Timestamptz(6)
+  device_type              String?                    @default("GPS") @db.VarChar(255)
+  device_model             String?                    @default("") @db.VarChar(255)
+  brand                    String?                    @default("") @db.VarChar(255)
+  device_brands            device_brands?             @relation(fields: [brand_id], references: [id], onUpdate: NoAction)
+  device_types             device_types?              @relation(fields: [type_id], references: [id], onUpdate: NoAction)
+  device_recharge_requests device_recharge_requests[]
 }
 
-// Driving KPI: No. of Plan, Promo Codes
-model Plan {
-  id          String   @id @default(uuid())
-  name        String
-  price       Float
-  createdAt   DateTime @default(now())
+model device_recharge_requests {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id    String?       @db.Uuid
+  school_name       String?       @db.VarChar(255)
+  device_plan_id    String?       @db.Uuid
+  device_name       String?       @db.VarChar(255)
+  device_type       String?       @db.VarChar(100)
+  image_url         String?       @default("")
+  plan_duration     String?       @default("30 Days") @db.VarChar(100)
+  amount            Decimal       @db.Decimal(10, 2)
+  payment_reference String?       @default("") @db.VarChar(255)
+  description       String?       @default("Lorem Ipsum")
+  sim_imei_no       String?       @default("1234567890") @db.VarChar(100)
+  sim_no            String?       @default("9999999999") @db.VarChar(50)
+  tax_percent       Decimal?      @default(18) @db.Decimal(5, 2)
+  total_amount      Decimal       @db.Decimal(10, 2)
+  start_date        DateTime?     @db.Date
+  end_date          DateTime?     @db.Date
+  verified          Boolean?      @default(false)
+  created_at        DateTime?     @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime?     @default(now()) @db.Timestamptz(6)
+  imei_no           String?       @default("") @db.VarChar(100)
+  brand             String?       @default("") @db.VarChar(255)
+  device_plans      device_plans? @relation(fields: [device_plan_id], references: [id], onUpdate: NoAction)
+  institutions      institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_device_recharge_inst_id")
 }
 
-model PromoCode {
-  id          String   @id @default(uuid())
-  code        String   @unique
-  discount    Float
-  createdAt   DateTime @default(now())
+model device_setup {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String    @db.VarChar(255)
+  model       String    @db.VarChar(255)
+  created_at  DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime? @default(now()) @db.Timestamptz(6)
+  device_type String?   @default("") @db.VarChar(255)
+  brand_name  String?   @default("") @db.VarChar(255)
 }
 
-// Driving KPI: Total Income, Total Expenses
-model Transaction {
-  id          String   @id @default(uuid())
-  type        String   // "INCOME" or "EXPENSE"
-  amount      Float
-  description String?
-  createdAt   DateTime @default(now())
+model device_types {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String         @unique @db.VarChar(255)
+  description  String?        @default("")
+  status       String?        @default("Active") @db.VarChar(50)
+  created_at   DateTime?      @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime?      @default(now()) @db.Timestamptz(6)
+  brand_name   String?        @default("") @db.VarChar(255)
+  device_plans device_plans[]
 }
 
-// Driving KPI: Distributers
-model Distributor {
-  id          String   @id @default(uuid())
-  name        String
-  createdAt   DateTime @default(now())
+model distributor_payments {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  distributor_id String?       @db.Uuid
+  amount         Decimal       @default(0) @db.Decimal(10, 2)
+  payment_date   DateTime      @default(dbgenerated("CURRENT_DATE")) @db.Date
+  payment_mode   String?       @default("") @db.VarChar(100)
+  transaction_id String?       @default("") @db.VarChar(100)
+  status         String?       @default("Paid") @db.VarChar(50)
+  remarks        String?       @default("")
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  distributors   distributors? @relation(fields: [distributor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model distributors {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  dist_id              String                 @unique @db.VarChar(100)
+  joining_date         DateTime?              @db.Date
+  name                 String                 @db.VarChar(255)
+  mobile_no            String                 @db.VarChar(50)
+  email                String?                @default("") @db.VarChar(255)
+  gender               String?                @default("") @db.VarChar(50)
+  photo_url            String?                @default("")
+  username             String                 @unique @db.VarChar(100)
+  password_hash        String?                @default("") @db.VarChar(255)
+  address              String?                @default("")
+  state                String?                @default("") @db.VarChar(100)
+  district             String?                @default("") @db.VarChar(100)
+  pincode              String?                @default("") @db.VarChar(20)
+  aadhar_no            String?                @default("") @db.VarChar(50)
+  aadhar_url           String?                @default("")
+  signature_url        String?                @default("")
+  agreement_url        String?                @default("")
+  commission_in        String?                @default("") @db.VarChar(50)
+  commission_value     Decimal?               @default(0) @db.Decimal(10, 2)
+  commission_type      String?                @default("") @db.VarChar(50)
+  assign_area          String?                @default("")
+  account_holder_name  String?                @default("") @db.VarChar(255)
+  account_number       String?                @default("") @db.VarChar(100)
+  ifsc_code            String?                @default("") @db.VarChar(50)
+  bank_name            String?                @default("") @db.VarChar(255)
+  pan_no               String?                @default("") @db.VarChar(20)
+  upi_id               String?                @default("") @db.VarChar(255)
+  qr_code_url          String?                @default("")
+  commission_total     Decimal?               @default(0) @db.Decimal(10, 2)
+  status               String?                @default("Active") @db.VarChar(50)
+  created_at           DateTime?              @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime?              @default(now()) @db.Timestamptz(6)
+  distributor_payments distributor_payments[]
+  referrals            referrals[]
+}
+
+model expense_records {
+  id                                            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  trans_id                                      String?            @default("") @db.VarChar(100)
+  category_id                                   String?            @db.Uuid
+  amount                                        Decimal?           @default(0) @db.Decimal(10, 2)
+  payment_mode                                  String?            @default("") @db.VarChar(100)
+  expense_date                                  DateTime           @default(dbgenerated("CURRENT_DATE")) @db.Date
+  paid_by_id                                    String?            @db.Uuid
+  paid_by                                       String?            @db.VarChar(255)
+  paid_to_id                                    String?            @db.Uuid
+  paid_to                                       String?            @db.VarChar(255)
+  payment_account                               String?            @default("") @db.VarChar(100)
+  received_by                                   String?            @default("") @db.VarChar(255)
+  approved_by_id                                String?            @db.Uuid
+  approved_by                                   String?            @db.VarChar(255)
+  photo_url                                     String?            @default("")
+  status                                        String?            @default("Paid") @db.VarChar(50)
+  created_at                                    DateTime?          @default(now()) @db.Timestamptz(6)
+  updated_at                                    DateTime?          @default(now()) @db.Timestamptz(6)
+  admins_expense_records_approved_by_idToadmins admins?            @relation("expense_records_approved_by_idToadmins", fields: [approved_by_id], references: [id], onUpdate: NoAction)
+  income_categories                             income_categories? @relation(fields: [category_id], references: [id], onUpdate: NoAction)
+  admins_expense_records_paid_by_idToadmins     admins?            @relation("expense_records_paid_by_idToadmins", fields: [paid_by_id], references: [id], onUpdate: NoAction)
+  income_parties                                income_parties?    @relation(fields: [paid_to_id], references: [id], onUpdate: NoAction)
+
+  @@index([category_id], map: "idx_expense_records_category")
+  @@index([paid_to_id], map: "idx_expense_records_party")
+}
+
+model income_categories {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String            @unique @db.VarChar(255)
+  description     String?           @default("")
+  category_type   String?           @default("Income") @db.VarChar(50)
+  created_at      DateTime?         @default(now()) @db.Timestamptz(6)
+  expense_records expense_records[]
+  income_records  income_records[]
+}
+
+model income_parties {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String            @db.VarChar(255)
+  mobile_no       String?           @default("") @db.VarChar(50)
+  email           String?           @default("") @db.VarChar(255)
+  party_category  String?           @default("Income") @db.VarChar(50)
+  contact_person  String?           @default("") @db.VarChar(255)
+  amount          Decimal?          @default(0) @db.Decimal(10, 2)
+  gst_no          String?           @default("") @db.VarChar(100)
+  address         String?           @default("")
+  created_at      DateTime?         @default(now()) @db.Timestamptz(6)
+  expense_records expense_records[]
+  income_records  income_records[]
+}
+
+model income_records {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  trans_id          String?            @default("") @db.VarChar(100)
+  category_id       String?            @db.Uuid
+  income_category   String?            @db.VarChar(255)
+  amount            Decimal?           @default(0) @db.Decimal(10, 2)
+  payment_mode      String?            @default("") @db.VarChar(100)
+  received_date     DateTime           @default(dbgenerated("CURRENT_DATE")) @db.Date
+  party_id          String?            @db.Uuid
+  received_from     String?            @db.VarChar(255)
+  payment_account   String?            @default("") @db.VarChar(100)
+  reference_no      String?            @default("") @db.VarChar(100)
+  session_id        String?            @db.Uuid
+  photo_url         String?            @default("")
+  status            String?            @default("Paid") @db.VarChar(50)
+  created_at        DateTime?          @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime?          @default(now()) @db.Timestamptz(6)
+  income_categories income_categories? @relation(fields: [category_id], references: [id], onUpdate: NoAction)
+  income_parties    income_parties?    @relation(fields: [party_id], references: [id], onUpdate: NoAction)
+  income_sessions   income_sessions?   @relation(fields: [session_id], references: [id], onUpdate: NoAction)
+
+  @@index([category_id], map: "idx_income_records_category")
+  @@index([party_id], map: "idx_income_records_party")
+}
+
+model income_sessions {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String           @unique @db.VarChar(100)
+  created_at     DateTime?        @default(now()) @db.Timestamptz(6)
+  income_records income_records[]
+}
+
+model institute_academic_calendar {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  event_title    String?       @db.VarChar(255)
+  start_date     DateTime?     @db.Date
+  end_date       DateTime?     @db.Date
+  event_type     String?       @db.VarChar(100)
+  description    String?
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_admit_cards {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  exam_name      String        @db.VarChar(255)
+  class_name     String?       @db.VarChar(100)
+  student_name   String        @db.VarChar(255)
+  roll_no        String?       @db.VarChar(100)
+  status         String?       @default("Generated") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_app_users {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  user_type      String?       @db.VarChar(100)
+  name           String?       @db.VarChar(255)
+  contact        String?       @db.VarChar(50)
+  last_login     DateTime?     @db.Timestamptz(6)
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_attendance {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id  String?       @db.Uuid
+  student_name    String        @db.VarChar(255)
+  roll_no         String?       @db.VarChar(100)
+  attendance_date DateTime?     @default(dbgenerated("CURRENT_DATE")) @db.Date
+  status          String?       @default("Present") @db.VarChar(50)
+  created_at      DateTime?     @default(now()) @db.Timestamptz(6)
+  class_name      String?       @db.VarChar(100)
+  section_name    String?       @db.VarChar(50)
+  admission_no    String?       @db.VarChar(100)
+  source_mode     String?       @default("Manual") @db.VarChar(50)
+  marked_by       String?       @db.VarChar(100)
+  institutions    institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id, attendance_date, class_name, section_name], map: "idx_inst_att_lookup")
+  @@index([institution_id], map: "idx_inst_attendance_inst_id")
+}
+
+model institute_bank_accounts {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id      String    @default("default-inst") @db.VarChar(255)
+  bank_name           String    @db.VarChar(255)
+  account_holder_name String    @db.VarChar(255)
+  account_no          String    @db.VarChar(100)
+  ifsc_code           String    @db.VarChar(50)
+  branch_name         String?   @db.VarChar(255)
+  upi_id              String?   @db.VarChar(100)
+  opening_balance     Decimal?  @default(0) @db.Decimal
+  status              String?   @default("Active") @db.VarChar(50)
+  created_at          DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_cash_receivers {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id  String    @default("default-inst") @db.VarChar(255)
+  receiver_name   String    @db.VarChar(255)
+  receiver_role   String    @db.VarChar(100)
+  staff_id        String?   @db.VarChar(100)
+  bank_name       String?   @db.VarChar(255)
+  bank_account_no String?   @db.VarChar(100)
+  bank_ifsc       String?   @db.VarChar(50)
+  fee_type        String?   @default("All Fee") @db.VarChar(100)
+  wallet_balance  Decimal?  @default(0) @db.Decimal
+  status          String?   @default("Active") @db.VarChar(50)
+  created_at      DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_cash_verification_queue {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id    String    @default("default-inst") @db.VarChar(255)
+  receiver_id       String?   @db.VarChar(255)
+  receiver_name     String    @db.VarChar(255)
+  receiver_role     String?   @db.VarChar(100)
+  student_name      String    @db.VarChar(255)
+  student_id        String?   @db.VarChar(100)
+  receipt_no        String    @db.VarChar(100)
+  fee_type          String?   @default("Monthly Fee") @db.VarChar(100)
+  amount            Decimal   @db.Decimal
+  bank_name         String    @db.VarChar(255)
+  bank_account_no   String?   @db.VarChar(100)
+  collection_date   DateTime? @default(now()) @db.Timestamptz(6)
+  status            String?   @default("Pending") @db.VarChar(50)
+  verified_at       DateTime? @db.Timestamptz(6)
+  verified_by       String?   @db.VarChar(255)
+  deposit_ref       String?   @db.VarChar(100)
+  notes             String?
+  created_at        DateTime? @default(now()) @db.Timestamptz(6)
+  verified_amount   Decimal?  @db.Decimal
+  proof_attachments String?
+}
+
+model institute_certificate_types {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String    @db.VarChar(255)
+  title          String    @db.VarChar(255)
+  subtitle       String?   @db.VarChar(255)
+  prefix         String    @default("CER/") @db.VarChar(50)
+  start_no       String    @default("101") @db.VarChar(50)
+  classes        String[]  @default([])
+  design_id      Int       @default(1)
+  content        String?
+  title_bg_color String?   @db.VarChar(50)
+  text_color     String?   @db.VarChar(50)
+  font_size      String?   @db.VarChar(50)
+  hidden_fields  String[]  @default([])
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime? @default(now()) @db.Timestamptz(6)
+  theme_color    String?   @db.VarChar(50)
+  principal_name String?   @db.VarChar(255)
+  school_name    String?   @db.VarChar(255)
+  school_address String?   @db.VarChar(255)
+  custom_labels  Json?
+
+  @@index([institution_id], map: "idx_inst_cert_types_inst")
+}
+
+model institute_certificates {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  template_name  String?       @db.VarChar(255)
+  student_name   String        @db.VarChar(255)
+  issue_date     DateTime?     @default(dbgenerated("CURRENT_DATE")) @db.Date
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_custom_forms {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  form_name      String?       @db.VarChar(255)
+  description    String?
+  link           String?
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_devices {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institute_id      String?   @default("") @db.VarChar(255)
+  institute_name    String?   @default("Cosmopolitan Inter") @db.VarChar(255)
+  device_name       String    @db.VarChar(255)
+  device_type       String    @db.VarChar(255)
+  device_model      String?   @default("") @db.VarChar(255)
+  brand             String?   @default("") @db.VarChar(255)
+  sim_no            String?   @default("") @db.VarChar(50)
+  sim_imei          String?   @default("") @db.VarChar(100)
+  device_sr_no      String?   @default("") @db.VarChar(100)
+  plan_name         String?   @default("") @db.VarChar(255)
+  duration_days     Int?      @default(365)
+  amount            Decimal?  @default(0) @db.Decimal(10, 2)
+  tax_percent       Decimal?  @default(18) @db.Decimal(5, 2)
+  total_amount      Decimal?  @default(0) @db.Decimal(10, 2)
+  payment_mode      String?   @default("Online / UPI") @db.VarChar(50)
+  transaction_id    String?   @default("") @db.VarChar(100)
+  payment_status    String?   @default("Paid") @db.VarChar(50)
+  status            String?   @default("Active") @db.VarChar(50)
+  image_url         String?   @default("")
+  valid_from        DateTime? @default(dbgenerated("CURRENT_DATE")) @db.Date
+  valid_to          DateTime? @default(dbgenerated("(CURRENT_DATE + '365 days'::interval)")) @db.Date
+  created_at        DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime? @default(now()) @db.Timestamptz(6)
+  recharge_status   String?   @default("None") @db.VarChar(50)
+  pending_plan_name String?   @default("") @db.VarChar(255)
+  contact_person    String?   @default("") @db.VarChar(255)
+  contact_mobile    String?   @default("") @db.VarChar(50)
+  delivery_address  String?   @default("")
+  remarks           String?   @default("")
+}
+
+model institute_employee_roles {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String    @db.VarChar(255)
+  name           String    @db.VarChar(255)
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@index([institution_id], map: "idx_inst_emp_roles_inst")
+}
+
+model institute_employees {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  username       String        @db.VarChar(100)
+  name           String        @db.VarChar(255)
+  contact        String?       @db.VarChar(50)
+  role           String?       @db.VarChar(100)
+  status         String?       @default("Active") @db.VarChar(50)
+  joining_date   DateTime?     @db.Date
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_inst_employees_inst_id")
+}
+
+model institute_enquiries {
+  id                            String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id                String                        @db.Uuid
+  created_at                    DateTime?                     @default(now()) @db.Timestamptz(6)
+  updated_at                    DateTime?                     @default(now()) @db.Timestamptz(6)
+  scheduled_at                  DateTime?                     @db.Timestamptz(6)
+  assigned_to                   String?                       @db.VarChar
+  admission_class               String?                       @db.VarChar
+  source                        String?                       @db.VarChar
+  referred_by                   String?                       @db.VarChar
+  first_name                    String?                       @db.VarChar
+  last_name                     String?                       @db.VarChar
+  mobile_no                     String?                       @db.VarChar
+  email_id                      String?                       @db.VarChar
+  dob                           DateTime?                     @db.Date
+  gender                        String?                       @db.VarChar
+  nationality                   String?                       @db.VarChar
+  religion                      String?                       @db.VarChar
+  category                      String?                       @db.VarChar
+  aadhar_no                     String?                       @db.VarChar
+  photo_url                     String?
+  father_name                   String?                       @db.VarChar
+  father_contact_no             String?                       @db.VarChar
+  father_occupation             String?                       @db.VarChar
+  father_annual_income          String?                       @db.VarChar
+  mother_name                   String?                       @db.VarChar
+  mother_contact_no             String?                       @db.VarChar
+  mother_occupation             String?                       @db.VarChar
+  mother_annual_income          String?                       @db.VarChar
+  address                       String?
+  state                         String?                       @db.VarChar
+  district                      String?                       @db.VarChar
+  pincode                       String?                       @db.VarChar
+  status                        String?                       @default("Active") @db.VarChar
+  remark                        String?
+  previous_school_name          String?                       @db.VarChar
+  previous_attended_class       String?                       @db.VarChar
+  previous_school_affiliated_to String?                       @db.VarChar
+  other_qualifications          Json?
+  institute_enquiry_followups   institute_enquiry_followups[]
+}
+
+model institute_enquiry_followups {
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  enquiry_id           String?              @db.Uuid
+  created_at           DateTime?            @default(now()) @db.Timestamptz(6)
+  communication_option String?              @db.VarChar
+  call_duration        String?              @db.VarChar
+  remarks              String?
+  follow_up_date       DateTime?            @db.Date
+  status               String?              @db.VarChar
+  institute_enquiries  institute_enquiries? @relation(fields: [enquiry_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_exam_groups {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String    @db.VarChar(255)
+  group_name     String    @db.VarChar(255)
+  description    String?
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_expense_categories {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String    @default("default-inst") @db.VarChar(255)
+  name           String    @db.VarChar(255)
+  description    String?
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_expenses {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id  String?       @db.Uuid
+  category        String        @db.VarChar(255)
+  amount          Decimal       @db.Decimal(10, 2)
+  expense_date    DateTime?     @default(dbgenerated("CURRENT_DATE")) @db.Date
+  status          String?       @default("Approved") @db.VarChar(50)
+  created_at      DateTime?     @default(now()) @db.Timestamptz(6)
+  reference_no    String?       @db.VarChar(100)
+  payment_mode    String?       @default("Bank Transfer") @db.VarChar(100)
+  paid_by         String?       @db.VarChar(255)
+  paid_to         String?       @db.VarChar(255)
+  payment_account String?       @default("School Bank Account") @db.VarChar(100)
+  notes           String?
+  invoice_url     String?
+  updated_at      DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions    institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_fees_collection {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  student_name   String        @db.VarChar(255)
+  fee_class      String?       @db.VarChar(100)
+  paid_amount    Decimal       @db.Decimal(10, 2)
+  due_amount     Decimal       @db.Decimal(10, 2)
+  payment_date   DateTime?     @default(dbgenerated("CURRENT_DATE")) @db.Date
+  payment_mode   String?       @db.VarChar(100)
+  status         String?       @default("Paid") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_inst_fees_coll_inst_id")
+}
+
+model institute_fees_setup {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  fee_head       String        @db.VarChar(255)
+  fee_class      String?       @db.VarChar(100)
+  amount         Decimal       @db.Decimal(10, 2)
+  frequency      String?       @default("Monthly") @db.VarChar(100)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_inst_fees_setup_inst_id")
+}
+
+model institute_gallery {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  event_name     String?       @db.VarChar(255)
+  event_date     DateTime?     @db.Date
+  image_url      String?
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_gate_pass_entries {
+  id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id        String                 @db.Uuid
+  pass_id               String?                @db.Uuid
+  pass_type             String?                @default("one-time") @db.VarChar(20)
+  user_type             String?                @db.VarChar(20)
+  student_name          String?                @db.VarChar(255)
+  class_name            String?                @db.VarChar(100)
+  section_name          String?                @db.VarChar(50)
+  roll_no               String?                @db.VarChar(50)
+  receiver_name         String?                @db.VarChar(255)
+  receiver_mobile       String?                @db.VarChar(20)
+  receiver_relation     String?                @db.VarChar(100)
+  live_photo_url        String?
+  visit_date            DateTime?              @db.Date
+  visit_time            String?                @db.VarChar(20)
+  entry_gate            String?                @db.VarChar(100)
+  exit_gate             String?                @db.VarChar(100)
+  vehicle_no            String?                @db.VarChar(50)
+  reason                String?
+  remarks               String?
+  verification_status   Boolean?               @default(false)
+  status                String?                @default("Checked-In") @db.VarChar(20)
+  check_in              DateTime?              @default(now()) @db.Timestamptz(6)
+  check_out             DateTime?              @db.Timestamptz(6)
+  created_at            DateTime?              @default(now()) @db.Timestamptz(6)
+  institute_gate_passes institute_gate_passes? @relation(fields: [pass_id], references: [id], onUpdate: NoAction)
+}
+
+model institute_gate_passes {
+  id                          String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id              String?                       @db.Uuid
+  visitor_name                String?                       @db.VarChar(255)
+  contact                     String?                       @db.VarChar(50)
+  purpose                     String?                       @db.VarChar(255)
+  to_meet                     String?                       @db.VarChar(255)
+  check_in                    DateTime?                     @db.Timestamptz(6)
+  check_out                   DateTime?                     @db.Timestamptz(6)
+  status                      String?                       @default("Active") @db.VarChar(50)
+  created_at                  DateTime?                     @default(now()) @db.Timestamptz(6)
+  pass_type                   String?                       @default("one-time") @db.VarChar(20)
+  user_type                   String?                       @db.VarChar(20)
+  student_name                String?                       @db.VarChar(255)
+  class_name                  String?                       @db.VarChar(100)
+  section_name                String?                       @db.VarChar(50)
+  roll_no                     String?                       @db.VarChar(50)
+  receiver_name               String?                       @db.VarChar(255)
+  receiver_mobile             String?                       @db.VarChar(20)
+  receiver_relation           String?                       @db.VarChar(100)
+  vehicle_no                  String?                       @db.VarChar(50)
+  entry_gate                  String?                       @db.VarChar(100)
+  exit_gate                   String?                       @db.VarChar(100)
+  reason                      String?
+  remarks                     String?
+  visit_date                  DateTime?                     @db.Date
+  visit_time                  String?                       @db.VarChar(20)
+  photo_url                   String?
+  parents_mobile              String?                       @db.VarChar(20)
+  aadhar_no                   String?                       @db.VarChar(12)
+  aadhar_front_url            String?
+  aadhar_back_url             String?
+  valid_from                  DateTime?                     @db.Date
+  valid_to                    DateTime?                     @db.Date
+  institute_gate_pass_entries institute_gate_pass_entries[]
+  institutions                institutions?                 @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_homework {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id  String?       @db.Uuid
+  class_name      String?       @db.VarChar(100)
+  section         String?       @db.VarChar(100)
+  subject         String?       @db.VarChar(100)
+  assigned_date   DateTime?     @db.Date
+  submission_date DateTime?     @db.Date
+  description     String?
+  status          String?       @default("Active") @db.VarChar(50)
+  created_at      DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions    institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_inst_homework_inst_id")
+}
+
+model institute_homework_submissions {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id   String    @db.VarChar(255)
+  task_id          String
+  student_id       String
+  student_name     String?
+  admission_no     String?
+  roll_no          String?
+  status           String?   @default("Pending") @db.VarChar(50)
+  remark           String?
+  submitted_at     DateTime? @db.Timestamptz(6)
+  updated_at       DateTime? @default(now()) @db.Timestamptz(6)
+  rating           Int?      @default(5)
+  rescheduled_date String?   @db.VarChar(50)
+  attachment_name  String?
+
+  @@unique([institution_id, task_id, student_id], map: "uq_inst_task_student")
+  @@index([institution_id, task_id], map: "idx_inst_hw_sub_task")
+}
+
+model institute_homework_tasks {
+  id              String    @id
+  institution_id  String    @db.VarChar(255)
+  title           String
+  description     String?
+  subject         String    @db.VarChar(255)
+  classes         String    @db.VarChar(255)
+  section         String    @db.VarChar(50)
+  assigned_by     String?   @db.VarChar(255)
+  assign_date     String?   @db.VarChar(50)
+  submission_date String?   @db.VarChar(50)
+  has_attachment  Boolean?  @default(false)
+  attachment_name String?
+  status          String?   @default("Active") @db.VarChar(50)
+  created_at      DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@index([institution_id, classes, section, subject], map: "idx_inst_hw_tasks_cls")
+  @@index([institution_id], map: "idx_inst_hw_tasks_inst")
+}
+
+model institute_houses {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  name           String?       @db.VarChar(100)
+  color          String?       @db.VarChar(50)
+  description    String?
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_id_card_setups {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id          String    @db.VarChar(255)
+  title                   String    @db.VarChar(255)
+  card_for                String    @db.VarChar(50)
+  session                 String    @default("2025-26") @db.VarChar(50)
+  design_id               Int       @default(1)
+  tagline                 String?   @db.VarChar(255)
+  school_name             String?   @db.VarChar(255)
+  school_address          String?
+  school_phone            String?   @db.VarChar(50)
+  school_email            String?   @db.VarChar(255)
+  udise_code              String?   @db.VarChar(100)
+  school_code             String?   @db.VarChar(100)
+  affiliated_to           String?   @db.VarChar(255)
+  affiliation_code        String?   @db.VarChar(100)
+  show_watermark          Boolean?  @default(true)
+  show_principal_sign     Boolean?  @default(true)
+  show_top_header_tagline Boolean?  @default(true)
+  print_qr                Boolean?  @default(true)
+  show_blood_group        Boolean?  @default(true)
+  bottom_notes            String?
+  created_at              DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime? @default(now()) @db.Timestamptz(6)
+  theme_color             String?   @db.VarChar(50)
+  principal_name          String?   @db.VarChar(255)
+  custom_labels           Json?
+  show_holder_sign        Boolean?  @default(true)
+  show_father_name        Boolean?  @default(true)
+  show_dob                Boolean?  @default(true)
+  show_adm_no             Boolean?  @default(true)
+  show_roll_no            Boolean?  @default(true)
+  show_contact            Boolean?  @default(true)
+  holder_sign_name        String?   @db.VarChar(255)
+  principal_sign          String?
+  school_logo             String?
+
+  @@index([institution_id], map: "idx_inst_id_cards_inst")
+}
+
+model institute_id_cards {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  template_name  String?       @db.VarChar(255)
+  name           String        @db.VarChar(255)
+  roll_no        String?       @db.VarChar(100)
+  card_class     String?       @db.VarChar(100)
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_income {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id  String?       @db.Uuid
+  category        String        @db.VarChar(255)
+  amount          Decimal       @db.Decimal(10, 2)
+  income_date     DateTime?     @default(dbgenerated("CURRENT_DATE")) @db.Date
+  status          String?       @default("Received") @db.VarChar(50)
+  created_at      DateTime?     @default(now()) @db.Timestamptz(6)
+  trans_id        String?       @db.VarChar(100)
+  payment_mode    String?       @default("Bank Transfer") @db.VarChar(100)
+  received_from   String?       @db.VarChar(255)
+  payment_account String?       @default("School Bank Account") @db.VarChar(100)
+  notes           String?
+  invoice_url     String?
+  updated_at      DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions    institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_income_categories {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String    @default("default-inst") @db.VarChar(255)
+  name           String    @db.VarChar(255)
+  description    String?
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_issued_certificates {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id      String    @db.VarChar(255)
+  certificate_type_id String?   @db.Uuid
+  title               String    @db.VarChar(255)
+  certificate_no      String?   @db.VarChar(100)
+  student_id          String?   @db.VarChar(255)
+  student_name        String    @db.VarChar(255)
+  class_name          String?   @db.VarChar(100)
+  section_name        String?   @db.VarChar(100)
+  exam                String?   @db.VarChar(255)
+  issue_date          DateTime? @default(dbgenerated("CURRENT_DATE")) @db.Date
+  details             Json?     @default("{}")
+  created_at          DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@index([institution_id], map: "idx_inst_issued_certs_inst")
+}
+
+model institute_lead_sources {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String    @db.Uuid
+  category_name  String    @db.VarChar
+  is_user_role   Boolean?  @default(false)
+  user_role      String?   @db.VarChar
+  options        Json?
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_lead_statuses {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String    @db.Uuid
+  status_name    String    @db.VarChar
+  text_color     String?   @db.VarChar
+  bg_color       String?   @db.VarChar
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_leave {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  name           String        @db.VarChar(255)
+  role           String?       @db.VarChar(100)
+  leave_from     DateTime?     @db.Date
+  leave_to       DateTime?     @db.Date
+  reason         String?
+  status         String?       @default("Approved") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_inst_leave_inst_id")
+}
+
+model institute_leave_requests {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id  String    @db.VarChar(255)
+  staff_id        String?   @db.VarChar(255)
+  staff_name      String    @db.VarChar(255)
+  user_type       String    @default("Teacher") @db.VarChar(50)
+  role            String?   @default("Teacher") @db.VarChar(100)
+  department      String?   @default("Academics") @db.VarChar(100)
+  employee_id     String?   @db.VarChar(100)
+  leave_type      String    @db.VarChar(100)
+  leave_abbr      String?   @default("CL") @db.VarChar(20)
+  apply_date      DateTime  @default(dbgenerated("CURRENT_DATE")) @db.Date
+  from_date       DateTime  @db.Date
+  to_date         DateTime  @db.Date
+  duration        Decimal   @default(1) @db.Decimal(4, 1)
+  reason          String?
+  status          String    @default("Pending") @db.VarChar(50)
+  is_paid         Boolean?  @default(true)
+  approved_by     String?   @db.VarChar(255)
+  action_date     DateTime? @db.Date
+  action_notes    String?
+  created_at      DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime? @default(now()) @db.Timestamptz(6)
+  paid_days       Decimal?  @default(1) @db.Decimal(4, 1)
+  unpaid_days     Decimal?  @default(0) @db.Decimal(4, 1)
+  daily_breakdown Json?     @default("[]")
+  class_name      String?   @db.VarChar(100)
+  section_name    String?   @db.VarChar(50)
+  roll_no         String?   @db.VarChar(100)
+  admission_no    String?   @db.VarChar(100)
+
+  @@index([institution_id, status, user_type], map: "idx_inst_leave_req_lookup")
+}
+
+model institute_ledger {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  date           DateTime?     @default(dbgenerated("CURRENT_DATE")) @db.Date
+  description    String?       @db.VarChar(255)
+  debit          Decimal?      @default(0) @db.Decimal(10, 2)
+  credit         Decimal?      @default(0) @db.Decimal(10, 2)
+  balance        Decimal?      @default(0) @db.Decimal(10, 2)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_lesson_plans {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  class_name     String?       @db.VarChar(100)
+  subject        String?       @db.VarChar(100)
+  topic          String?       @db.VarChar(255)
+  date           DateTime?     @db.Date
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_marksheet_setups {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id     String    @db.VarChar(255)
+  group_name         String    @default("Exam") @db.VarChar(255)
+  exam_name          String    @db.VarChar(255)
+  class_grade        String    @db.VarChar(255)
+  marks_grade        String?   @default("Percentage") @db.VarChar(100)
+  template_name      String?   @default("Purple Classic") @db.VarChar(255)
+  session            String?   @default("2025-2026") @db.VarChar(100)
+  exam_date          DateTime? @db.Date
+  admit_card_date    DateTime? @db.Date
+  lock_exam          Boolean?  @default(false)
+  last_date_to_enter DateTime? @db.Date
+  config             Json?     @default("{}")
+  created_at         DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_marksheets {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  exam_name      String        @db.VarChar(255)
+  class_name     String?       @db.VarChar(100)
+  student_name   String        @db.VarChar(255)
+  total_marks    String?       @db.VarChar(100)
+  status         String?       @default("Declared") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_messages {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  sender         String?       @db.VarChar(100)
+  receiver       String?       @db.VarChar(100)
+  message        String?
+  sent_at        DateTime?     @default(now()) @db.Timestamptz(6)
+  status         String?       @default("Sent") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_notices {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id  String?       @db.Uuid
+  title           String?       @db.VarChar(255)
+  description     String?
+  publish_date    DateTime?     @db.Date
+  valid_until     DateTime?     @db.Date
+  target_audience String?       @db.VarChar(100)
+  status          String?       @default("Active") @db.VarChar(50)
+  created_at      DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions    institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_inst_notices_inst_id")
+}
+
+model institute_notifications {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id  String?       @db.Uuid
+  title           String?       @db.VarChar(255)
+  message         String?
+  target_audience String?       @db.VarChar(100)
+  sent_date       DateTime?     @default(now()) @db.Timestamptz(6)
+  status          String?       @default("Sent") @db.VarChar(50)
+  created_at      DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions    institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_offline_tests {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  title          String?       @db.VarChar(255)
+  class_name     String?       @db.VarChar(100)
+  subject        String?       @db.VarChar(100)
+  test_date      DateTime?     @db.Date
+  marks          String?       @db.VarChar(50)
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_online_manual_settings {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id   String    @default("default-inst") @db.VarChar(255)
+  enabled          Boolean?  @default(true)
+  receiver_name    String?   @default("Cosmopolitan Institute Fee Desk") @db.VarChar(255)
+  bank_name        String?   @default("HDFC Bank Ltd") @db.VarChar(255)
+  account_no       String?   @default("50100492817263") @db.VarChar(100)
+  ifsc_code        String?   @default("HDFC0001824") @db.VarChar(50)
+  branch_name      String?   @default("Knowledge Park, New Delhi") @db.VarChar(255)
+  upi_id           String?   @default("cosmopolitan.inst@okhdfcbank") @db.VarChar(100)
+  instructions     String?   @default("Transfer the exact fee amount via UPI or NetBanking and upload the transaction screenshot with UTR reference.")
+  show_to_students Boolean?  @default(true)
+  qr_code_url      String?
+  updated_at       DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_online_quizzes {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  title          String?       @db.VarChar(255)
+  class_name     String?       @db.VarChar(100)
+  subject        String?       @db.VarChar(100)
+  quiz_date      DateTime?     @db.Date
+  duration       String?       @db.VarChar(50)
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_parents {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  username       String        @db.VarChar(100)
+  name           String        @db.VarChar(255)
+  contact        String?       @db.VarChar(50)
+  student_count  Int?          @default(1)
+  fees           String?       @db.VarChar(100)
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_inst_parents_inst_id")
+}
+
+model institute_payment_settings {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  gateway_name   String?       @db.VarChar(100)
+  api_key        String?       @db.VarChar(255)
+  api_secret     String?       @db.VarChar(255)
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_payroll {
+  id                             String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id                 String?                          @db.VarChar(255)
+  employee_name                  String?                          @db.VarChar(255)
+  month_year                     String                           @db.VarChar(100)
+  net_salary                     Decimal                          @db.Decimal(10, 2)
+  status                         String?                          @default("Paid") @db.VarChar(50)
+  created_at                     DateTime?                        @default(now()) @db.Timestamptz(6)
+  staff_id                       String?                          @db.VarChar(255)
+  staff_name                     String?                          @db.VarChar(255)
+  user_type                      String?                          @db.VarChar(50)
+  role                           String?                          @db.VarChar(100)
+  department                     String?                          @db.VarChar(100)
+  employee_id                    String?                          @db.VarChar(100)
+  total_month_days               Int?                             @default(30)
+  present_days                   Decimal?                         @default(0) @db.Decimal(5, 1)
+  absent_days                    Decimal?                         @default(0) @db.Decimal(5, 1)
+  half_days                      Decimal?                         @default(0) @db.Decimal(5, 1)
+  paid_leaves                    Decimal?                         @default(0) @db.Decimal(5, 1)
+  non_paid_leaves                Decimal?                         @default(0) @db.Decimal(5, 1)
+  basic_salary                   Decimal?                         @default(0) @db.Decimal(12, 2)
+  gross_salary                   Decimal?                         @default(0) @db.Decimal(12, 2)
+  leave_deduction                Decimal?                         @default(0) @db.Decimal(12, 2)
+  payment_method                 String?                          @db.VarChar(50)
+  payment_date                   DateTime?                        @db.Date
+  transaction_id                 String?                          @db.VarChar(100)
+  remarks                        String?
+  updated_at                     DateTime?                        @default(now()) @db.Timestamptz(6)
+  paid_amount                    Decimal?                         @default(0) @db.Decimal(12, 2)
+  pending_amount                 Decimal?                         @db.Decimal(12, 2)
+  paid_days                      Decimal?                         @default(0) @db.Decimal(5, 1)
+  institute_payroll_transactions institute_payroll_transactions[]
+
+  @@unique([institution_id, staff_id, month_year], map: "idx_inst_payroll_unique")
+  @@index([institution_id], map: "idx_inst_payroll_inst_id")
+  @@index([institution_id, month_year, user_type], map: "idx_inst_payroll_lookup")
+}
+
+model institute_payroll_transactions {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id    String             @db.VarChar(255)
+  payroll_id        String?            @db.Uuid
+  staff_id          String?            @db.VarChar(255)
+  staff_name        String             @db.VarChar(255)
+  month_year        String             @db.VarChar(20)
+  amount            Decimal            @db.Decimal(12, 2)
+  payment_method    String?            @default("Bank Transfer") @db.VarChar(50)
+  transaction_id    String?            @db.VarChar(100)
+  payment_date      DateTime?          @default(dbgenerated("CURRENT_DATE")) @db.Date
+  account_details   Json?              @default("{}")
+  screenshot_url    String?
+  notes             String?
+  created_at        DateTime?          @default(now()) @db.Timestamptz(6)
+  institute_payroll institute_payroll? @relation(fields: [payroll_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([payroll_id, staff_id], map: "idx_inst_payroll_tx_lookup")
+}
+
+model institute_staff_attendance {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id  String    @db.VarChar(255)
+  staff_id        String?   @db.VarChar(255)
+  staff_name      String    @db.VarChar(255)
+  employee_id     String?   @db.VarChar(100)
+  role            String?   @default("Teacher") @db.VarChar(100)
+  department      String?   @default("General") @db.VarChar(100)
+  contact         String?   @db.VarChar(50)
+  email           String?   @db.VarChar(255)
+  attendance_date DateTime  @db.Date
+  status          String    @db.VarChar(50)
+  source_mode     String?   @default("Manual") @db.VarChar(50)
+  in_time         String?   @db.VarChar(20)
+  out_time        String?   @db.VarChar(20)
+  marked_by       String?   @db.VarChar(100)
+  notes           String?
+  created_at      DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@index([institution_id, attendance_date, department, role], map: "idx_inst_staff_att_lookup")
+}
+
+model institute_staff_attendance_settings {
+  institution_id           String    @id @db.VarChar(255)
+  leave_approval_person    String?   @default("Principal") @db.VarChar(255)
+  right_to_attendance      String?   @default("Admin") @db.VarChar(255)
+  attendance_not_mandatory String?   @default("Guest Faculty") @db.VarChar(255)
+  updated_at               DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_staff_members {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id        String    @db.VarChar(255)
+  username              String?   @db.VarChar(255)
+  name                  String    @db.VarChar(255)
+  role                  String?   @db.VarChar(255)
+  contact               String?   @db.VarChar(50)
+  email                 String?   @db.VarChar(255)
+  status                String?   @default("Active") @db.VarChar(50)
+  joining_date          DateTime? @default(dbgenerated("CURRENT_DATE")) @db.Date
+  avatar                String?
+  details               Json?
+  created_at            DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime? @default(now()) @db.Timestamptz(6)
+  applicable_start_date DateTime? @db.Date
+  basic_salary          Decimal?  @db.Decimal
+  gross_salary          Decimal?  @db.Decimal
+  leave_quota_frequency String?   @default("Annually") @db.VarChar(50)
+  leave_effective_date  DateTime? @db.Date
+
+  @@index([institution_id], map: "idx_inst_staff_inst")
+  @@index([status], map: "idx_inst_staff_status")
+}
+
+model institute_students {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  admission_no   String        @db.VarChar(100)
+  roll_no        String?       @default("") @db.VarChar(50)
+  name           String        @db.VarChar(255)
+  fee            Decimal?      @default(0) @db.Decimal(10, 2)
+  remark         String?       @default("")
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  first_name     String?       @db.VarChar(100)
+  last_name      String?       @db.VarChar(100)
+  class_name     String?       @db.VarChar(100)
+  section_name   String?       @db.VarChar(50)
+  contact        String?       @db.VarChar(50)
+  email          String?       @db.VarChar(100)
+  fees_status    String?       @default("Unpaid") @db.VarChar(50)
+  tag            String?       @db.VarChar(50)
+  avatar         String?       @default("")
+  gender         String?       @default("Male") @db.VarChar(20)
+  login_disabled Boolean?      @default(false)
+  updated_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([admission_no], map: "idx_inst_students_admission_no")
+  @@index([institution_id], map: "idx_inst_students_inst_id")
+  @@index([institution_id, status], map: "idx_inst_students_inst_status")
+}
+
+model institute_study_materials {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  class_name     String?       @db.VarChar(100)
+  subject        String?       @db.VarChar(100)
+  title          String?       @db.VarChar(255)
+  file_url       String?
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_support_tickets {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  ticket_no      String?       @db.VarChar(100)
+  subject        String?       @db.VarChar(255)
+  description    String?
+  priority       String?       @db.VarChar(50)
+  status         String?       @default("Open") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_tags {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  name           String?       @db.VarChar(100)
+  color          String?       @db.VarChar(50)
+  status         String?       @default("Active") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_tc_templates {
+  id                     Int       @id @default(autoincrement())
+  institution_id         String    @db.VarChar(255)
+  title                  String    @db.VarChar(255)
+  subtitle               String?   @db.VarChar(255)
+  prefix                 String?   @db.VarChar(50)
+  start_no               String?   @db.VarChar(50)
+  classes                String[]
+  design_id              Int?      @default(1)
+  theme_color            String?   @db.VarChar(50)
+  school_name            String?   @db.VarChar(255)
+  school_address         String?   @db.VarChar(255)
+  school_email           String?   @db.VarChar(255)
+  school_phone           String?   @db.VarChar(50)
+  school_code            String?   @db.VarChar(50)
+  affiliation_board      String?   @db.VarChar(255)
+  affiliation_no         String?   @db.VarChar(50)
+  udise_code             String?   @db.VarChar(50)
+  principal_name         String?   @db.VarChar(255)
+  principal_sign_label   String?   @db.VarChar(255)
+  teacher_sign_label     String?   @db.VarChar(255)
+  prepared_by_sign_label String?   @db.VarChar(255)
+  checked_by_sign_label  String?   @db.VarChar(255)
+  show_watermark         Boolean?  @default(true)
+  show_qr_code           Boolean?  @default(true)
+  is_default             Boolean?  @default(false)
+  created_at             DateTime? @default(now()) @db.Timestamp(6)
+  school_logo            String?
+  logo_size              String?   @db.VarChar(20)
+  school_name_font_size  String?   @db.VarChar(20)
+  title_font_size        String?   @db.VarChar(20)
+  subtitle_font_size     String?   @db.VarChar(20)
+  body_font_size         String?   @db.VarChar(20)
+  stamp_size             String?   @db.VarChar(20)
+  photo_size             String?   @db.VarChar(20)
+  qr_size                String?   @db.VarChar(20)
+  show_logo              Boolean?  @default(true)
+  show_photo             Boolean?  @default(true)
+  show_stamp             Boolean?  @default(true)
+}
+
+model institute_teachers {
+  id                    String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id        String?       @db.Uuid
+  username              String        @db.VarChar(100)
+  name                  String        @db.VarChar(255)
+  contact               String?       @db.VarChar(50)
+  email                 String?       @db.VarChar(255)
+  assigned_classes      String[]
+  status                String?       @default("Active") @db.VarChar(50)
+  joining_date          DateTime?     @db.Date
+  created_at            DateTime?     @default(now()) @db.Timestamptz(6)
+  avatar                String?
+  details               Json?
+  updated_at            DateTime?     @default(now()) @db.Timestamptz(6)
+  applicable_start_date DateTime?     @db.Date
+  basic_salary          Decimal?      @db.Decimal
+  gross_salary          Decimal?      @db.Decimal
+  leave_quota_frequency String?       @default("Annually") @db.VarChar(50)
+  leave_effective_date  DateTime?     @db.Date
+  institutions          institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_inst_teachers_inst")
+  @@index([institution_id], map: "idx_inst_teachers_inst_id")
+}
+
+model institute_timetable {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  class_name     String?       @db.VarChar(100)
+  section        String?       @db.VarChar(100)
+  day            String?       @db.VarChar(50)
+  subject        String?       @db.VarChar(100)
+  teacher_name   String?       @db.VarChar(255)
+  start_time     String?       @db.VarChar(50)
+  end_time       String?       @db.VarChar(50)
+  room_no        String?       @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_inst_timetable_inst_id")
+}
+
+model institute_transfer_certificates {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  tc_no          String        @unique @db.VarChar(100)
+  student_name   String        @db.VarChar(255)
+  issue_date     DateTime?     @default(dbgenerated("CURRENT_DATE")) @db.Date
+  status         String?       @default("Issued") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_transportation {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  route_name     String        @db.VarChar(255)
+  vehicle_no     String        @db.VarChar(100)
+  driver_name    String?       @db.VarChar(255)
+  driver_mobile  String?       @db.VarChar(50)
+  rent           Decimal?      @default(0) @db.Decimal(10, 2)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model institute_verifiers {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id      String    @default("default-inst") @db.VarChar(255)
+  name                String    @db.VarChar(255)
+  employee_id         String?   @db.VarChar(100)
+  role                String    @db.VarChar(100)
+  email               String?   @db.VarChar(255)
+  contact             String?   @db.VarChar(100)
+  assigned_bank_name  String    @db.VarChar(255)
+  assigned_account_no String    @db.VarChar(100)
+  status              String?   @default("Active") @db.VarChar(50)
+  created_at          DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_website_blogs {
+  id              Int       @id @default(autoincrement())
+  institution_id  String
+  title           String
+  slug            String?
+  content         String?
+  excerpt         String?
+  cover_image_url String?
+  author          String?
+  tags            String[]
+  is_published    Boolean?  @default(false)
+  published_at    DateTime? @db.Timestamptz(6)
+  created_at      DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_website_courses {
+  id             Int       @id @default(autoincrement())
+  institution_id String
+  title          String
+  description    String?
+  duration       String?
+  fees           String?
+  image_url      String?
+  category       String?
+  is_active      Boolean?  @default(true)
+  sort_order     Int?      @default(0)
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_website_enquiries {
+  id             Int       @id @default(autoincrement())
+  institution_id String
+  name           String
+  email          String?
+  phone          String
+  course_name    String?
+  message        String?
+  status         String?   @default("pending")
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_website_faqs {
+  id             Int       @id @default(autoincrement())
+  institution_id String
+  question       String
+  answer         String
+  sort_order     Int?      @default(0)
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_website_gallery {
+  id             Int       @id @default(autoincrement())
+  institution_id String
+  image_url      String
+  caption        String?
+  category       String?   @default("General")
+  sort_order     Int?      @default(0)
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_website_settings {
+  id                       Int       @id @default(autoincrement())
+  institution_id           String    @unique
+  slug                     String?   @unique
+  website_title            String?
+  contact_email            String?
+  contact_phone            String?
+  contact_address          String?
+  about_text               String?
+  about_vision             String?
+  about_mission            String?
+  logo_url                 String?
+  favicon_url              String?
+  hero_tagline             String?
+  hero_sub_text            String?
+  primary_color            String?   @default("#4F46E5")
+  secondary_color          String?   @default("#7C3AED")
+  social_facebook          String?
+  social_instagram         String?
+  social_twitter           String?
+  social_youtube           String?
+  social_linkedin          String?
+  google_map_link          String?
+  is_published             Boolean?  @default(false)
+  created_at               DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime? @default(now()) @db.Timestamptz(6)
+  topbar_bg_color          String?   @default("#0f172a")
+  topbar_text_color        String?   @default("#cbd5e1")
+  navbar_bg_color          String?   @default("#ffffff")
+  navbar_text_color        String?   @default("#475569")
+  footer_bg_color          String?   @default("#020617")
+  footer_text_color        String?   @default("#94a3b8")
+  heading_color            String?   @default("#0f172a")
+  body_text_color          String?   @default("#475569")
+  button_text_color        String?   @default("#ffffff")
+  link_color               String?   @default("#4F46E5")
+  section_alt_bg           String?   @default("#f8fafc")
+  hero_overlay_color       String?   @default("#020617")
+  hero_text_color          String?   @default("#ffffff")
+  card_bg_color            String?   @default("#ffffff")
+  card_border_color        String?   @default("#e2e8f0")
+  font_family              String?   @default("Plus Jakarta Sans")
+  heading_font_family      String?   @default("Plus Jakarta Sans")
+  about_image_url          String?
+  page_sections_visibility Json?     @default("{}")
+  page_content             Json?     @default("{}")
+}
+
+model institute_website_sliders {
+  id             Int       @id @default(autoincrement())
+  institution_id String
+  title          String?
+  sub_title      String?
+  image_url      String?
+  cta_text       String?
+  cta_link       String?
+  sort_order     Int?      @default(0)
+  is_active      Boolean?  @default(true)
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_website_stats {
+  id             Int       @id @default(autoincrement())
+  institution_id String
+  label          String
+  value          String
+  icon           String?   @default("users")
+  sort_order     Int?      @default(0)
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institute_website_testimonials {
+  id             Int       @id @default(autoincrement())
+  institution_id String
+  student_name   String
+  designation    String?
+  message        String
+  photo_url      String?
+  rating         Int?      @default(5)
+  is_active      Boolean?  @default(true)
+  sort_order     Int?      @default(0)
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model institutions {
+  id                              String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                            String                            @db.VarChar(255)
+  code                            String?                           @unique @db.VarChar(100)
+  segment_id                      String?                           @db.Uuid
+  affiliated_to                   String?                           @db.VarChar(255)
+  affiliation_code                String?                           @db.VarChar(100)
+  contact_person                  String                            @db.VarChar(255)
+  mobile_no                       String?                           @db.VarChar(20)
+  email_id                        String?                           @db.VarChar(255)
+  address                         String?
+  state                           String                            @db.VarChar(100)
+  district                        String                            @db.VarChar(100)
+  pincode                         String?                           @db.VarChar(20)
+  principal_name                  String?                           @db.VarChar(255)
+  principal_gender                String?                           @db.VarChar(50)
+  principal_sign                  String?
+  principal_photo                 String?
+  director_name                   String?                           @db.VarChar(255)
+  director_gender                 String?                           @db.VarChar(50)
+  director_sign                   String?
+  director_photo                  String?
+  status                          String                            @default("Active") @db.VarChar(50)
+  assigned_to                     String?                           @db.Uuid
+  created_at                      DateTime?                         @default(now()) @db.Timestamptz(6)
+  updated_at                      DateTime?                         @default(now()) @db.Timestamptz(6)
+  password_hash                   String?                           @default("") @db.VarChar(255)
+  plain_password                  String?                           @default("") @db.VarChar(255)
+  applications                    applications[]
+  bills                           bills[]
+  device_recharge_requests        device_recharge_requests[]
+  institute_academic_calendar     institute_academic_calendar[]
+  institute_admit_cards           institute_admit_cards[]
+  institute_app_users             institute_app_users[]
+  institute_attendance            institute_attendance[]
+  institute_certificates          institute_certificates[]
+  institute_custom_forms          institute_custom_forms[]
+  institute_employees             institute_employees[]
+  institute_expenses              institute_expenses[]
+  institute_fees_collection       institute_fees_collection[]
+  institute_fees_setup            institute_fees_setup[]
+  institute_gallery               institute_gallery[]
+  institute_gate_passes           institute_gate_passes[]
+  institute_homework              institute_homework[]
+  institute_houses                institute_houses[]
+  institute_id_cards              institute_id_cards[]
+  institute_income                institute_income[]
+  institute_leave                 institute_leave[]
+  institute_ledger                institute_ledger[]
+  institute_lesson_plans          institute_lesson_plans[]
+  institute_marksheets            institute_marksheets[]
+  institute_messages              institute_messages[]
+  institute_notices               institute_notices[]
+  institute_notifications         institute_notifications[]
+  institute_offline_tests         institute_offline_tests[]
+  institute_online_quizzes        institute_online_quizzes[]
+  institute_parents               institute_parents[]
+  institute_payment_settings      institute_payment_settings[]
+  institute_students              institute_students[]
+  institute_study_materials       institute_study_materials[]
+  institute_support_tickets       institute_support_tickets[]
+  institute_tags                  institute_tags[]
+  institute_teachers              institute_teachers[]
+  institute_timetable             institute_timetable[]
+  institute_transfer_certificates institute_transfer_certificates[]
+  institute_transportation        institute_transportation[]
+  admins                          admins?                           @relation(fields: [assigned_to], references: [id], onUpdate: NoAction)
+  segments                        segments?                         @relation(fields: [segment_id], references: [id], onUpdate: NoAction)
+  leads                           leads[]
+  product_dispatches              product_dispatches[]
+  product_enquiries               product_enquiries[]
+  referrals                       referrals[]
+  requests                        requests[]
+  sms_orders                      sms_orders[]
+  sms_template_requests           sms_template_requests[]
+  tickets                         tickets[]
+
+  @@index([email_id], map: "idx_institutions_email_id")
+  @@index([segment_id], map: "idx_institutions_segment_id")
+  @@index([status], map: "idx_institutions_status")
+}
+
+model lead_history {
+  id                   String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lead_id              String?        @db.Uuid
+  communication_option String         @db.VarChar(50)
+  call_duration        String?        @default("") @db.VarChar(100)
+  remarks              String?        @default("")
+  follow_up_date       DateTime?      @db.Date
+  status_id            String?        @db.Uuid
+  created_at           DateTime?      @default(now()) @db.Timestamptz(6)
+  leads                leads?         @relation(fields: [lead_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  lead_statuses        lead_statuses? @relation(fields: [status_id], references: [id], onUpdate: NoAction)
+}
+
+model lead_statuses {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String         @unique @db.VarChar(100)
+  text_color   String?        @default("") @db.VarChar(50)
+  bg_color     String?        @default("") @db.VarChar(50)
+  show_on_bdm  Boolean?       @default(true)
+  created_at   DateTime?      @default(now()) @db.Timestamptz(6)
+  order_index  Int?           @default(0)
+  lead_history lead_history[]
+  leads        leads[]
+}
+
+model leads {
+  id                                  String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lead_source                         String         @db.VarChar(150)
+  mobile_no                           String         @db.VarChar(50)
+  email_id                            String?        @default("") @db.VarChar(150)
+  contact_person                      String?        @default("") @db.VarChar(255)
+  institution_id                      String?        @db.Uuid
+  institution_name                    String         @db.VarChar(255)
+  state                               String?        @default("") @db.VarChar(100)
+  district                            String?        @default("") @db.VarChar(100)
+  no_of_students                      Int?           @default(0)
+  status_id                           String?        @db.Uuid
+  assigned_to_id                      String?        @db.Uuid
+  assigned_to                         String?        @db.VarChar(255)
+  created_at                          DateTime?      @default(now()) @db.Timestamptz(6)
+  updated_at                          DateTime?      @default(now()) @db.Timestamptz(6)
+  created_by                          String?        @db.Uuid
+  lead_history                        lead_history[]
+  admins_leads_assigned_to_idToadmins admins?        @relation("leads_assigned_to_idToadmins", fields: [assigned_to_id], references: [id], onUpdate: NoAction)
+  admins_leads_created_byToadmins     admins?        @relation("leads_created_byToadmins", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  institutions                        institutions?  @relation(fields: [institution_id], references: [id], onUpdate: NoAction)
+  lead_statuses                       lead_statuses? @relation(fields: [status_id], references: [id], onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_leads_inst_id")
+  @@index([status_id], map: "idx_leads_status_id")
+}
+
+model messages {
+  id                                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sender_id                           String?   @db.Uuid
+  receiver_id                         String?   @db.Uuid
+  message                             String    @default("")
+  is_read                             Boolean   @default(false)
+  created_at                          DateTime? @default(now()) @db.Timestamptz(6)
+  admins_messages_receiver_idToadmins admins?   @relation("messages_receiver_idToadmins", fields: [receiver_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  admins_messages_sender_idToadmins   admins?   @relation("messages_sender_idToadmins", fields: [sender_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model plan_billing_items {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plan_id          String    @db.Uuid
+  billing_type     String
+  serial_no        Int
+  item_description String    @default("")
+  price            Decimal   @default(0) @db.Decimal(10, 2)
+  tax_percentage   Decimal   @default(0) @db.Decimal(5, 2)
+  tax_price        Decimal   @default(0) @db.Decimal(10, 2)
+  created_at       DateTime? @default(now()) @db.Timestamptz(6)
+  plans            plans     @relation(fields: [plan_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model plans {
+  id                             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  segment_id                     String?              @db.Uuid
+  segment                        String?              @db.VarChar(255)
+  applied_by                     String[]
+  plan_for                       String               @default("All User")
+  plan_name                      String
+  description                    String?
+  no_of_students                 Int?
+  students_fee_relaxation        Int?
+  additional_charge_per_student  Decimal?             @db.Decimal(10, 2)
+  first_billing_duration         Int?
+  renewal_billing_duration       Int?
+  renewal_pre_bill_generate_days Int?
+  renewal_payment_relaxation     Decimal?             @db.Decimal(5, 2)
+  status                         String?              @default("Active")
+  created_at                     DateTime?            @default(now()) @db.Timestamptz(6)
+  updated_at                     DateTime?            @default(now()) @db.Timestamptz(6)
+  menus                          String[]             @default([])
+  brochure_url                   String?              @default("")
+  bills                          bills[]
+  plan_billing_items             plan_billing_items[]
+  segments                       segments?            @relation(fields: [segment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  promo_codes                    promo_codes[]
+  requests                       requests[]
+}
+
+model product_dispatches {
+  id                  String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id      String?       @db.Uuid
+  school_name         String?       @db.VarChar(255)
+  product_id          String?       @db.Uuid
+  product_name        String?       @db.VarChar(255)
+  quantity            Int
+  size                String?       @default("") @db.VarChar(50)
+  product_as          String?       @default("Gift") @db.VarChar(50)
+  dispatch_date       DateTime      @default(dbgenerated("CURRENT_DATE")) @db.Date
+  status              String?       @default("Payment Pending") @db.VarChar(50)
+  price               Decimal?      @default(0) @db.Decimal(10, 2)
+  tax_percent         Decimal?      @default(0) @db.Decimal(5, 2)
+  total_amount        Decimal?      @default(0) @db.Decimal(10, 2)
+  courier_name        String?       @default("") @db.VarChar(255)
+  courier_id          String?       @default("") @db.VarChar(255)
+  name                String?       @db.VarChar(255)
+  mobile_no           String?       @db.VarChar(50)
+  address             String?
+  created_at          DateTime?     @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime?     @default(now()) @db.Timestamptz(6)
+  product_description String?       @default("")
+  transactions        Json?         @default("[]")
+  institutions        institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  products            products?     @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_product_dispatches_inst_id")
+}
+
+model product_enquiries {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  school_name    String?       @db.VarChar(255)
+  product_id     String?       @db.Uuid
+  product_name   String?       @db.VarChar(255)
+  quantity       Int
+  enquiry_date   DateTime      @default(dbgenerated("CURRENT_DATE")) @db.Date
+  name           String?       @db.VarChar(255)
+  mobile_no      String?       @db.VarChar(50)
+  address        String?
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  status         String?       @default("Pending") @db.VarChar(50)
+  remarks        String?       @default("")
+  updated_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  price          Decimal?      @default(0) @db.Decimal(10, 2)
+  total_amount   Decimal?      @default(0) @db.Decimal(10, 2)
+  admin_remarks  String?       @default("")
+  size           String?       @default("") @db.VarChar(50)
+  color          String?       @default("") @db.VarChar(50)
+  payment_status String?       @default("Unpaid") @db.VarChar(50)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  products       products?     @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_product_enquiries_inst_id")
+}
+
+model products {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name               String               @db.VarChar(255)
+  description        String
+  images             String[]             @default([])
+  mrp_price          Decimal              @db.Decimal(10, 2)
+  sell_price         Decimal              @db.Decimal(10, 2)
+  colors             String[]             @default([])
+  sizes              String[]             @default([])
+  features           String[]             @default([])
+  created_at         DateTime?            @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime?            @default(now()) @db.Timestamptz(6)
+  moq                Int?                 @default(1)
+  product_dispatches product_dispatches[]
+  product_enquiries  product_enquiries[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model promo_codes {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                  String    @unique @db.VarChar(50)
+  description           String?   @default("")
+  segment_id            String?   @db.Uuid
+  plan_id               String?   @db.Uuid
+  segment               String[]
+  applicable_by         String[]  @default([])
+  applicable_one        Boolean?  @default(false)
+  discount_name         String?   @default("") @db.VarChar(255)
+  discount_type         String    @default("Percentage") @db.VarChar(10)
+  discount_value        Decimal   @default(0) @db.Decimal(10, 2)
+  max_uses              Int       @default(0)
+  current_uses          Int       @default(0)
+  start_date            DateTime? @db.Date
+  has_expiry            Boolean?  @default(false)
+  expiry_date           DateTime? @db.Date
+  status                String?   @default("Active")
+  created_at            DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime? @default(now()) @db.Timestamptz(6)
+  min_applicable_amount Decimal?  @default(0) @db.Decimal(10, 2)
+  applicable_on         String?   @default("Both") @db.VarChar(50)
+  plans                 plans?    @relation(fields: [plan_id], references: [id], onUpdate: NoAction)
+  segments              segments? @relation(fields: [segment_id], references: [id], onUpdate: NoAction)
+}
+
+model queries {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String    @db.VarChar(255)
+  mobile_no        String    @db.VarChar(50)
+  email            String    @default("") @db.VarChar(255)
+  query_for        String    @default("") @db.VarChar(255)
+  message          String    @default("")
+  response_message String?   @default("")
+  status           String?   @default("Pending") @db.VarChar(50)
+  created_at       DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model referrals {
+  id                      String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  referral_by_admin       String?       @db.Uuid
+  referral_by_distributor String?       @db.Uuid
+  referral_to_institution String?       @db.Uuid
+  name                    String        @db.VarChar(255)
+  address                 String        @db.VarChar(255)
+  mobile_no               String        @db.VarChar(50)
+  status                  String?       @default("Pending") @db.VarChar(50)
+  created_at              DateTime?     @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime?     @default(now()) @db.Timestamptz(6)
+  admins                  admins?       @relation(fields: [referral_by_admin], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  distributors            distributors? @relation(fields: [referral_by_distributor], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  institutions            institutions? @relation(fields: [referral_to_institution], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model requests {
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id     String?       @db.Uuid
+  plan_id            String?       @db.Uuid
+  school_name        String?       @db.VarChar(255)
+  plan_name          String?       @db.VarChar(255)
+  payment_mode       String        @db.VarChar(50)
+  transaction_id     String?       @db.VarChar(100)
+  amount             Decimal       @default(0) @db.Decimal(10, 2)
+  transaction_amount Decimal?      @default(0) @db.Decimal(10, 2)
+  status             String        @default("Pending") @db.VarChar(50)
+  screenshots        Json          @default("[]")
+  created_at         DateTime?     @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime?     @default(now()) @db.Timestamptz(6)
+  request_type       String?       @default("new") @db.VarChar(50)
+  institutions       institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  plans              plans?        @relation(fields: [plan_id], references: [id], onUpdate: NoAction)
+
+  @@index([institution_id], map: "idx_requests_inst_id")
+}
+
+model school_academic_calendar {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institute_name String    @default("Cosmopolitan Inter") @db.VarChar(255)
+  title          String    @db.VarChar(255)
+  event_type     String    @default("Event") @db.VarChar(100)
+  is_holiday     Boolean?  @default(false)
+  holiday_type   String?   @default("Full Day") @db.VarChar(50)
+  start_date     DateTime  @db.Date
+  end_date       DateTime  @db.Date
+  all_day        Boolean?  @default(true)
+  start_time     String?   @default("") @db.VarChar(50)
+  end_time       String?   @default("") @db.VarChar(50)
+  location       String?   @default("") @db.VarChar(255)
+  target_classes Json?     @default("[\"All Classes\"]")
+  color          String?   @default("#0d9488") @db.VarChar(50)
+  description    String?   @default("")
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model school_lesson_plans {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institute_name   String    @default("Cosmopolitan Inter") @db.VarChar(255)
+  class_name       String    @db.VarChar(100)
+  section          String    @db.VarChar(100)
+  title            String    @db.VarChar(255)
+  subject          String    @db.VarChar(100)
+  methodology      String    @db.VarChar(255)
+  description      String?   @default("")
+  date             String?   @default("") @db.VarChar(50)
+  total_milestones Int?      @default(1)
+  progress         Int?      @default(0)
+  milestones       Json?     @default("[]")
+  attachment_name  String?   @default("") @db.VarChar(255)
+  created_at       DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime? @default(now()) @db.Timestamptz(6)
+  chapter_folder   String?   @default("") @db.VarChar(255)
+  start_date       String?   @default("") @db.VarChar(50)
+  end_date         String?   @default("") @db.VarChar(50)
+}
+
+model school_notices {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institute_name   String    @default("Cosmopolitan Inter") @db.VarChar(255)
+  subject_title    String    @db.VarChar(255)
+  subject_category String?   @default("General") @db.VarChar(100)
+  message          String
+  priority         String?   @default("Normal") @db.VarChar(50)
+  schedule_at      String?   @default("") @db.VarChar(100)
+  schedule_date    DateTime? @db.Date
+  schedule_time    String?   @default("") @db.VarChar(50)
+  is_scheduled     Boolean?  @default(false)
+  sent_to_user     Int?      @default(0)
+  recipients_type  String?   @default("Everyone") @db.VarChar(100)
+  target_audience  Json?     @default("{}")
+  has_file         Boolean?  @default(false)
+  file_name        String?   @default("") @db.VarChar(255)
+  file_url         String?   @default("")
+  created_at       DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model school_study_material_lessons {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institute_name String    @default("Cosmopolitan Inter") @db.VarChar(255)
+  class_name     String    @db.VarChar(100)
+  section        String    @db.VarChar(100)
+  subject        String    @db.VarChar(100)
+  lesson_name    String    @db.VarChar(255)
+  lesson_number  String?   @default("") @db.VarChar(50)
+  description    String?   @default("")
+  color          String?   @default("teal") @db.VarChar(50)
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model school_study_materials {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institute_name String    @default("Cosmopolitan Inter") @db.VarChar(255)
+  class_name     String    @db.VarChar(100)
+  section        String    @db.VarChar(100)
+  subject        String    @db.VarChar(100)
+  title          String    @db.VarChar(255)
+  content_type   String    @default("pdf") @db.VarChar(50)
+  chapter_topic  String?   @default("") @db.VarChar(255)
+  url            String    @default("")
+  file_name      String?   @default("") @db.VarChar(255)
+  file_size      String?   @default("") @db.VarChar(50)
+  description    String?   @default("")
+  allow_download Boolean?  @default(true)
+  created_at     DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime? @default(now()) @db.Timestamptz(6)
+  lesson_folder  String?   @default("") @db.VarChar(255)
+}
+
+model segments {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name              String              @unique @db.VarChar(255)
+  services          String[]            @default([])
+  menus             String[]            @default([])
+  description       String?
+  created_at        DateTime?           @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime?           @default(now()) @db.Timestamptz(6)
+  institutions      institutions[]
+  plans             plans[]
+  promo_codes       promo_codes[]
+  ticket_categories ticket_categories[]
+}
+
+model sms_orders {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  institution_id String?       @db.Uuid
+  school_name    String?       @db.VarChar(255)
+  mobile_no      String?       @db.VarChar(50)
+  email          String?       @db.VarChar(255)
+  sms_quantity   Int
+  amount         Decimal       @db.Decimal(10, 2)
+  status         String        @default("New Order") @db.VarChar(50)
+  created_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime?     @default(now()) @db.Timestamptz(6)
+  institutions   institutions? @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model sms_plans {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String    @db.VarChar(255)
+  min_quantity  Int       @default(100)
+  max_quantity  Int       @default(5000)
+  sms_quantity  Int       @default(1000)
+  rate_per_sms  Decimal   @default(0.20) @db.Decimal(10, 4)
+  tax_percent   Decimal   @default(10) @db.Decimal(5, 2)
+  amount        Decimal   @default(200) @db.Decimal(10, 2)
+  tax_amount    Decimal   @default(20) @db.Decimal(10, 2)
+  total_amount  Decimal   @default(220) @db.Decimal(10, 2)
+  validity_days Int?      @default(365)
+  description   String?   @default("")
+  status        String?   @default("Active") @db.VarChar(50)
+  created_at    DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model sms_template_request_history {
+  id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  request_id            String?                @db.Uuid
+  communication_option  String?                @default("Call") @db.VarChar(50)
+  call_duration         String?                @default("") @db.VarChar(100)
+  remarks               String?                @default("")
+  follow_up_date        DateTime?              @db.Date
+  status                String?                @default("") @db.VarChar(50)
+  lead_source           String?                @default("Offline Meeting") @db.VarChar(100)
+  created_at            DateTime?              @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime?              @default(now()) @db.Timestamptz(6)
+  sms_template_requests sms_template_requests? @relation(fields: [request_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model sms_template_requests {
+  id                           String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assigned_to_id               String?                        @db.Uuid
+  assigned_to                  String?                        @db.VarChar(255)
+  institution_id               String?                        @db.Uuid
+  school_name                  String?                        @db.VarChar(255)
+  contact_person               String?                        @db.VarChar(255)
+  mobile_no                    String?                        @db.VarChar(50)
+  remarks                      String?                        @default("")
+  status                       String?                        @default("Pending") @db.VarChar(50)
+  created_at                   DateTime?                      @default(now()) @db.Timestamptz(6)
+  updated_at                   DateTime?                      @default(now()) @db.Timestamptz(6)
+  sms_template_request_history sms_template_request_history[]
+  admins                       admins?                        @relation(fields: [assigned_to_id], references: [id], onUpdate: NoAction)
+  institutions                 institutions?                  @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model sms_templates {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  template_name   String    @db.VarChar(255)
+  message_content String
+  status          String    @default("Pending") @db.VarChar(50)
+  created_at      DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model states_districts {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  state_name String    @unique @db.VarChar(255)
+  districts  String[]  @default([])
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model ticket_categories {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String    @db.VarChar(255)
+  description     String?   @default("")
+  parent_category String?   @default("") @db.VarChar(255)
+  segment_id      String?   @db.Uuid
+  segment         String?   @db.VarChar(255)
+  low_timeline    String?   @default("") @db.VarChar(255)
+  medium_timeline String?   @default("") @db.VarChar(255)
+  high_timeline   String?   @default("") @db.VarChar(255)
+  is_deleted      Boolean?  @default(false)
+  created_at      DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime? @default(now()) @db.Timestamptz(6)
+  segments        segments? @relation(fields: [segment_id], references: [id], onUpdate: NoAction)
+  tickets         tickets[]
+}
+
+model ticket_parent_categories {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String    @unique @db.VarChar(255)
+  description String?   @default("")
+  is_deleted  Boolean?  @default(false)
+  created_at  DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model tickets {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticket_no         String             @unique @db.VarChar(50)
+  assigned_to_id    String?            @db.Uuid
+  assigned_to       String?            @db.VarChar(255)
+  institution_id    String?            @db.Uuid
+  school_name       String?            @db.VarChar(255)
+  category_id       String?            @db.Uuid
+  ticket_category   String?            @db.VarChar(255)
+  segment           String?            @db.VarChar(255)
+  sub_category      String?            @default("") @db.VarChar(255)
+  priority          String?            @default("Low") @db.VarChar(50)
+  complainer_name   String?            @default("") @db.VarChar(255)
+  complainer_mobile String?            @default("") @db.VarChar(50)
+  description       String?            @default("")
+  image_attachment  String?            @default("") @db.VarChar(255)
+  status            String             @default("Pending") @db.VarChar(50)
+  created_at        DateTime?          @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime?          @default(now()) @db.Timestamptz(6)
+  admins            admins?            @relation(fields: [assigned_to_id], references: [id], onUpdate: NoAction)
+  ticket_categories ticket_categories? @relation(fields: [category_id], references: [id], onUpdate: NoAction)
+  institutions      institutions?      @relation(fields: [institution_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([assigned_to_id], map: "idx_tickets_assigned_to")
+  @@index([institution_id], map: "idx_tickets_inst_id")
+  @@index([status], map: "idx_tickets_status")
 }

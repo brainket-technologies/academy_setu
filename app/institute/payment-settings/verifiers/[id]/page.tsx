@@ -290,16 +290,29 @@ export default function VerifierProfilePage() {
         </div>
       </div>
 
-      {/* 4 DYNAMIC KPI BOXES */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {/* 3 DYNAMIC KPI BOXES */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {[
-          { icon: <Coins className="w-5 h-5 text-amber-600" />, label: 'Pending Verification', value: formatINR(pendingAmount), sub: `${pendingCount} awaiting check`, bg: 'bg-amber-50 dark:bg-amber-950/30', border: 'border-amber-200 dark:border-amber-800', tv: 'text-amber-700 dark:text-amber-400' },
-          { icon: <TrendingUp className="w-5 h-5 text-blue-600" />, label: "Today's Online Intake", value: formatINR(todayIntake), sub: 'UPI + Gateway today', bg: 'bg-blue-50 dark:bg-blue-950/30', border: 'border-blue-200 dark:border-blue-800', tv: 'text-blue-700 dark:text-blue-400' },
-          { icon: <CheckCircle2 className="w-5 h-5 text-emerald-600" />, label: 'Verified & Cleared', value: formatINR(verifiedCleared), sub: `${verifiedCount} reconciled`, bg: 'bg-emerald-50 dark:bg-emerald-950/30', border: 'border-emerald-200 dark:border-emerald-800', tv: 'text-emerald-700 dark:text-emerald-400' },
-          { icon: <TrendingUp className="w-5 h-5 text-teal-600" />, label: 'Total Range Volume', value: formatINR(totalRange), sub: 'filtered period total', bg: 'bg-teal-50 dark:bg-teal-950/30', border: 'border-teal-200 dark:border-teal-800', tv: 'text-teal-700 dark:text-teal-400' }
+          { icon: <TrendingUp className="w-5 h-5 text-teal-600" />, label: 'Total Volume', value: formatINR(totalRange), sub: 'filtered period total', bg: 'bg-teal-50 dark:bg-teal-950/30', border: 'border-teal-200 dark:border-teal-800', tv: 'text-teal-700 dark:text-teal-400', showFilter: true },
+          { icon: <Coins className="w-5 h-5 text-amber-600" />, label: 'Pending Verification', value: formatINR(pendingAmount), sub: `${pendingCount} awaiting check`, bg: 'bg-amber-50 dark:bg-amber-950/30', border: 'border-amber-200 dark:border-amber-800', tv: 'text-amber-700 dark:text-amber-400', showFilter: true },
+          { icon: <CheckCircle2 className="w-5 h-5 text-emerald-600" />, label: 'Verified & Cleared', value: formatINR(verifiedCleared), sub: `${verifiedCount} reconciled`, bg: 'bg-emerald-50 dark:bg-emerald-950/30', border: 'border-emerald-200 dark:border-emerald-800', tv: 'text-emerald-700 dark:text-emerald-400', showFilter: true }
         ].map((box, i) => (
           <div key={i} className={`${box.bg} border ${box.border} rounded-2xl p-4 flex flex-col gap-1`}>
-            <div className="flex items-center gap-2">{box.icon}<span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide leading-tight">{box.label}</span></div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">{box.icon}<span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide leading-tight">{box.label}</span></div>
+              {box.showFilter && (
+                <select
+                  value={dateFilter}
+                  onChange={e => setDateFilter(e.target.value as any)}
+                  className="text-[10px] font-bold bg-white/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-0.5 text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
+                >
+                  <option value="ALL">All Time</option>
+                  <option value="TODAY">Today</option>
+                  <option value="7D">Last 7 Days</option>
+                  <option value="MONTH">This Month</option>
+                </select>
+              )}
+            </div>
             <div className={`text-xl font-black ${box.tv} mt-1`}>{box.value}</div>
             <div className="text-[10px] text-slate-500 dark:text-slate-400">{box.sub}</div>
           </div>
@@ -496,6 +509,49 @@ export default function VerifierProfilePage() {
                   <div className="text-lg font-black text-slate-900 dark:text-slate-100">{formatINR(verifyModal.amount)}</div>
                   <div className="text-[10px] text-slate-400">{getOnlineChannelLabel(verifyModal).label}</div>
                 </div>
+              </div>
+
+              {verifyModal.notes && (
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1 text-xs">
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Payment Remark</span>
+                  <p className="text-slate-700 dark:text-slate-200 font-semibold bg-white dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                    {verifyModal.notes}
+                  </p>
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1.5">
+                <span className="text-[10px] text-slate-400 font-bold uppercase block">Attached Payment Screenshot</span>
+                {verifyModal.attachments && verifyModal.attachments.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {verifyModal.attachments.map((att, idx) => {
+                      const src = att.dataUrl || att.fileData || ''
+                      const title = att.name || att.fileName || `Screenshot #${idx + 1}`
+                      const isImg = src.startsWith('data:image') || /\.(png|jpe?g|webp|gif)$/i.test(title)
+                      return (
+                        <div key={idx} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 space-y-1">
+                          {isImg && src && (
+                            <a href={src} target="_blank" rel="noopener noreferrer" className="block">
+                              <img src={src} alt={title} className="w-full h-24 object-cover rounded-lg border border-slate-100" />
+                            </a>
+                          )}
+                          <div className="flex items-center justify-between gap-2 text-[10px]">
+                            <span className="font-bold text-slate-700 dark:text-slate-200 truncate">{title}</span>
+                            {src && (
+                              <a href={src} download={title} className="text-teal-600 font-bold hover:underline shrink-0">
+                                View/Save
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-400 italic bg-white dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                    No screenshot attached at fee collection.
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-xs">

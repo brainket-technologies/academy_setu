@@ -34,7 +34,7 @@ export default function ReceiverDetailPage() {
   // Filter States
   const [searchQuery, setSearchQuery] = useState('')
   const [feeTypeFilter, setFeeTypeFilter] = useState<string>('All')
-  const [datePreset, setDatePreset] = useState<'all' | 'today' | 'week' | 'month' | 'custom'>('all')
+  const [datePreset, setDatePreset] = useState<'all' | 'today' | 'yesterday' | 'week' | 'month' | 'custom'>('all')
   const [customStartDate, setCustomStartDate] = useState('')
   const [customEndDate, setCustomEndDate] = useState('')
 
@@ -136,6 +136,10 @@ export default function ReceiverDetailPage() {
 
           if (datePreset === 'today') {
             if (txDate < startOfToday) return false
+          } else if (datePreset === 'yesterday') {
+            const startOfYesterday = new Date(startOfToday)
+            startOfYesterday.setDate(startOfYesterday.getDate() - 1)
+            if (txDate < startOfYesterday || txDate >= startOfToday) return false
           } else if (datePreset === 'week') {
             const startOfWeek = new Date(startOfToday)
             startOfWeek.setDate(startOfWeek.getDate() - 7)
@@ -160,6 +164,60 @@ export default function ReceiverDetailPage() {
       return true
     })
   }, [transactions, activeTab, searchQuery, feeTypeFilter, datePreset, customStartDate, customEndDate])
+
+  // Calculated KPI totals for the selected date/filter range (independent of ledger tab)
+  const kpiSummary = useMemo(() => {
+    let pending = 0
+    let verified = 0
+    let pendingVouchers = 0
+    let verifiedVouchers = 0
+
+    transactions.forEach(t => {
+      if (feeTypeFilter !== 'All' && t.feeType !== feeTypeFilter) return
+      if (datePreset !== 'all' && t.collectionDate) {
+        const parts = t.collectionDate.split('/')
+        const txDate = parts.length === 3
+          ? new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]))
+          : new Date(t.collectionDate)
+        if (!isNaN(txDate.getTime())) {
+          const now = new Date()
+          const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+          if (datePreset === 'today' && txDate < startOfToday) return
+          if (datePreset === 'yesterday') {
+            const startOfYesterday = new Date(startOfToday)
+            startOfYesterday.setDate(startOfYesterday.getDate() - 1)
+            if (txDate < startOfYesterday || txDate >= startOfToday) return
+          }
+          if (datePreset === 'week') {
+            const startOfWeek = new Date(startOfToday)
+            startOfWeek.setDate(startOfWeek.getDate() - 7)
+            if (txDate < startOfWeek) return
+          }
+          if (datePreset === 'month') {
+            const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+            if (txDate < startOfMonth) return
+          }
+          if (datePreset === 'custom') {
+            if (customStartDate && txDate < new Date(customStartDate)) return
+            if (customEndDate) {
+              const end = new Date(customEndDate)
+              end.setHours(23, 59, 59, 999)
+              if (txDate > end) return
+            }
+          }
+        }
+      }
+      if (t.status === 'Pending') {
+        pending += t.amount
+        pendingVouchers++
+      } else if (t.status === 'Verified & Deposited') {
+        verified += t.amount
+        verifiedVouchers++
+      }
+    })
+
+    return { pending, verified, pendingVouchers, verifiedVouchers }
+  }, [transactions, feeTypeFilter, datePreset, customStartDate, customEndDate])
 
   // Calculated totals for filtered view
   const filteredTotals = useMemo(() => {
@@ -358,70 +416,66 @@ export default function ReceiverDetailPage() {
 
       </div>
 
-      {/* KPI Metrics Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      {/* KPI Metrics Summary (2 Boxes with Date Dropdown Filter) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         
         {/* Cash In Hand (Pending) */}
-        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Cash in Hand (Pending)</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Wallet className="w-4 h-4" />
+        <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <Wallet className="w-4 h-4" />
+              </div>
+              <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">Cash in Hand (Pending)</span>
             </div>
+            <select
+              value={datePreset}
+              onChange={e => setDatePreset(e.target.value as any)}
+              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px] font-bold text-slate-700 dark:text-slate-200 outline-none focus:border-teal-500 cursor-pointer"
+            >
+              <option value="all">All Time</option>
+              <option value="today">Today</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="week">Last 7 Days</option>
+              <option value="month">This Month</option>
+              <option value="custom">Custom</option>
+            </select>
           </div>
-          <p className="text-2xl font-black text-amber-600 mt-2">
-            ₹{Math.round(receiver.totalPendingAmount).toLocaleString('en-IN')}/-
+          <p className="text-2xl font-black text-amber-600">
+            ₹{Math.round(kpiSummary.pending).toLocaleString('en-IN')}/-
           </p>
-          <span className="text-[10.5px] font-semibold text-amber-600/80 mt-1 block">
-            {receiver.pendingCount} collection vouchers awaiting bank deposit
+          <span className="text-[11px] font-semibold text-amber-600/80 block">
+            {kpiSummary.pendingVouchers} collection vouchers awaiting bank deposit
           </span>
         </div>
 
-        {/* Total Banked */}
-        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Verified &amp; Banked</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <Check className="w-4 h-4" />
+        {/* Verified & Banked */}
+        <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <Check className="w-4 h-4" />
+              </div>
+              <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">Verified &amp; Banked</span>
             </div>
+            <select
+              value={datePreset}
+              onChange={e => setDatePreset(e.target.value as any)}
+              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px] font-bold text-slate-700 dark:text-slate-200 outline-none focus:border-teal-500 cursor-pointer"
+            >
+              <option value="all">All Time</option>
+              <option value="today">Today</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="week">Last 7 Days</option>
+              <option value="month">This Month</option>
+              <option value="custom">Custom</option>
+            </select>
           </div>
-          <p className="text-2xl font-black text-emerald-600 mt-2">
-            ₹{Math.round(receiver.totalVerifiedAmount).toLocaleString('en-IN')}/-
+          <p className="text-2xl font-black text-emerald-600">
+            ₹{Math.round(kpiSummary.verified).toLocaleString('en-IN')}/-
           </p>
-          <span className="text-[10.5px] font-semibold text-emerald-600/80 mt-1 block">
-            {receiver.verifiedCount} vouchers safely deposited in bank
-          </span>
-        </div>
-
-        {/* Lifetime Collected */}
-        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Lifetime Collections</span>
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-              <Coins className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-2">
-            ₹{Math.round(receiver.totalLifetimeAmount).toLocaleString('en-IN')}/-
-          </p>
-          <span className="text-[10.5px] font-semibold text-slate-400 mt-1 block">
-            Across {receiver.totalVouchersCount} total desk vouchers
-          </span>
-        </div>
-
-        {/* Clearance Efficiency */}
-        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Settlement Rate</span>
-            <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center">
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl font-black text-teal-600 mt-2">
-            {receiver.settlementRate}%
-          </p>
-          <span className="text-[10.5px] font-semibold text-teal-600/80 mt-1 block">
-            Deposit to verifier clearance ratio
+          <span className="text-[11px] font-semibold text-emerald-600/80 block">
+            {kpiSummary.verifiedVouchers} vouchers safely deposited in bank
           </span>
         </div>
 
@@ -757,6 +811,45 @@ export default function ReceiverDetailPage() {
               <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2">
                 <span className="text-slate-400">Payment Medium:</span>
                 <span className="font-bold text-amber-600">Physical Cash (In Hand)</span>
+              </div>
+              {selectedTx.notes && (
+                <div className="border-t border-slate-200 dark:border-slate-700 pt-2 space-y-1">
+                  <span className="text-slate-400 block font-bold">Fee Payment Remark:</span>
+                  <p className="text-slate-700 dark:text-slate-200 font-semibold bg-white dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
+                    {selectedTx.notes}
+                  </p>
+                </div>
+              )}
+              <div className="border-t border-slate-200 dark:border-slate-700 pt-2 space-y-1.5">
+                <span className="text-slate-400 block font-bold">Attached Screenshot / Receipt:</span>
+                {selectedTx.attachments && selectedTx.attachments.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {selectedTx.attachments.map((att, idx) => {
+                      const src = att.dataUrl || att.fileData || ''
+                      const title = att.name || att.fileName || `Attachment #${idx + 1}`
+                      const isImg = src.startsWith('data:image') || /\.(png|jpe?g|webp|gif)$/i.test(title)
+                      return (
+                        <div key={idx} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 space-y-1.5">
+                          {isImg && src && (
+                            <a href={src} target="_blank" rel="noopener noreferrer" className="block">
+                              <img src={src} alt={title} className="w-full h-24 object-cover rounded-lg border border-slate-100" />
+                            </a>
+                          )}
+                          <div className="flex items-center justify-between gap-2 text-[10px]">
+                            <span className="font-bold text-slate-700 dark:text-slate-200 truncate">{title}</span>
+                            {src && (
+                              <a href={src} download={title} className="text-teal-600 font-bold hover:underline shrink-0">
+                                View/Save
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-400 italic">No screenshot or attachment uploaded at fee payment.</p>
+                )}
               </div>
               {assignedVerifier && (
                 <div className="flex justify-between">

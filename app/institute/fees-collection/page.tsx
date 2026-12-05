@@ -1210,7 +1210,8 @@ function FeeCollectionContent() {
         amount: payNum,
         bankName: 'Cash In Hand',
         bankAccountNo: 'N/A',
-        notes: collectRemarks || `Desk counter cash collection for ${collectModalMonth.monthName}`
+        notes: collectRemarks || `Desk counter cash collection for ${collectModalMonth.monthName}`,
+        attachments: allAttachments
       }).catch(err => console.error('recordCashCollection error:', err))
     } else {
       const chosenBank = availableBanks.find(b => b.id === selectedDirectBankId) || availableBanks[0]
@@ -1224,7 +1225,8 @@ function FeeCollectionContent() {
         amount: payNum,
         bankName: chosenBank?.bankName || onlineManualInfo?.bankName || 'HDFC Bank Ltd',
         bankAccountNo: chosenBank?.accountNo || onlineManualInfo?.accountNo || '50100492817263',
-        notes: `Online Manual (${collectPaymentMethod}) | UTR: ${allTxnIds}${allRemarks ? ' | ' + allRemarks : ''}`
+        notes: `Online Manual (${collectPaymentMethod}) | UTR: ${allTxnIds}${allRemarks ? ' | ' + allRemarks : ''}`,
+        attachments: allAttachments
       }).catch(err => console.error('recordOnlineCollection error:', err))
     }
 
@@ -1424,7 +1426,8 @@ function FeeCollectionContent() {
         amount: totalRequestedNow,
         bankName: 'Cash In Hand',
         bankAccountNo: 'N/A',
-        notes: multiCollectRemarks || `Desk counter cash collection for ${selectedMonthIds.length} months`
+        notes: multiCollectRemarks || `Desk counter cash collection for ${selectedMonthIds.length} months`,
+        attachments: multiCollectAttachments
       }).catch(err => console.error('recordCashCollection error:', err))
     } else {
       const chosenBank = availableBanks.find(b => b.id === selectedDirectBankId) || availableBanks[0]
@@ -1438,7 +1441,8 @@ function FeeCollectionContent() {
         amount: totalRequestedNow,
         bankName: chosenBank?.bankName || onlineManualInfo?.bankName || 'HDFC Bank Ltd',
         bankAccountNo: chosenBank?.accountNo || onlineManualInfo?.accountNo || '50100492817263',
-        notes: `Online Manual (${multiCollectMethod}) | UTR: ${multiCollectTxnId?.trim() || ''}${multiCollectRemarks ? ' | ' + multiCollectRemarks : ''}`
+        notes: `Online Manual (${multiCollectMethod}) | UTR: ${multiCollectTxnId?.trim() || ''}${multiCollectRemarks ? ' | ' + multiCollectRemarks : ''}`,
+        attachments: multiCollectAttachments
       }).catch(err => console.error('recordOnlineCollection error:', err))
     }
 

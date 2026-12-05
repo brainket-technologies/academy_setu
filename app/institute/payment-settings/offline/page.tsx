@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import {
   Search, Trash2, CheckCircle2, User, Plus, RefreshCw, AlertCircle,
   ShieldCheck, Wallet, ArrowUpRight, Calendar, Filter, RotateCcw,
-  Clock, Check, Coins, FileText, Printer, ExternalLink, X
+  Clock, Check, Coins, FileText, Printer, ExternalLink, X, Eye
 } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -12,6 +12,7 @@ import {
   fetchCashReceivers,
   fetchVerifiers,
   fetchReceiverById,
+  fetchVerificationQueue,
   saveCashReceiver,
   deleteCashReceiver,
   StaffOption,
@@ -40,6 +41,7 @@ export default function OfflinePaymentSetupPage() {
   const [selectedCollectorId, setSelectedCollectorId] = useState<string>('')
   const [collectorDetail, setCollectorDetail] = useState<ReceiverDetailRecord | null>(null)
   const [collectorTxs, setCollectorTxs] = useState<CashVerificationItem[]>([])
+  const [allCashTxs, setAllCashTxs] = useState<CashVerificationItem[]>([])
   const [loadingCollector, setLoadingCollector] = useState<boolean>(false)
 
   // Date and filter states for collector profile
@@ -78,11 +80,22 @@ export default function OfflinePaymentSetupPage() {
   const loadData = async () => {
     try {
       setLoading(true)
-      const [staffRes, recRes, verRes] = await Promise.all([
+      const [staffRes, recRes, verRes, queueRes] = await Promise.all([
         fetchStaffForReceivers(),
         fetchCashReceivers(),
-        fetchVerifiers()
+        fetchVerifiers(),
+        fetchVerificationQueue()
       ])
+
+      if (queueRes.success && queueRes.data) {
+        const cashOnly = queueRes.data.filter(item => {
+          const bank = (item.bankName || '').toLowerCase().trim()
+          const acc = (item.bankAccountNo || '').toLowerCase().trim()
+          const notes = (item.notes || '').toLowerCase()
+          return bank === 'cash in hand' || acc === 'n/a' || acc === '' || notes.includes('desk counter cash') || notes.includes('cash collection')
+        })
+        setAllCashTxs(cashOnly)
+      }
 
       if (staffRes.success && staffRes.data) {
         setStaffOptions(staffRes.data)
@@ -347,6 +360,52 @@ export default function OfflinePaymentSetupPage() {
 
   const totalCashPending = receivers.reduce((sum, r) => sum + (r.walletBalance || 0), 0)
 
+  const cashKpiSummary = useMemo(() => {
+    const now = new Date()
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const startOfYesterday = new Date(startOfToday)
+    startOfYesterday.setDate(startOfYesterday.getDate() - 1)
+    const startOfWeek = new Date(startOfToday)
+    startOfWeek.setDate(startOfWeek.getDate() - 7)
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+
+    let pending = 0
+    let verified = 0
+    let pendingCount = 0
+    let verifiedCount = 0
+
+    allCashTxs.forEach(t => {
+      if (datePreset !== 'all') {
+        const txDate = t.rawDate ? new Date(t.rawDate) : (() => {
+          const parts = (t.collectionDate || '').split('/')
+          return parts.length === 3 ? new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0])) : null
+        })()
+        if (txDate && !isNaN(txDate.getTime())) {
+          if (datePreset === 'today' && txDate < startOfToday) return
+          if (datePreset === 'yesterday' && (txDate < startOfYesterday || txDate >= startOfToday)) return
+          if (datePreset === 'week' && txDate < startOfWeek) return
+          if (datePreset === 'month' && txDate < startOfMonth) return
+        }
+      }
+      if (t.status === 'Pending') {
+        pending += t.amount
+        pendingCount++
+      } else if (t.status === 'Verified & Deposited') {
+        verified += t.amount
+        verifiedCount++
+      }
+    })
+
+    return {
+      total: pending + verified,
+      pending,
+      verified,
+      totalCount: pendingCount + verifiedCount,
+      pendingCount,
+      verifiedCount
+    }
+  }, [allCashTxs, datePreset])
+
   return (
     <div className="flex flex-col gap-6 w-full pb-10 animate-in fade-in duration-300">
       
@@ -369,45 +428,90 @@ export default function OfflinePaymentSetupPage() {
         </div>
       </div>
 
-      {/* Summary KPI Cards */}
+      {/* Summary KPI Cards (Total Cash, Cash In Hand, Verified Cash with On-Box Filter) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 flex items-center justify-center font-bold">
-            <User className="w-5 h-5" />
+        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 flex items-center justify-center font-bold shrink-0">
+                <Coins className="w-4.5 h-4.5" />
+              </div>
+              <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider">Total Cash</span>
+            </div>
+            <select
+              value={datePreset}
+              onChange={e => setDatePreset(e.target.value as any)}
+              className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px] font-bold text-slate-700 dark:text-slate-200 outline-none focus:border-teal-500 cursor-pointer"
+            >
+              <option value="all">All Time</option>
+              <option value="today">Today</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="week">Last 7 Days</option>
+              <option value="month">This Month</option>
+            </select>
           </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Active Receivers</span>
-            <p className="text-lg font-black text-slate-800 dark:text-slate-100">{receivers.length} Staff Members</p>
-          </div>
+          <p className="text-xl font-black text-slate-800 dark:text-slate-100">
+            ₹{Math.round(cashKpiSummary.total).toLocaleString('en-IN')}/-
+          </p>
+          <span className="text-[10.5px] font-semibold text-slate-400 block">
+            {cashKpiSummary.totalCount} total cash vouchers
+          </span>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center font-bold">
-            <Wallet className="w-5 h-5" />
+        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center font-bold shrink-0">
+                <Wallet className="w-4.5 h-4.5" />
+              </div>
+              <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider">Cash In Hand (Pending)</span>
+            </div>
+            <select
+              value={datePreset}
+              onChange={e => setDatePreset(e.target.value as any)}
+              className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px] font-bold text-slate-700 dark:text-slate-200 outline-none focus:border-teal-500 cursor-pointer"
+            >
+              <option value="all">All Time</option>
+              <option value="today">Today</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="week">Last 7 Days</option>
+              <option value="month">This Month</option>
+            </select>
           </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Cash In Hand (Pending)</span>
-            <p className="text-lg font-black text-amber-600">₹{Math.round(totalCashPending).toLocaleString('en-IN')}/-</p>
-          </div>
+          <p className="text-xl font-black text-amber-600">
+            ₹{Math.round(cashKpiSummary.pending).toLocaleString('en-IN')}/-
+          </p>
+          <span className="text-[10.5px] font-semibold text-amber-600/80 block">
+            {cashKpiSummary.pendingCount} vouchers awaiting verification
+          </span>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center font-bold">
-              <ShieldCheck className="w-5 h-5" />
+        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center font-bold shrink-0">
+                <CheckCircle2 className="w-4.5 h-4.5" />
+              </div>
+              <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider">Verified Cash</span>
             </div>
-            <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Cash Verifiers</span>
-              <p className="text-lg font-black text-slate-800 dark:text-slate-100">{verifiers.length} Authorized</p>
-            </div>
+            <select
+              value={datePreset}
+              onChange={e => setDatePreset(e.target.value as any)}
+              className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px] font-bold text-slate-700 dark:text-slate-200 outline-none focus:border-teal-500 cursor-pointer"
+            >
+              <option value="all">All Time</option>
+              <option value="today">Today</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="week">Last 7 Days</option>
+              <option value="month">This Month</option>
+            </select>
           </div>
-          <Link
-            href="/institute/payment-settings/manual"
-            className="text-[11px] font-bold text-teal-600 hover:text-teal-700 hover:underline flex items-center gap-1"
-          >
-            <span>View Verifiers</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </Link>
+          <p className="text-xl font-black text-emerald-600">
+            ₹{Math.round(cashKpiSummary.verified).toLocaleString('en-IN')}/-
+          </p>
+          <span className="text-[10.5px] font-semibold text-emerald-600/80 block">
+            {cashKpiSummary.verifiedCount} vouchers verified &amp; cleared
+          </span>
         </div>
       </div>
 
@@ -533,405 +637,6 @@ export default function OfflinePaymentSetupPage() {
       </div>
 
       {/* ────────────────────────────────────────────────────────────────────────── */}
-      {/* COLLECTOR PROFILE & CASH HOLDING WITH DATE-WISE FILTER SUITE               */}
-      {/* ────────────────────────────────────────────────────────────────────────── */}
-      {receivers.length > 0 && (
-        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-xs space-y-6">
-          
-          {/* Section Header & Collector Selector Pills */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-700 pb-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-teal-600" />
-                <h3 className="text-base font-black text-slate-800 dark:text-slate-100 uppercase tracking-wider">
-                  Cash Collector Profile &amp; Cash Holding
-                </h3>
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Inspect physical cash in hand, today&apos;s collections, and verified audit logs with date-wise filtering
-              </p>
-            </div>
-
-            {/* Collector Switcher Chips */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1">Switch Collector:</span>
-              {receivers.map(r => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedCollectorId(r.id)
-                    loadCollectorProfile(r.id)
-                  }}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    selectedCollectorId === r.id
-                      ? 'bg-teal-600 text-white shadow-md'
-                      : 'bg-slate-100 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 hover:bg-slate-200'
-                  }`}
-                >
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-black ${
-                    selectedCollectorId === r.id ? 'bg-white text-teal-800' : 'bg-teal-100 text-teal-800'
-                  }`}>
-                    {r.receiverName.slice(0, 2).toUpperCase()}
-                  </div>
-                  <span>{r.receiverName}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Active Collector Profile Banner */}
-          {collectorDetail && (
-            <div className="bg-gradient-to-r from-slate-900 via-[#132847] to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-5">
-              <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-teal-500 text-slate-900 font-black text-lg flex items-center justify-center shadow-md shrink-0">
-                  {collectorDetail.receiverName.slice(0, 2).toUpperCase()}
-                </div>
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-lg font-black text-white">{collectorDetail.receiverName}</h4>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-300 border border-teal-400/30">
-                      {collectorDetail.receiverRole}
-                    </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">
-                      {collectorDetail.status}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300 font-medium">
-                    <span className="text-teal-300">
-                      Scope: <strong className="text-white">{collectorDetail.feeType}</strong>
-                    </span>
-                    {collectorDetail.staffId && (
-                      <span className="font-mono text-slate-400">ID: {collectorDetail.staffId}</span>
-                    )}
-                    <span className="text-slate-400">Active Desk Cashier</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 self-start md:self-center">
-                <Link
-                  href={`/institute/payment-settings/receivers/${collectorDetail.id}`}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition-colors border border-white/15 shadow-2xs"
-                >
-                  <span>Open Dedicated Profile Page</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {/* ──────────────────────────────────────────────────────────────────────── */}
-          {/* BOXES OF CASH HOLDING (4 DYNAMIC METRIC CARDS)                          */}
-          {/* ──────────────────────────────────────────────────────────────────────── */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            
-            {/* Box 1: Current Cash In Hand (Holding) */}
-            <div className="bg-amber-500/5 dark:bg-amber-950/20 border-2 border-amber-300/70 dark:border-amber-700/60 rounded-2xl p-4.5 space-y-2 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                  Cash in Hand (Holding)
-                </span>
-                <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center font-bold">
-                  <Wallet className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="text-2xl font-black text-amber-600 dark:text-amber-400">
-                ₹{cashHoldingBoxes.holdingPending.toLocaleString('en-IN')}/-
-              </div>
-              <div className="flex items-center justify-between text-[11px] font-semibold text-amber-700/80 dark:text-amber-300/80 pt-1 border-t border-amber-200/60 dark:border-amber-800/60">
-                <span>{cashHoldingBoxes.pendingCount} vouchers awaiting audit</span>
-                <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">In Custody</span>
-              </div>
-            </div>
-
-            {/* Box 2: Today's Cash Intake */}
-            <div className="bg-sky-500/5 dark:bg-sky-950/20 border border-sky-300/70 dark:border-sky-700/60 rounded-2xl p-4.5 space-y-2 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black uppercase tracking-wider text-sky-700 dark:text-sky-400">
-                  Today&apos;s Cash Intake
-                </span>
-                <div className="w-8 h-8 rounded-xl bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 flex items-center justify-center font-bold">
-                  <Calendar className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="text-2xl font-black text-sky-600 dark:text-sky-400">
-                ₹{cashHoldingBoxes.todayCash.toLocaleString('en-IN')}/-
-              </div>
-              <div className="flex items-center justify-between text-[11px] font-semibold text-sky-700/80 dark:text-sky-300/80 pt-1 border-t border-sky-200/60 dark:border-sky-800/60">
-                <span>{cashHoldingBoxes.todayCount} collections received today</span>
-                <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">Today</span>
-              </div>
-            </div>
-
-            {/* Box 3: Verified & Cleared Cash */}
-            <div className="bg-emerald-500/5 dark:bg-emerald-950/20 border border-emerald-300/70 dark:border-emerald-700/60 rounded-2xl p-4.5 space-y-2 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                  Verified &amp; Cleared
-                </span>
-                <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold">
-                  <Check className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                ₹{cashHoldingBoxes.verifiedCash.toLocaleString('en-IN')}/-
-              </div>
-              <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-700/80 dark:text-emerald-300/80 pt-1 border-t border-emerald-200/60 dark:border-emerald-800/60">
-                <span>{cashHoldingBoxes.verifiedCount} vouchers audited by Verifier</span>
-                <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Audited</span>
-              </div>
-            </div>
-
-            {/* Box 4: Total Cash Handled */}
-            <div className="bg-slate-500/5 dark:bg-slate-700/20 border border-slate-300/70 dark:border-slate-700 rounded-2xl p-4.5 space-y-2 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  Total Range Volume
-                </span>
-                <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 flex items-center justify-center font-bold">
-                  <Coins className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="text-2xl font-black text-slate-800 dark:text-slate-100">
-                ₹{cashHoldingBoxes.totalRangeCash.toLocaleString('en-IN')}/-
-              </div>
-              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
-                <span>Across {cashHoldingBoxes.totalCount} filtered vouchers</span>
-                <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-bold">Range Total</span>
-              </div>
-            </div>
-
-          </div>
-
-          {/* ──────────────────────────────────────────────────────────────────────── */}
-          {/* PROPER DATE-WISE FILTER CONTROLS SUITE                                   */}
-          {/* ──────────────────────────────────────────────────────────────────────── */}
-          <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-4.5 space-y-4">
-            
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-teal-600" />
-                <span className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                  Date-Wise Filter &amp; Search Ledger
-                </span>
-              </div>
-
-              {hasCollectorFilters && (
-                <button
-                  type="button"
-                  onClick={handleResetCollectorFilters}
-                  className="flex items-center gap-1.5 text-xs font-bold text-rose-500 hover:text-rose-600 transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset All Filters</span>
-                </button>
-              )}
-            </div>
-
-            {/* Date Presets Row */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-black text-slate-500 uppercase tracking-wider mr-1 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5" />
-                Date Range:
-              </span>
-              {[
-                { id: 'all', label: 'All Time' },
-                { id: 'today', label: 'Today' },
-                { id: 'yesterday', label: 'Yesterday' },
-                { id: 'week', label: 'Last 7 Days' },
-                { id: 'month', label: 'This Month' },
-                { id: 'custom', label: 'Custom Date Range' }
-              ].map(preset => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => setDatePreset(preset.id as any)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    datePreset === preset.id
-                      ? 'bg-teal-600 text-white shadow-xs'
-                      : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
-
-              {datePreset === 'custom' && (
-                <div className="flex items-center gap-2 ml-2 bg-white dark:bg-slate-800 px-3 py-1 rounded-xl border border-teal-300 dark:border-teal-700 shadow-xs">
-                  <span className="text-[11px] font-bold text-slate-400">From:</span>
-                  <input
-                    type="date"
-                    value={customStartDate}
-                    onChange={e => setCustomStartDate(e.target.value)}
-                    className="text-xs bg-transparent outline-none font-bold text-slate-800 dark:text-slate-100"
-                  />
-                  <span className="text-[11px] font-bold text-slate-400">To:</span>
-                  <input
-                    type="date"
-                    value={customEndDate}
-                    onChange={e => setCustomEndDate(e.target.value)}
-                    className="text-xs bg-transparent outline-none font-bold text-slate-800 dark:text-slate-100"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Search and Secondary Filters */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-              
-              <div className="relative sm:col-span-2">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-3.5 h-3.5" />
-                <input
-                  type="text"
-                  placeholder="Search student name, receipt no, fee category..."
-                  value={collectorSearch}
-                  onChange={e => setCollectorSearch(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none focus:border-teal-500 font-semibold bg-white dark:bg-slate-800 shadow-2xs"
-                />
-              </div>
-
-              <div>
-                <select
-                  value={collectorFeeFilter}
-                  onChange={e => setCollectorFeeFilter(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none focus:border-teal-500 font-semibold bg-white dark:bg-slate-800 shadow-2xs"
-                >
-                  <option value="All">All Fee Categories</option>
-                  {uniqueCollectorFeeTypes.map(f => (
-                    <option key={f} value={f}>{f}</option>
-                  ))}
-                </select>
-              </div>
-
-            </div>
-
-            {/* Status Tabs */}
-            <div className="flex items-center gap-2 pt-1">
-              <span className="text-xs font-bold text-slate-400 mr-1">Status:</span>
-              <button
-                type="button"
-                onClick={() => setCollectorStatusTab('ALL')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  collectorStatusTab === 'ALL'
-                    ? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                All Vouchers ({collectorTxs.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setCollectorStatusTab('PENDING')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  collectorStatusTab === 'PENDING'
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-800 text-amber-700 border border-amber-200 dark:border-amber-800'
-                }`}
-              >
-                In Hand / Pending ({collectorTxs.filter(t => t.status === 'Pending').length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setCollectorStatusTab('VERIFIED')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  collectorStatusTab === 'VERIFIED'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-800 text-emerald-700 border border-emerald-200 dark:border-emerald-800'
-                }`}
-              >
-                Verified &amp; Cleared ({collectorTxs.filter(t => t.status === 'Verified & Deposited').length})
-              </button>
-            </div>
-
-          </div>
-
-          {/* ──────────────────────────────────────────────────────────────────────── */}
-          {/* DATE-WISE COLLECTION LEDGER TABLE                                       */}
-          {/* ──────────────────────────────────────────────────────────────────────── */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700 font-semibold">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead className="bg-slate-50 dark:bg-slate-900/80 font-black text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
-                <tr>
-                  <th className="px-4 py-3.5 w-12 text-center">S.No.</th>
-                  <th className="px-4 py-3.5">Collection Date</th>
-                  <th className="px-4 py-3.5">Student Name</th>
-                  <th className="px-4 py-3.5">Receipt No</th>
-                  <th className="px-4 py-3.5">Fee Category</th>
-                  <th className="px-4 py-3.5 text-right">Cash Collected</th>
-                  <th className="px-4 py-3.5 text-center">Holding Status</th>
-                  <th className="px-4 py-3.5 text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-200">
-                {loadingCollector ? (
-                  <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-400">
-                      <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-teal-600" />
-                      <span>Loading collector transactions...</span>
-                    </td>
-                  </tr>
-                ) : filteredCollectorTxs.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-10 text-center text-slate-400 font-medium">
-                      No collection vouchers found for this collector in the selected date range.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredCollectorTxs.map((t, idx) => (
-                    <tr key={t.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
-                      <td className="px-4 py-3.5 text-center font-bold text-slate-400">{idx + 1}</td>
-                      <td className="px-4 py-3.5 font-mono text-slate-600 dark:text-slate-300">
-                        {t.collectionDate || 'Today'}
-                      </td>
-                      <td className="px-4 py-3.5 font-bold text-slate-800 dark:text-slate-100">
-                        {t.studentName}
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-teal-700 dark:text-teal-400 font-bold">
-                        {t.receiptNo}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-bold">
-                          {t.feeType}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-black text-slate-800 dark:text-slate-100 text-sm">
-                        ₹{Math.round(t.amount).toLocaleString('en-IN')}/-
-                      </td>
-                      <td className="px-4 py-3.5 text-center">
-                        {t.status === 'Pending' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200">
-                            <Clock className="w-3 h-3 text-amber-600" />
-                            <span>In Hand (Pending)</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200">
-                            <Check className="w-3 h-3 text-emerald-600" />
-                            <span>Verified</span>
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedVoucher(t)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 rounded-lg border border-teal-200 cursor-pointer"
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                          <span>Receipt</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-        </div>
-      )}
-
-      {/* ────────────────────────────────────────────────────────────────────────── */}
       {/* ALL CONFIGURED COLLECTORS MANAGEMENT TABLE                                 */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-xs space-y-6">
@@ -988,13 +693,9 @@ export default function OfflinePaymentSetupPage() {
                     <td className="px-4 py-4 text-center font-bold text-slate-400">{idx + 1}</td>
                     
                     <td className="px-4 py-4 font-bold text-slate-800 dark:text-slate-100">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedCollectorId(r.id)
-                          loadCollectorProfile(r.id)
-                        }}
-                        className="flex items-center gap-2 group hover:text-teal-600 transition-colors text-left cursor-pointer"
+                      <Link
+                        href={`/institute/payment-settings/receivers/${r.id}`}
+                        className="flex items-center gap-2 group hover:text-teal-600 transition-colors text-left"
                       >
                         <div className="w-7 h-7 rounded-full bg-teal-100 group-hover:bg-teal-200 text-teal-800 font-black flex items-center justify-center text-[10px] transition-colors">
                           {r.receiverName.split(' ').map(n => n[0]).join('').slice(0, 2)}
@@ -1003,7 +704,7 @@ export default function OfflinePaymentSetupPage() {
                           <span className="group-hover:underline font-bold">{r.receiverName}</span>
                           {r.staffId && <span className="text-[10px] text-slate-400 block font-mono font-normal">{r.staffId}</span>}
                         </div>
-                      </button>
+                      </Link>
                     </td>
 
                     <td className="px-4 py-4">
@@ -1039,18 +740,14 @@ export default function OfflinePaymentSetupPage() {
 
                     <td className="px-4 py-4 text-center">
                       <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedCollectorId(r.id)
-                            loadCollectorProfile(r.id)
-                          }}
-                          title="Inspect Profile & Cash Holding"
-                          className="px-2.5 py-1.5 rounded-lg text-teal-700 bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900 border border-teal-200 transition-colors flex items-center gap-1.5 text-xs font-bold cursor-pointer"
+                        <Link
+                          href={`/institute/payment-settings/receivers/${r.id}`}
+                          title="View Cashier Profile"
+                          className="px-3 py-1.5 rounded-lg text-teal-700 bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900 border border-teal-200 transition-colors flex items-center gap-1.5 text-xs font-bold"
                         >
-                          <User className="w-3.5 h-3.5" />
-                          <span>Inspect</span>
-                        </button>
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View Profile</span>
+                        </Link>
                         <button
                           type="button"
                           onClick={() => handleDelete(r.id, r.receiverName)}

@@ -5,7 +5,7 @@ import {
   Search, CheckCircle2, X, Landmark, Clock, Check, AlertCircle,
   ArrowUpRight, ShieldCheck, RefreshCw, User, Coins,
   Plus, ExternalLink, CreditCard, Smartphone, Info, Lock, Unlock,
-  Copy, Eye, Sparkles
+  Copy, Eye, Sparkles, QrCode
 } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -62,14 +62,38 @@ function MergedOnlinePaymentContent() {
   const [staffOptions, setStaffOptions] = useState<StaffOption[]>([])
   const [bankAccounts, setBankAccounts] = useState<BankAccountOption[]>([])
   const [activeVerifierId, setActiveVerifierId] = useState<string>('')
+  const [boxDateFilter, setBoxDateFilter] = useState<'All' | 'Today' | 'Yesterday' | '7d' | 'Month'>('All')
+  const [defaultCashVerifierId, setDefaultCashVerifierId] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('defaultCashVerifierId') || ''
+    }
+    return ''
+  })
 
   const [loading, setLoading] = useState(true)
 
   const [createVerifierModalOpen, setCreateVerifierModalOpen] = useState(false)
+  const [editingVerifierId, setEditingVerifierId] = useState<string | null>(null)
   const [newStaffId, setNewStaffId] = useState('')
   const [newVerifierName, setNewVerifierName] = useState('')
   const [newVerifierRole, setNewVerifierRole] = useState('Chief Auditor')
   const [newVerifierBankId, setNewVerifierBankId] = useState('')
+  const [newBankName, setNewBankName] = useState('')
+  const [newAccountNo, setNewAccountNo] = useState('')
+  const [newIfscCode, setNewIfscCode] = useState('')
+  const [newUpiId, setNewUpiId] = useState('')
+  const [newQrAttachment, setNewQrAttachment] = useState('')
+  const [verifierQrMap, setVerifierQrMap] = useState<Record<string, string>>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        return JSON.parse(localStorage.getItem('verifierQrMap') || '{}')
+      } catch {
+        return {}
+      }
+    }
+    return {}
+  })
+  const [previewQrUrl, setPreviewQrUrl] = useState<string | null>(null)
   const [savingVerifier, setSavingVerifier] = useState(false)
   const [bankAlreadyUsed, setBankAlreadyUsed] = useState(false)
 
@@ -174,11 +198,19 @@ function MergedOnlinePaymentContent() {
       showToast('Please select a staff member.', 'error')
       return
     }
-    if (newVerifierBankId && bankAlreadyUsed) {
+    const bankNameClean = newBankName.trim()
+    const accountNoClean = newAccountNo.trim()
+    if (!bankNameClean || !accountNoClean) {
+      showToast('Please enter Bank Name and Account Number.', 'error')
+      return
+    }
+    const isDuplicateBank = verifiers.some(
+      v => v.id !== editingVerifierId && v.assignedBankName.trim().toLowerCase() === bankNameClean.toLowerCase()
+    )
+    if (isDuplicateBank) {
       showToast('Bank already assigned to another verifier. Each bank has one dedicated verifier.', 'error')
       return
     }
-    const chosenBank = newVerifierBankId ? bankAccounts.find(b => b.id === newVerifierBankId) : null
     const chosenStaff = staffOptions.find(s => s.id === newStaffId)
     setSavingVerifier(true)
     try {
@@ -188,16 +220,29 @@ function MergedOnlinePaymentContent() {
         role: newVerifierRole || 'Authorized Verifier',
         email: chosenStaff?.email || '',
         contact: chosenStaff?.contact || '',
-        assignedBankName: chosenBank?.bankName || 'All Banks',
-        assignedAccountNo: chosenBank?.accountNo || 'N/A',
+        assignedBankName: bankNameClean,
+        assignedAccountNo: accountNoClean,
         status: 'Active'
       })
       if (res.success) {
-        showToast(`Verifier "${newVerifierName}" authorized for ${chosenBank?.bankName || 'Online Payments'}!`, 'success')
+        if (newQrAttachment) {
+          const updatedMap = { ...verifierQrMap, [bankNameClean]: newQrAttachment }
+          setVerifierQrMap(updatedMap)
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('verifierQrMap', JSON.stringify(updatedMap))
+          }
+        }
+        showToast(`Verifier "${newVerifierName}" authorized for ${bankNameClean}!`, 'success')
         setCreateVerifierModalOpen(false)
+        setEditingVerifierId(null)
         setNewStaffId('')
         setNewVerifierName('')
         setNewVerifierBankId('')
+        setNewBankName('')
+        setNewAccountNo('')
+        setNewIfscCode('')
+        setNewUpiId('')
+        setNewQrAttachment('')
         setBankAlreadyUsed(false)
         loadData()
       } else {
@@ -312,65 +357,6 @@ function MergedOnlinePaymentContent() {
         </div>
       </div>
 
-      {/* ── MERGED MODULE NAVIGATION TABS ── */}
-      <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-800 p-2 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs w-fit">
-        <button
-          type="button"
-          onClick={() => setMainTab('verifiers')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            mainTab === 'verifiers'
-              ? 'bg-teal-600 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-          }`}
-        >
-          <ShieldCheck className="w-4 h-4" />
-          <span>Bank Verifiers</span>
-          {pendingCount > 0 && (
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-              mainTab === 'verifiers' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'
-            }`}>
-              {pendingCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMainTab('online-manual')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            mainTab === 'online-manual'
-              ? 'bg-teal-600 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-          }`}
-        >
-          <Smartphone className="w-4 h-4" />
-          <span>Online Manual Setup</span>
-          <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
-            manualEnabled ? 'bg-emerald-500/20 text-emerald-600' : 'bg-slate-200 text-slate-500'
-          }`}>
-            {manualEnabled ? 'ON' : 'OFF'}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMainTab('gateway')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            mainTab === 'gateway'
-              ? 'bg-teal-600 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-          }`}
-        >
-          <CreditCard className="w-4 h-4" />
-          <span>Payment Gateway Setup</span>
-          <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
-            gatewayEnabled ? 'bg-emerald-500/20 text-emerald-600' : 'bg-slate-200 text-slate-500'
-          }`}>
-            {gatewayEnabled ? 'ON' : 'OFF'}
-          </span>
-        </button>
-      </div>
-
       {/* ════════════════════════════════════════════════════════════════ */}
       {/* TAB 1: BANK VERIFIERS & ONLINE QUEUE (NO CASH TRANSACTIONS)     */}
       {/* ════════════════════════════════════════════════════════════════ */}
@@ -378,31 +364,85 @@ function MergedOnlinePaymentContent() {
         <div className="flex flex-col gap-6">
 
           {/* STAT STRIP */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {[
-              { icon: <Coins className="w-4 h-4 text-teal-600" />, label: 'Total Amount', value: formatINR(totalOnlineVolume), sub: `${onlineQueue.length} total online`, bg: 'bg-teal-50 dark:bg-teal-950/30', border: 'border-teal-200 dark:border-teal-800' },
-              { icon: <Clock className="w-4 h-4 text-amber-600" />, label: 'Pending for Verification', value: formatINR(pendingTotal), sub: `${pendingCount} transactions`, bg: 'bg-amber-50 dark:bg-amber-950/30', border: 'border-amber-200 dark:border-amber-800' },
-              { icon: <CheckCircle2 className="w-4 h-4 text-emerald-600" />, label: 'Verified & Cleared', value: formatINR(verifiedTotal), sub: `${verifiedCount} transactions`, bg: 'bg-emerald-50 dark:bg-emerald-950/30', border: 'border-emerald-200 dark:border-emerald-800' },
-              { icon: <Landmark className="w-4 h-4 text-blue-600" />, label: 'Active Verifiers', value: String(verifiers.filter(v => v.status === 'Active').length), sub: `${assignedBankNames.size} banks (1:1)`, bg: 'bg-blue-50 dark:bg-blue-950/30', border: 'border-blue-200 dark:border-blue-800' }
-            ].map((s, i) => (
-              <div key={i} className={`${s.bg} border ${s.border} rounded-2xl p-4 flex items-center gap-3`}>
-                <div className="w-9 h-9 rounded-xl bg-white/60 dark:bg-white/10 flex items-center justify-center shrink-0">{s.icon}</div>
-                <div>
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">{s.label}</div>
-                  <div className="text-base font-black text-slate-800 dark:text-slate-100 leading-tight">{s.value}</div>
-                  <div className="text-[10px] text-slate-400">{s.sub}</div>
-                </div>
-              </div>
-            ))}
-          </div>
+          {(() => {
+            const now = new Date()
+            const todayStr = now.toISOString().split('T')[0]
+            const yest = new Date(now); yest.setDate(yest.getDate() - 1)
+            const yestStr = yest.toISOString().split('T')[0]
+            const weekAgo = new Date(now); weekAgo.setDate(weekAgo.getDate() - 7)
+            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
 
-          {/* VERIFIER ROSTER — MASTER CARDS */}
+            const boxQueue = onlineQueue.filter(q => {
+              if (boxDateFilter === 'All') return true
+              const dStr = (q.rawDate || '').split('T')[0]
+              if (boxDateFilter === 'Today') return dStr === todayStr
+              if (boxDateFilter === 'Yesterday') return dStr === yestStr
+              const d = new Date(q.rawDate || '')
+              if (Number.isNaN(d.getTime())) return false
+              if (boxDateFilter === '7d') return d >= weekAgo
+              if (boxDateFilter === 'Month') return d >= monthStart
+              return true
+            })
+
+            const bTotal = boxQueue.reduce((s, t) => s + t.amount, 0)
+            const bPendingList = boxQueue.filter(t => t.status === 'Pending')
+            const bPending = bPendingList.reduce((s, t) => s + t.amount, 0)
+            const bVerifiedList = boxQueue.filter(t => t.status === 'Verified & Deposited')
+            const bVerified = bVerifiedList.reduce((s, t) => s + t.amount, 0)
+
+            const dateSelect = (
+              <select
+                value={boxDateFilter}
+                onChange={e => setBoxDateFilter(e.target.value as any)}
+                className="text-[10px] font-bold bg-white/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-600 dark:text-slate-300 outline-none cursor-pointer"
+              >
+                <option value="All">All Time</option>
+                <option value="Today">Today</option>
+                <option value="Yesterday">Yesterday</option>
+                <option value="7d">Last 7 Days</option>
+                <option value="Month">This Month</option>
+              </select>
+            )
+
+            return (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {[
+                  { icon: <Coins className="w-4 h-4 text-teal-600" />, label: 'Total Amount', value: formatINR(bTotal), sub: `${boxQueue.length} total online`, bg: 'bg-teal-50 dark:bg-teal-950/30', border: 'border-teal-200 dark:border-teal-800', showFilter: true },
+                  { icon: <Clock className="w-4 h-4 text-amber-600" />, label: 'Pending for Verification', value: formatINR(bPending), sub: `${bPendingList.length} transactions`, bg: 'bg-amber-50 dark:bg-amber-950/30', border: 'border-amber-200 dark:border-amber-800', showFilter: true },
+                  { icon: <CheckCircle2 className="w-4 h-4 text-emerald-600" />, label: 'Verified & Cleared', value: formatINR(bVerified), sub: `${bVerifiedList.length} transactions`, bg: 'bg-emerald-50 dark:bg-emerald-950/30', border: 'border-emerald-200 dark:border-emerald-800', showFilter: true },
+                  { icon: <Landmark className="w-4 h-4 text-blue-600" />, label: 'Active Verifiers', value: String(verifiers.filter(v => v.status === 'Active').length), sub: `${assignedBankNames.size} banks (1:1)`, bg: 'bg-blue-50 dark:bg-blue-950/30', border: 'border-blue-200 dark:border-blue-800', showFilter: false }
+                ].map((s, i) => (
+                  <div key={i} className={`${s.bg} border ${s.border} rounded-2xl p-4 flex flex-col justify-between gap-2`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-xl bg-white/60 dark:bg-white/10 flex items-center justify-center shrink-0">{s.icon}</div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">{s.label}</div>
+                      </div>
+                      {s.showFilter && dateSelect}
+                    </div>
+                    <div>
+                      <div className="text-base font-black text-slate-800 dark:text-slate-100 leading-tight">{s.value}</div>
+                      <div className="text-[10px] text-slate-400">{s.sub}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          })()}
+
+          {/* VERIFIER ROSTER — TABLE VIEW */}
           <div className="space-y-3">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-black text-slate-700 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-teal-600" />Configured Bank Verifiers
               </span>
-              <span className="text-[10px] font-bold text-slate-400">1 bank → 1 verifier · Click card for full profile</span>
+              <div className="flex items-center gap-3">
+                <span className="text-[10px] font-bold text-slate-400">1 bank → 1 verifier · Click Open Profile for full details</span>
+                <button type="button" onClick={() => setCreateVerifierModalOpen(true)}
+                  className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold rounded-xl cursor-pointer flex items-center gap-1 shadow-sm">
+                  <Plus className="w-3.5 h-3.5" />Add Verifier
+                </button>
+              </div>
             </div>
 
             {verifiers.length === 0 ? (
@@ -416,119 +456,147 @@ function MergedOnlinePaymentContent() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {verifiers.map(v => {
-                  const vQueue = onlineQueue.filter(q => q.bankName === v.assignedBankName)
-                  const vPending = vQueue.filter(q => q.status === 'Pending').reduce((s, t) => s + t.amount, 0)
-                  const vVerified = vQueue.filter(q => q.status === 'Verified & Deposited').reduce((s, t) => s + t.amount, 0)
-                  const vPendingCount = vQueue.filter(q => q.status === 'Pending').length
+              <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                        <th className="py-3 px-4">S. No.</th>
+                        <th className="py-3 px-4">Verifier Name</th>
+                        <th className="py-3 px-4">Assigned Bank</th>
+                        <th className="py-3 px-4 text-center">QR Attachment</th>
+                        <th className="py-3 px-4">Supported Modes</th>
+                        <th className="py-3 px-4 text-right">Pending</th>
+                        <th className="py-3 px-4 text-right">Verified</th>
+                        <th className="py-3 px-4 text-center">Default to Receive Cash</th>
+                        <th className="py-3 px-4 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70 text-xs">
+                      {verifiers.map((v, idx) => {
+                        const vQueue = onlineQueue.filter(q => q.bankName === v.assignedBankName)
+                        const vPending = vQueue.filter(q => q.status === 'Pending').reduce((s, t) => s + t.amount, 0)
+                        const vVerified = vQueue.filter(q => q.status === 'Verified & Deposited').reduce((s, t) => s + t.amount, 0)
+                        const vPendingCount = vQueue.filter(q => q.status === 'Pending').length
+                        const effectiveDefaultId = defaultCashVerifierId || verifiers[0]?.id
+                        const isDefaultCash = effectiveDefaultId === v.id
 
-                  return (
-                    <Link key={v.id} href={`/institute/payment-settings/verifiers/${v.id}`}
-                      className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-teal-500 hover:shadow-lg transition-all group flex flex-col justify-between gap-4">
-
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-black text-sm flex items-center justify-center">
-                            {v.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
-                          </div>
-                          <div>
-                            <h4 className="text-sm font-black text-slate-800 dark:text-slate-100 group-hover:text-teal-600 transition-colors">{v.name}</h4>
-                            <span className="text-[10px] text-slate-400">{v.role}</span>
-                          </div>
-                        </div>
-                        <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${v.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
-                          {v.status}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap gap-1.5">
-                        <span className="flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-md border bg-blue-50 text-blue-700 border-blue-100">
-                          <Smartphone className="w-2.5 h-2.5" />Online Manual / UPI
-                        </span>
-                        <span className="flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-md border bg-purple-50 text-purple-700 border-purple-100">
-                          <CreditCard className="w-2.5 h-2.5" />Payment Gateway
-                        </span>
-                      </div>
-
-                      <div className="bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-slate-100 dark:border-slate-700 text-[11px] space-y-1">
-                        <div className="flex items-center gap-1 text-blue-600 font-bold">
-                          <Landmark className="w-3.5 h-3.5" /><span>{v.assignedBankName}</span>
-                        </div>
-                        <div className="text-slate-500 text-[10px] font-mono">A/C: {v.assignedAccountNo}</div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-800 rounded-xl p-2.5 text-center">
-                          <div className="text-[9px] text-amber-600 font-bold uppercase tracking-wide">Pending</div>
-                          <div className="text-sm font-black text-amber-700">{formatINR(vPending)}</div>
-                          <div className="text-[9px] text-amber-500">{vPendingCount} items</div>
-                        </div>
-                        <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-800 rounded-xl p-2.5 text-center">
-                          <div className="text-[9px] text-emerald-600 font-bold uppercase tracking-wide">Verified</div>
-                          <div className="text-sm font-black text-emerald-700">{formatINR(vVerified)}</div>
-                          <div className="text-[9px] text-emerald-500">cleared</div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between text-[10px] text-slate-400 border-t border-slate-100 dark:border-slate-700 pt-2">
-                        <span>Total: {formatINR(vPending + vVerified)}</span>
-                        <span className="text-teal-600 font-bold flex items-center gap-0.5 group-hover:underline">
-                          Open Profile <ArrowUpRight className="w-3 h-3" />
-                        </span>
-                      </div>
-                    </Link>
-                  )
-                })}
-
-                <button type="button" onClick={() => setCreateVerifierModalOpen(true)}
-                  className="bg-white dark:bg-slate-800 p-4 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-teal-400 hover:bg-teal-50/30 dark:hover:bg-teal-950/20 transition-all flex flex-col items-center justify-center gap-2 min-h-40 cursor-pointer group">
-                  <Plus className="w-6 h-6 text-slate-300 group-hover:text-teal-500 transition-colors" />
-                  <span className="text-xs font-bold text-slate-400 group-hover:text-teal-600 transition-colors">Add Verifier</span>
-                </button>
+                        return (
+                          <tr key={v.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-700/30 transition-colors">
+                            <td className="py-3.5 px-4 font-bold text-slate-400">{idx + 1}</td>
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-black text-xs flex items-center justify-center shrink-0">
+                                  {v.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                                </div>
+                                <div>
+                                  <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                    {v.name}
+                                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${v.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
+                                      {v.status}
+                                    </span>
+                                  </div>
+                                  <div className="text-[10px] text-slate-400">{v.role}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-center gap-1 text-blue-600 font-bold text-[11px]">
+                                <Landmark className="w-3.5 h-3.5 shrink-0" /><span>{v.assignedBankName}</span>
+                              </div>
+                              <div className="text-slate-400 text-[10px] font-mono">A/C: {v.assignedAccountNo}</div>
+                            </td>
+                            <td className="py-3.5 px-4 text-center">
+                              {verifierQrMap[v.assignedBankName] ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewQrUrl(verifierQrMap[v.assignedBankName])}
+                                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 transition-colors cursor-pointer"
+                                  title="Click to view QR"
+                                >
+                                  <img
+                                    src={verifierQrMap[v.assignedBankName]}
+                                    alt={`${v.assignedBankName} QR`}
+                                    className="w-6 h-6 rounded object-cover"
+                                  />
+                                  <span className="text-[10px] font-bold text-teal-700">View QR</span>
+                                </button>
+                              ) : (
+                                <span className="text-[10px] font-semibold text-slate-400">No QR</span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <div className="flex flex-wrap gap-1">
+                                <span className="flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-md border bg-blue-50 text-blue-700 border-blue-100">
+                                  <Smartphone className="w-2.5 h-2.5" />Online Manual / UPI
+                                </span>
+                                <span className="flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-md border bg-purple-50 text-purple-700 border-purple-100">
+                                  <CreditCard className="w-2.5 h-2.5" />Payment Gateway
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              <div className="font-black text-amber-700">{formatINR(vPending)}</div>
+                              <div className="text-[10px] text-amber-500">{vPendingCount} items</div>
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              <div className="font-black text-emerald-700">{formatINR(vVerified)}</div>
+                              <div className="text-[10px] text-emerald-500">cleared</div>
+                            </td>
+                            <td className="py-3.5 px-4 text-center">
+                              {isDefaultCash ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  <CheckCircle2 className="w-3 h-3" />Default
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDefaultCashVerifierId(v.id)
+                                    if (typeof window !== 'undefined') {
+                                      localStorage.setItem('defaultCashVerifierId', v.id)
+                                    }
+                                  }}
+                                  className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 hover:bg-teal-50 text-slate-600 hover:text-teal-700 border border-slate-200 hover:border-teal-200 transition-colors cursor-pointer"
+                                >
+                                  Set Default
+                                </button>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              <div className="inline-flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingVerifierId(v.id)
+                                    setNewStaffId(v.employeeId || v.id)
+                                    setNewVerifierName(v.name)
+                                    setNewVerifierRole(v.role)
+                                    setNewBankName(v.assignedBankName)
+                                    setNewAccountNo(v.assignedAccountNo)
+                                    setNewQrAttachment(verifierQrMap[v.assignedBankName] || '')
+                                    setBankAlreadyUsed(false)
+                                    setCreateVerifierModalOpen(true)
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition-colors cursor-pointer"
+                                >
+                                  Edit
+                                </button>
+                                <Link href={`/institute/payment-settings/verifiers/${v.id}`}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 text-[11px] font-bold transition-colors">
+                                  Open Profile <ArrowUpRight className="w-3 h-3" />
+                                </Link>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
-
-          {/* ACTIVE VERIFIER SESSION BANNER */}
-          {verifiers.length > 0 && (
-            <div className="bg-linear-to-r from-blue-900 via-indigo-900 to-slate-900 text-white rounded-3xl p-5 shadow-lg border border-blue-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-teal-500 text-slate-900 font-black flex items-center justify-center shrink-0 shadow-md">
-                  <ShieldCheck className="w-7 h-7" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-teal-300">Active Verifier Session</span>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-white/20 text-white">Online Manual · Gateway</span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5 mt-1.5">
-                    <select value={activeVerifierId} onChange={e => setActiveVerifierId(e.target.value)}
-                      className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-xs outline-none cursor-pointer">
-                      {verifiers.map(v => (
-                        <option key={v.id} value={v.id} className="text-slate-900 bg-white">
-                          {v.name} ({v.role})
-                        </option>
-                      ))}
-                    </select>
-                    {activeVerifier && (
-                      <span className="text-xs font-semibold text-teal-200 flex items-center gap-1">
-                        <Landmark className="w-3.5 h-3.5 text-teal-400" /><strong>{activeVerifier.assignedBankName}</strong>
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-              {activeVerifier && (
-                <Link href={`/institute/payment-settings/verifiers/${activeVerifier.id}`}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-teal-500 hover:bg-teal-400 text-slate-900 rounded-xl text-xs font-bold transition-all shadow-md self-end lg:self-auto shrink-0">
-                  <User className="w-3.5 h-3.5" />
-                  <span>Open {activeVerifier.name}&apos;s Profile</span>
-                  <ExternalLink className="w-3.5 h-3.5 ml-0.5" />
-                </Link>
-              )}
-            </div>
-          )}
 
         </div>
       )}
@@ -910,40 +978,107 @@ function MergedOnlinePaymentContent() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-slate-700 dark:text-slate-200 font-bold flex items-center gap-1.5">
-                    <Landmark className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Assigned Bank Account (1:1 Exclusive) *</span>
-                  </label>
-                  <Link href="/institute/payment-settings/banks" className="text-[10px] text-teal-600 hover:underline font-bold">
-                    + Add/Manage Banks
-                  </Link>
+              <div className="space-y-3 bg-slate-50 dark:bg-slate-900/50 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <label className="text-slate-700 dark:text-slate-200 font-bold flex items-center gap-1.5">
+                  <Landmark className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Bank Account &amp; QR Details (1:1 Exclusive) *</span>
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] text-slate-600 dark:text-slate-300 font-bold">Bank Name *</label>
+                    <input
+                      type="text"
+                      value={newBankName}
+                      onChange={e => {
+                        const val = e.target.value
+                        setNewBankName(val)
+                        setBankAlreadyUsed(
+                          val.trim().length > 0 &&
+                          verifiers.some(v => v.assignedBankName.trim().toLowerCase() === val.trim().toLowerCase())
+                        )
+                      }}
+                      placeholder="e.g. HDFC Bank Ltd"
+                      className={`w-full px-3.5 py-2 border rounded-xl font-semibold outline-none bg-white dark:bg-slate-900 ${bankAlreadyUsed ? 'border-rose-400 text-rose-600' : 'focus:border-teal-500'}`}
+                      required
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] text-slate-600 dark:text-slate-300 font-bold">Account Number *</label>
+                    <input
+                      type="text"
+                      value={newAccountNo}
+                      onChange={e => setNewAccountNo(e.target.value)}
+                      placeholder="e.g. 50100492817263"
+                      className="w-full px-3.5 py-2 border rounded-xl font-semibold outline-none focus:border-teal-500 bg-white dark:bg-slate-900 font-mono"
+                      required
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] text-slate-600 dark:text-slate-300 font-bold">IFSC Code</label>
+                    <input
+                      type="text"
+                      value={newIfscCode}
+                      onChange={e => setNewIfscCode(e.target.value.toUpperCase())}
+                      placeholder="e.g. HDFC0001824"
+                      className="w-full px-3.5 py-2 border rounded-xl font-semibold outline-none focus:border-teal-500 bg-white dark:bg-slate-900 font-mono uppercase"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] text-slate-600 dark:text-slate-300 font-bold">UPI ID</label>
+                    <input
+                      type="text"
+                      value={newUpiId}
+                      onChange={e => setNewUpiId(e.target.value)}
+                      placeholder="e.g. institute@okhdfcbank"
+                      className="w-full px-3.5 py-2 border rounded-xl font-semibold outline-none focus:border-teal-500 bg-white dark:bg-slate-900"
+                    />
+                  </div>
                 </div>
-                <select value={newVerifierBankId} onChange={e => handleBankSelect(e.target.value)}
-                  className={`w-full px-4 py-2.5 border rounded-xl font-bold outline-none bg-white dark:bg-slate-900 text-xs ${bankAlreadyUsed ? 'border-rose-400 text-rose-600' : 'focus:border-teal-500 text-blue-600'}`}
-                  required>
-                  <option value="">-- Select Bank Account --</option>
-                  {bankAccounts.map(b => {
-                    const taken = verifiers.some(v => v.assignedBankName === b.bankName)
-                    return (
-                      <option key={b.id} value={b.id} style={{ color: taken ? '#dc2626' : undefined }}>
-                        {b.bankName} · A/C: {b.accountNo}{taken ? ' ⚠ Already assigned' : ''}
-                      </option>
-                    )
-                  })}
-                </select>
-                {bankAlreadyUsed ? (
+
+                <div className="flex flex-col gap-1.5 pt-1">
+                  <label className="text-[11px] text-slate-600 dark:text-slate-300 font-bold flex items-center gap-1.5">
+                    <QrCode className="w-3.5 h-3.5 text-teal-600" />
+                    <span>QR Code Attachment</span>
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={e => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+                        const reader = new FileReader()
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setNewQrAttachment(reader.result)
+                          }
+                        }
+                        reader.readAsDataURL(file)
+                      }}
+                      className="block w-full text-[11px] text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 cursor-pointer"
+                    />
+                    {newQrAttachment && (
+                      <div className="relative shrink-0">
+                        <img src={newQrAttachment} alt="QR Preview" className="w-10 h-10 rounded-lg object-cover border border-slate-200" />
+                        <button
+                          type="button"
+                          onClick={() => setNewQrAttachment('')}
+                          className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] flex items-center justify-center cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {bankAlreadyUsed && (
                   <div className="flex items-center gap-1.5 text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
                     <Lock className="w-3.5 h-3.5 shrink-0" />
                     <p className="text-[10.5px] font-bold">Bank already has a verifier. Each bank supports only one dedicated verifier.</p>
                   </div>
-                ) : newVerifierBankId ? (
-                  <div className="flex items-center gap-1.5 text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
-                    <Unlock className="w-3.5 h-3.5 shrink-0" />
-                    <p className="text-[10.5px] font-normal">Available — exclusive authority over this bank account.</p>
-                  </div>
-                ) : null}
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700">
