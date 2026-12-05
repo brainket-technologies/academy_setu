@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { createStudent, updateStudent } from '@/app/institute/students/actions'
-import { X, Check, Paperclip, Plus, Camera, Percent, Search, Eye, Edit2 } from 'lucide-react'
+import { X, Check, Paperclip, Plus, Camera, Percent, Search, Eye, Edit2, Users, UserPlus, Phone } from 'lucide-react'
 import { toast } from 'sonner'
 import { 
   PersonalDetailsCard, PreviousSchoolCard, MedicalDetailsCard, TCDetailsCard, EducationTableCard,
@@ -755,37 +755,39 @@ function Step2({ formData, updateForm, onNext, onBack, onCancel, onSaveDraft }: 
 function Step3({ formData, masters, updateForm, onNext, onBack, onCancel }: any) {
   const [parentList, setParentList] = useState<any[]>([])
 
-  // Searchable parent picker state
+  // Popup modal state
+  const [parentModalOpen, setParentModalOpen] = useState(false)
+  const [modalMode, setModalMode] = useState<'SEARCH' | 'ADD_NEW'>('SEARCH')
   const [parentSearch, setParentSearch] = useState('')
-  const [pickerOpen, setPickerOpen] = useState(false)
-  const [selectedParent, setSelectedParent] = useState<any>(null)
-  // 'father' | 'mother' | '' — which role this parent is filling
-  const [assignRole, setAssignRole] = useState<'father' | 'mother' | ''>('')
-  // 'choose_role' step shown after picking a parent
-  const [rolePrompt, setRolePrompt] = useState(false)
-  const pickerRef = useRef<HTMLDivElement>(null)
 
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
-        setPickerOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
+  // Multi-select state inside popup: array of { parent, role }
+  const [draftSelections, setDraftSelections] = useState<{ key: string; parent: any; role: 'Father' | 'Mother' | 'Guardian' }[]>([])
+
+  // Inline Edit existing selected role fields
+  const [editingRole, setEditingRole] = useState<'father' | 'mother' | null>(null)
+
+  // Add New Parent inline form inside popup
+  const [newParentRole, setNewParentRole] = useState<'Father' | 'Mother' | 'Guardian'>('Father')
+  const [newParentName, setNewParentName] = useState('')
+  const [newParentContact, setNewParentContact] = useState('')
+  const [newParentOccupation, setNewParentOccupation] = useState('')
+  const [newParentIncome, setNewParentIncome] = useState('')
+  const [newParentIncomeCert, setNewParentIncomeCert] = useState('')
+  const [newParentPhoto, setNewParentPhoto] = useState('')
+  const [newParentAddress, setNewParentAddress] = useState('')
 
   // Build parent list from localStorage + masters
-  useEffect(() => {
+  const loadParentsFromStorage = useCallback(() => {
     let rawParents: any[] = []
-    const savedInstParents = localStorage.getItem('school_institute_parents')
-    const savedParents = localStorage.getItem('school_parents')
-    if (savedInstParents) {
-      try { const p1 = JSON.parse(savedInstParents); if (Array.isArray(p1)) rawParents.push(...p1) } catch (e) {}
-    }
-    if (savedParents) {
-      try { const p2 = JSON.parse(savedParents); if (Array.isArray(p2)) rawParents.push(...p2) } catch (e) {}
+    if (typeof window !== 'undefined') {
+      const savedInstParents = localStorage.getItem('school_institute_parents')
+      const savedParents = localStorage.getItem('school_parents')
+      if (savedInstParents) {
+        try { const p1 = JSON.parse(savedInstParents); if (Array.isArray(p1)) rawParents.push(...p1) } catch (e) {}
+      }
+      if (savedParents) {
+        try { const p2 = JSON.parse(savedParents); if (Array.isArray(p2)) rawParents.push(...p2) } catch (e) {}
+      }
     }
     if (masters.parents && Array.isArray(masters.parents)) rawParents.push(...masters.parents)
 
@@ -799,39 +801,58 @@ function Step3({ formData, masters, updateForm, onNext, onBack, onCancel }: any)
     setParentList(Array.from(parentMap.values()))
   }, [masters.parents])
 
-  // Helper: readable display name + contact for a parent record
+  useEffect(() => {
+    loadParentsFromStorage()
+  }, [loadParentsFromStorage])
+
+  // Helper: readable display name + contact + allowed roles based on gender
   const getParentDisplay = (p: any) => {
     const rawName = p.name || (p.firstName ? `${p.firstName} ${p.lastName || ''}`.trim() : '')
     const pType = p.parentType || (p.gender === 'Female' ? 'Mother' : p.gender === 'Male' ? 'Father' : 'Parent')
-    const isMother = pType.toLowerCase() === 'mother'
+    const genderNorm = String(p.gender || '').toLowerCase()
+    const isFemale = genderNorm === 'female' || pType.toLowerCase() === 'mother'
+    const isMale = genderNorm === 'male' || pType.toLowerCase() === 'father'
+    const isMother = isFemale
+    const allowedRoles: ('Father' | 'Mother' | 'Guardian')[] = isFemale
+      ? ['Mother', 'Guardian']
+      : isMale
+        ? ['Father', 'Guardian']
+        : ['Father', 'Mother', 'Guardian']
     const displayName = (isMother ? (p.motherName || rawName) : (p.fatherName || rawName)) || rawName || `Parent #${p.id}`
     const contact = p.contact || p.mobileNo || p.fatherContact || p.motherContact || ''
-    return { displayName, pType, contact, rawName, isMother }
+    const occupation = p.occupation || p.employmentType || p.fatherOccupation || p.motherOccupation || ''
+    const income = p.annualIncome || p.income || p.fatherIncome || p.motherIncome || ''
+    const key = String(p.id || contact || displayName)
+    return { key, displayName, pType, contact, occupation, income, rawName, isMother, allowedRoles }
   }
 
   // Filtered list based on search
   const filteredParents = parentList.filter((p: any) => {
     if (!parentSearch.trim()) return true
-    const { displayName, contact } = getParentDisplay(p)
+    const { displayName, contact, occupation } = getParentDisplay(p)
     const q = parentSearch.toLowerCase()
-    return displayName.toLowerCase().includes(q) || contact.includes(q)
+    return (
+      displayName.toLowerCase().includes(q) ||
+      contact.toLowerCase().includes(q) ||
+      occupation.toLowerCase().includes(q)
+    )
   })
 
-  // Apply a parent to a specific role (father / mother) and fill form
-  const applyParent = useCallback((found: any, role: 'father' | 'mother') => {
+  // Apply a parent to father / mother formData
+  const applyParentToForm = useCallback((found: any, role: 'Father' | 'Mother' | 'Guardian') => {
     const rawName = found.name || (found.firstName ? `${found.firstName} ${found.lastName || ''}`.trim() : '')
     const contact = found.contact || found.mobileNo || found.fatherContact || found.motherContact || ''
     const occupation = found.occupation || found.employmentType || found.fatherOccupation || found.motherOccupation || ''
     const income = found.annualIncome || found.income || found.fatherIncome || found.motherIncome || ''
 
-    if (role === 'father') {
+    if (role === 'Father') {
       updateForm('fatherName', found.fatherName || rawName)
       updateForm('fatherContact', found.fatherContact || contact)
       updateForm('fatherOccupation', found.fatherOccupation || occupation)
       updateForm('fatherIncome', found.fatherIncome || income)
       if (found.fatherIncomeCert) updateForm('fatherIncomeCert', found.fatherIncomeCert)
       if (found.fatherPhoto) updateForm('fatherPhoto', found.fatherPhoto)
-    } else {
+    } else if (role === 'Mother') {
       updateForm('motherName', found.motherName || rawName)
       updateForm('motherContact', found.motherContact || contact)
       updateForm('motherOccupation', found.motherOccupation || occupation)
@@ -840,33 +861,139 @@ function Step3({ formData, masters, updateForm, onNext, onBack, onCancel }: any)
       if (found.motherPhoto) updateForm('motherPhoto', found.motherPhoto)
     }
 
-    if (found.address) updateForm('address', found.address)
-    if (found.state || found.stateName) updateForm('state', found.state || found.stateName)
-    if (found.district) updateForm('district', found.district)
-    if (found.pincode) updateForm('pincode', found.pincode)
-  }, [updateForm])
+    if (found.address && !formData.address) updateForm('address', found.address)
+    if ((found.state || found.stateName) && !formData.state) updateForm('state', found.state || found.stateName)
+    if (found.district && !formData.district) updateForm('district', found.district)
+    if (found.pincode && !formData.pincode) updateForm('pincode', found.pincode)
+  }, [updateForm, formData.address, formData.state, formData.district, formData.pincode])
 
-  // When user picks a parent from the dropdown
-  const handlePickParent = (p: any) => {
-    setSelectedParent(p)
-    setPickerOpen(false)
+  // Open popup and pre-populate draft selections if already attached
+  const handleOpenParentModal = () => {
+    setModalMode('SEARCH')
     setParentSearch('')
-    const { isMother } = getParentDisplay(p)
-    // Show role-choice prompt
-    setRolePrompt(true)
-    setAssignRole(isMother ? 'mother' : 'father')
+    setDraftSelections([])
+    setParentModalOpen(true)
   }
 
-  // Confirm role assignment
-  const handleConfirmRole = (role: 'father' | 'mother') => {
-    if (selectedParent) {
-      setAssignRole(role)
-      applyParent(selectedParent, role)
+  // Toggle a parent in multi-select list
+  const handleToggleDraftParent = (p: any) => {
+    const { key, isMother, pType } = getParentDisplay(p)
+    const exists = draftSelections.some(s => s.key === key)
+    if (exists) {
+      setDraftSelections(prev => prev.filter(s => s.key !== key))
+    } else {
+      const defaultRole: 'Father' | 'Mother' | 'Guardian' =
+        pType.toLowerCase() === 'guardian' ? 'Guardian' : isMother ? 'Mother' : 'Father'
+      setDraftSelections(prev => [...prev, { key, parent: p, role: defaultRole }])
     }
-    setRolePrompt(false)
   }
 
-  // Clear a specific role
+  const handleChangeDraftRole = (key: string, role: 'Father' | 'Mother' | 'Guardian') => {
+    setDraftSelections(prev => prev.map(s => s.key === key ? { ...s, role } : s))
+  }
+
+  // Confirm multi-selected parents into Step 3
+  const handleConfirmSelectedParents = () => {
+    if (draftSelections.length === 0) {
+      toast.error('Please select at least one parent.')
+      return
+    }
+
+    const currentExtra: any[] = Array.isArray(formData.selectedParents) ? [...formData.selectedParents] : []
+
+    draftSelections.forEach(({ parent, role }) => {
+      const { key, displayName, contact, occupation, income } = getParentDisplay(parent)
+      if (role === 'Father' || role === 'Mother') {
+        applyParentToForm(parent, role)
+      }
+      if (!currentExtra.some(e => e.key === key && e.role === role)) {
+        currentExtra.push({
+          key,
+          role,
+          name: displayName,
+          contact,
+          occupation,
+          income,
+          photo: parent.fatherPhoto || parent.motherPhoto || parent.photo || ''
+        })
+      }
+    })
+
+    updateForm('selectedParents', currentExtra)
+    setParentModalOpen(false)
+    toast.success(`${draftSelections.length} parent${draftSelections.length > 1 ? 's' : ''} added!`)
+  }
+
+  // Save & select a brand new parent created inside popup
+  const handleCreateNewParent = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newParentName.trim() || !newParentContact.trim()) {
+      toast.error('Please enter Parent Name and Contact Number.')
+      return
+    }
+
+    const newRecord: any = {
+      id: `PAR-${Date.now()}`,
+      name: newParentName.trim(),
+      parentType: newParentRole,
+      gender: newParentRole === 'Mother' ? 'Female' : 'Male',
+      contact: newParentContact.trim(),
+      mobileNo: newParentContact.trim(),
+      occupation: newParentOccupation.trim(),
+      annualIncome: newParentIncome.trim(),
+      address: newParentAddress.trim(),
+      ...(newParentRole === 'Father' ? {
+        fatherName: newParentName.trim(),
+        fatherContact: newParentContact.trim(),
+        fatherOccupation: newParentOccupation.trim(),
+        fatherIncome: newParentIncome.trim(),
+        fatherIncomeCert: newParentIncomeCert.trim(),
+        fatherPhoto: newParentPhoto
+      } : newParentRole === 'Mother' ? {
+        motherName: newParentName.trim(),
+        motherContact: newParentContact.trim(),
+        motherOccupation: newParentOccupation.trim(),
+        motherIncome: newParentIncome.trim(),
+        motherIncomeCert: newParentIncomeCert.trim(),
+        motherPhoto: newParentPhoto
+      } : {
+        photo: newParentPhoto
+      }),
+      createdAt: new Date().toISOString()
+    }
+
+    // Persist in localStorage so it appears in search & Parents module
+    if (typeof window !== 'undefined') {
+      try {
+        const existing = JSON.parse(localStorage.getItem('school_institute_parents') || '[]')
+        const updated = [newRecord, ...(Array.isArray(existing) ? existing : [])]
+        localStorage.setItem('school_institute_parents', JSON.stringify(updated))
+      } catch (err) {
+        console.error('Failed saving new parent to localStorage:', err)
+      }
+    }
+
+    loadParentsFromStorage()
+
+    // Auto-select this newly created parent in the popup
+    setDraftSelections(prev => [
+      ...prev,
+      { key: String(newRecord.id), parent: newRecord, role: newParentRole }
+    ])
+
+    // Reset new parent form and switch back to list so user can select more or confirm
+    setNewParentName('')
+    setNewParentContact('')
+    setNewParentOccupation('')
+    setNewParentIncome('')
+    setNewParentIncomeCert('')
+    setNewParentPhoto('')
+    setNewParentAddress('')
+    setModalMode('SEARCH')
+    toast.success(`Parent "${newRecord.name}" created & selected!`)
+  }
+
+  // Clear a specific role or extra parent
   const handleClearRole = (role: 'father' | 'mother') => {
     if (role === 'father') {
       updateForm('fatherName', '')
@@ -883,163 +1010,491 @@ function Step3({ formData, masters, updateForm, onNext, onBack, onCancel }: any)
       updateForm('motherIncomeCert', '')
       updateForm('motherPhoto', '')
     }
-    if (assignRole === role) {
-      setSelectedParent(null)
-      setAssignRole('')
+    if (Array.isArray(formData.selectedParents)) {
+      updateForm(
+        'selectedParents',
+        formData.selectedParents.filter((p: any) => p.role.toLowerCase() !== role)
+      )
+    }
+    if (editingRole === role) setEditingRole(null)
+  }
+
+  const handleRemoveExtraParent = (key: string) => {
+    if (Array.isArray(formData.selectedParents)) {
+      updateForm('selectedParents', formData.selectedParents.filter((p: any) => p.key !== key))
     }
   }
 
+  const extraGuardians = Array.isArray(formData.selectedParents)
+    ? formData.selectedParents.filter((p: any) => p.role === 'Guardian')
+    : []
+
+  const hasAnyParent = Boolean(formData.fatherName || formData.motherName || extraGuardians.length > 0)
+
   return (
     <div className="flex flex-col gap-8 animate-in fade-in duration-300">
-      
+
       <div>
-        {/* Parent Search Picker */}
-        <div className="flex items-center gap-4 mb-6">
-           <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">Parents Details</h3>
-           <div className="h-[1px] w-full bg-slate-200 dark:bg-slate-700" />
+        {/* Header with Add Parent button */}
+        <div className="flex items-center justify-between gap-4 mb-5">
+          <div className="flex items-center gap-4 flex-1">
+            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">Parents Details</h3>
+            <div className="h-[1px] w-full bg-slate-200 dark:bg-slate-700" />
+          </div>
 
-           {/* Searchable parent picker */}
-           <div className="flex items-center gap-2 shrink-0" ref={pickerRef}>
-             <div className="relative">
-               {/* Trigger button */}
-               <button
-                 type="button"
-                 onClick={() => { setPickerOpen(prev => !prev); setParentSearch('') }}
-                 className="flex items-center gap-2 px-3 py-1.5 border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-700 rounded-lg text-xs font-bold transition-all shrink-0 cursor-pointer"
-               >
-                 <Search className="w-3.5 h-3.5" />
-                 <span>Search & Select Parent</span>
-               </button>
-
-               {/* Dropdown */}
-               {pickerOpen && (
-                 <div className="absolute right-0 top-full mt-1.5 w-80 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden">
-                   {/* Search input */}
-                   <div className="p-2 border-b border-slate-100">
-                     <div className="relative">
-                       <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-slate-400" />
-                       <input
-                         autoFocus
-                         type="text"
-                         value={parentSearch}
-                         onChange={e => setParentSearch(e.target.value)}
-                         placeholder="Search by name or mobile..."
-                         className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg outline-none focus:border-teal-400 bg-slate-50"
-                       />
-                     </div>
-                   </div>
-
-                   {/* Parent list */}
-                   <div className="max-h-52 overflow-y-auto">
-                     {filteredParents.length === 0 ? (
-                       <div className="px-4 py-6 text-center">
-                         <p className="text-xs text-slate-400 font-medium">
-                           {parentSearch ? 'No parents match your search' : 'No parents registered yet'}
-                         </p>
-                       </div>
-                     ) : (
-                       filteredParents.map((p: any, idx: number) => {
-                         const { displayName, pType, contact } = getParentDisplay(p)
-                         const isFather = pType.toLowerCase() === 'father'
-                         return (
-                           <button
-                             key={idx}
-                             type="button"
-                             onClick={() => handlePickParent(p)}
-                             className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-teal-50 transition-colors text-left"
-                           >
-                             {/* Avatar initial */}
-                             <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${isFather ? 'bg-blue-100 text-blue-700' : 'bg-pink-100 text-pink-700'}`}>
-                               {displayName.charAt(0).toUpperCase()}
-                             </div>
-                             <div className="flex-1 min-w-0">
-                               <p className="text-xs font-bold text-slate-800 truncate">{displayName}</p>
-                               <p className="text-[10px] text-slate-400 truncate">
-                                 <span className={`font-semibold mr-1 ${isFather ? 'text-blue-600' : 'text-pink-600'}`}>{pType}</span>
-                                 {contact && `· ${contact}`}
-                               </p>
-                             </div>
-                           </button>
-                         )
-                       })
-                     )}
-                   </div>
-                 </div>
-               )}
-             </div>
-
-             {/* Role choice prompt (mini inline modal) */}
-             {rolePrompt && selectedParent && (
-               <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 text-xs font-bold text-amber-800 animate-in fade-in duration-200">
-                 <span className="whitespace-nowrap">Add as:</span>
-                 <button
-                   type="button"
-                   onClick={() => handleConfirmRole('father')}
-                   className="px-2.5 py-1 bg-blue-600 text-white rounded-lg text-[11px] font-bold hover:bg-blue-700 transition-colors cursor-pointer"
-                 >
-                   Father
-                 </button>
-                 <button
-                   type="button"
-                   onClick={() => handleConfirmRole('mother')}
-                   className="px-2.5 py-1 bg-pink-600 text-white rounded-lg text-[11px] font-bold hover:bg-pink-700 transition-colors cursor-pointer"
-                 >
-                   Mother
-                 </button>
-                 <button
-                   type="button"
-                   onClick={() => { setRolePrompt(false); setSelectedParent(null) }}
-                   className="ml-1 text-slate-400 hover:text-slate-600"
-                 >
-                   <X className="w-3.5 h-3.5" />
-                 </button>
-               </div>
-             )}
-
-             {/* Applied parent chips */}
-             {formData.fatherName && !rolePrompt && (
-               <div className="flex items-center gap-1 bg-blue-50 border border-blue-200 rounded-lg px-2 py-1 text-[11px] font-bold text-blue-700">
-                 <span className="max-w-[110px] truncate">👨 {formData.fatherName}</span>
-                 <button type="button" onClick={() => handleClearRole('father')} className="text-blue-400 hover:text-blue-700 cursor-pointer">
-                   <X className="w-3 h-3" />
-                 </button>
-               </div>
-             )}
-             {formData.motherName && !rolePrompt && (
-               <div className="flex items-center gap-1 bg-pink-50 border border-pink-200 rounded-lg px-2 py-1 text-[11px] font-bold text-pink-700">
-                 <span className="max-w-[110px] truncate">👩 {formData.motherName}</span>
-                 <button type="button" onClick={() => handleClearRole('mother')} className="text-pink-400 hover:text-pink-700 cursor-pointer">
-                   <X className="w-3 h-3" />
-                 </button>
-               </div>
-             )}
-           </div>
+          <button
+            type="button"
+            onClick={handleOpenParentModal}
+            className="flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm shrink-0 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{hasAnyParent ? 'Add / Select More Parents' : 'Add Parent'}</span>
+          </button>
         </div>
+
+        {/* Empty State vs Selected Parent Cards */}
+        {!hasAnyParent ? (
+          <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl p-8 text-center bg-slate-50/50 dark:bg-slate-900/30">
+            <Users className="w-9 h-9 text-slate-300 mx-auto mb-2.5" />
+            <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+              No parents added yet
+            </p>
+            <p className="text-[11px] text-slate-400 mt-1 mb-4">
+              Click <strong>+ Add Parent</strong> to search existing parents or create a new parent (select one or more).
+            </p>
+            <button
+              type="button"
+              onClick={handleOpenParentModal}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Parent</span>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {/* Selected Parent Summary Chips */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {formData.fatherName && (
+                <div className="border border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20 rounded-2xl p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0">
+                      {formData.fatherName.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-black text-slate-800 dark:text-slate-100">{formData.fatherName}</span>
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-100 text-blue-700">Father</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
+                        <Phone className="w-3 h-3" /> {formData.fatherContact || 'N/A'}
+                        {formData.fatherOccupation && ` · ${formData.fatherOccupation}`}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleClearRole('father')}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    title="Remove Father"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {formData.motherName && (
+                <div className="border border-pink-200 dark:border-pink-800 bg-pink-50/40 dark:bg-pink-950/20 rounded-2xl p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-pink-600 text-white font-black text-sm flex items-center justify-center shrink-0">
+                      {formData.motherName.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-black text-slate-800 dark:text-slate-100">{formData.motherName}</span>
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-pink-100 text-pink-700">Mother</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
+                        <Phone className="w-3 h-3" /> {formData.motherContact || 'N/A'}
+                        {formData.motherOccupation && ` · ${formData.motherOccupation}`}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleClearRole('mother')}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    title="Remove Mother"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {extraGuardians.map((g: any) => (
+                <div key={g.key} className="border border-teal-200 dark:border-teal-800 bg-teal-50/40 dark:bg-teal-950/20 rounded-2xl p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-teal-600 text-white font-black text-sm flex items-center justify-center shrink-0">
+                      {(g.name || 'G').charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-black text-slate-800 dark:text-slate-100">{g.name}</span>
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-teal-100 text-teal-700">{g.role}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
+                        <Phone className="w-3 h-3" /> {g.contact || 'N/A'}
+                        {g.occupation && ` · ${g.occupation}`}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveExtraParent(g.key)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    title="Remove Guardian"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* Selected Parents Full Details (Shown Automatically in Bottom) */}
+            {formData.fatherName && (
+              <div className="border border-blue-200/80 dark:border-blue-800/60 bg-white dark:bg-slate-900/40 rounded-2xl p-5 space-y-4">
+                <div className="flex items-center gap-2 text-xs font-black text-blue-700 dark:text-blue-300 uppercase tracking-wider">
+                  <span>Father Details</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  <InputField label="Father Name" required placeholder="Enter Father Name" value={formData.fatherName} onChange={(e: any) => updateForm('fatherName', e.target.value)} />
+                  <InputField label="Father Contact No." required placeholder="Enter Contact No." value={formData.fatherContact} onChange={(e: any) => updateForm('fatherContact', e.target.value)} />
+                  <InputField label="Father Occupation" placeholder="Enter Occupation" value={formData.fatherOccupation} onChange={(e: any) => updateForm('fatherOccupation', e.target.value)} />
+                  <InputField label="Father Annual Income" placeholder="Enter Annual Income" value={formData.fatherIncome} onChange={(e: any) => updateForm('fatherIncome', e.target.value)} />
+                  <InputField label="Father Income Certificate" placeholder="Enter Income Certificate No." value={formData.fatherIncomeCert} onChange={(e: any) => updateForm('fatherIncomeCert', e.target.value)} />
+                  <FileUploadField label="Father Photo" placeholder="Upload Photo" value={formData.fatherPhoto} onChange={(val: string) => updateForm('fatherPhoto', val)} />
+                </div>
+              </div>
+            )}
+
+            {formData.motherName && (
+              <div className="border border-pink-200/80 dark:border-pink-800/60 bg-white dark:bg-slate-900/40 rounded-2xl p-5 space-y-4">
+                <div className="flex items-center gap-2 text-xs font-black text-pink-700 dark:text-pink-300 uppercase tracking-wider">
+                  <span>Mother Details</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  <InputField label="Mother Name" placeholder="Enter Mother Name" value={formData.motherName} onChange={(e: any) => updateForm('motherName', e.target.value)} />
+                  <InputField label="Mother Contact No." placeholder="Enter Contact No." value={formData.motherContact} onChange={(e: any) => updateForm('motherContact', e.target.value)} />
+                  <InputField label="Mother Occupation" placeholder="Enter Occupation" value={formData.motherOccupation} onChange={(e: any) => updateForm('motherOccupation', e.target.value)} />
+                  <InputField label="Mother Annual Income" placeholder="Enter Annual Income" value={formData.motherIncome} onChange={(e: any) => updateForm('motherIncome', e.target.value)} />
+                  <InputField label="Mother Income Certificate" placeholder="Enter Income Certificate No." value={formData.motherIncomeCert} onChange={(e: any) => updateForm('motherIncomeCert', e.target.value)} />
+                  <FileUploadField label="Mother Photo" placeholder="Upload Photo" value={formData.motherPhoto} onChange={(val: string) => updateForm('motherPhoto', val)} />
+                </div>
+              </div>
+            )}
+
+            {extraGuardians.map((g: any) => (
+              <div key={`detail-${g.key}`} className="border border-teal-200/80 dark:border-teal-800/60 bg-white dark:bg-slate-900/40 rounded-2xl p-5 space-y-4">
+                <div className="flex items-center gap-2 text-xs font-black text-teal-700 dark:text-teal-300 uppercase tracking-wider">
+                  <span>Guardian Details — {g.name}</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  <InputField
+                    label="Guardian Name"
+                    placeholder="Enter Guardian Name"
+                    value={g.name || ''}
+                    onChange={(e: any) => {
+                      const updated = (formData.selectedParents || []).map((item: any) =>
+                        item.key === g.key ? { ...item, name: e.target.value } : item
+                      )
+                      updateForm('selectedParents', updated)
+                    }}
+                  />
+                  <InputField
+                    label="Guardian Contact No."
+                    placeholder="Enter Contact No."
+                    value={g.contact || ''}
+                    onChange={(e: any) => {
+                      const updated = (formData.selectedParents || []).map((item: any) =>
+                        item.key === g.key ? { ...item, contact: e.target.value } : item
+                      )
+                      updateForm('selectedParents', updated)
+                    }}
+                  />
+                  <InputField
+                    label="Guardian Occupation"
+                    placeholder="Enter Occupation"
+                    value={g.occupation || ''}
+                    onChange={(e: any) => {
+                      const updated = (formData.selectedParents || []).map((item: any) =>
+                        item.key === g.key ? { ...item, occupation: e.target.value } : item
+                      )
+                      updateForm('selectedParents', updated)
+                    }}
+                  />
+                  <InputField
+                    label="Guardian Annual Income"
+                    placeholder="Enter Annual Income"
+                    value={g.income || ''}
+                    onChange={(e: any) => {
+                      const updated = (formData.selectedParents || []).map((item: any) =>
+                        item.key === g.key ? { ...item, income: e.target.value } : item
+                      )
+                      updateForm('selectedParents', updated)
+                    }}
+                  />
+                  <FileUploadField
+                    label="Guardian Photo"
+                    placeholder="Upload Photo"
+                    value={g.photo || ''}
+                    onChange={(val: string) => {
+                      const updated = (formData.selectedParents || []).map((item: any) =>
+                        item.key === g.key ? { ...item, photo: val } : item
+                      )
+                      updateForm('selectedParents', updated)
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-           <InputField label="Father Name" required placeholder="Enter Father Name" value={formData.fatherName} onChange={(e: any) => updateForm('fatherName', e.target.value)} />
-           <InputField label="Father Contact No." required placeholder="Enter Contact No." value={formData.fatherContact} onChange={(e: any) => updateForm('fatherContact', e.target.value)} />
-           <InputField label="Father Occupation" placeholder="Enter Occupation" value={formData.fatherOccupation} onChange={(e: any) => updateForm('fatherOccupation', e.target.value)} />
-           <div /> {/* spacing */}
 
-           <InputField label="Father Annual Income" placeholder="Enter Annual Income" value={formData.fatherIncome} onChange={(e: any) => updateForm('fatherIncome', e.target.value)} />
-           <InputField label="Father Income Certificate" placeholder="Enter Income Certificate No." value={formData.fatherIncomeCert} onChange={(e: any) => updateForm('fatherIncomeCert', e.target.value)} />
-           <FileUploadField label="Father Photo" placeholder="Upload Photo" value={formData.fatherPhoto} onChange={(val: string) => updateForm('fatherPhoto', val)} />
-           <div /> {/* spacing */}
+      {/* ADD / SEARCH / MULTI-SELECT PARENT POPUP */}
+      {parentModalOpen && (
+        <div className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh] animate-in zoom-in-95 duration-200">
 
-           <div className="col-span-full h-4" />
+            {/* Modal Header */}
+            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Users className="w-5 h-5 text-teal-400" />
+                <div>
+                  <h3 className="text-sm font-black uppercase tracking-wide">
+                    {modalMode === 'SEARCH' ? 'Select or Add Parents' : 'Add New Parent'}
+                  </h3>
+                  <p className="text-[10px] text-slate-300">
+                    {modalMode === 'SEARCH'
+                      ? 'Search existing parents, select one or more, or create a new parent'
+                      : 'Create a new parent profile and attach it to this student'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {modalMode === 'SEARCH' ? (
+                  <button
+                    type="button"
+                    onClick={() => setModalMode('ADD_NEW')}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-teal-500 hover:bg-teal-400 text-slate-900 rounded-xl text-xs font-black transition-all cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>+ Add New Parent</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setModalMode('SEARCH')}
+                    className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition-all cursor-pointer"
+                  >
+                    ← Back to Search
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setParentModalOpen(false)}
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
 
-           <InputField label="Mother Name" placeholder="Enter Mother Name" value={formData.motherName} onChange={(e: any) => updateForm('motherName', e.target.value)} />
-           <InputField label="Mother Contact No." placeholder="Enter Contact No." value={formData.motherContact} onChange={(e: any) => updateForm('motherContact', e.target.value)} />
-           <InputField label="Mother Occupation" placeholder="Enter Occupation" value={formData.motherOccupation} onChange={(e: any) => updateForm('motherOccupation', e.target.value)} />
-           <div /> {/* spacing */}
+            {/* MODE 1: SEARCH & MULTI-SELECT */}
+            {modalMode === 'SEARCH' && (
+              <>
+                <div className="p-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      autoFocus
+                      type="text"
+                      value={parentSearch}
+                      onChange={e => setParentSearch(e.target.value)}
+                      placeholder="Search parent by name, mobile number, or occupation..."
+                      className="w-full pl-10 pr-4 py-2.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-teal-500 bg-white dark:bg-slate-900"
+                    />
+                  </div>
+                </div>
 
-           <InputField label="Mother Annual Income" placeholder="Enter Annual Income" value={formData.motherIncome} onChange={(e: any) => updateForm('motherIncome', e.target.value)} />
-           <InputField label="Mother Income Certificate" placeholder="Enter Income Certificate No." value={formData.motherIncomeCert} onChange={(e: any) => updateForm('motherIncomeCert', e.target.value)} />
-           <FileUploadField label="Mother Photo" placeholder="Upload Photo" value={formData.motherPhoto} onChange={(val: string) => updateForm('motherPhoto', val)} />
-           <div /> {/* spacing */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                  {filteredParents.length === 0 ? (
+                    <div className="py-12 text-center space-y-3">
+                      <Users className="w-10 h-10 text-slate-300 mx-auto" />
+                      <p className="text-xs font-bold text-slate-500">
+                        {parentSearch ? `No parents found matching "${parentSearch}"` : 'No parents registered yet'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewParentName(parentSearch)
+                          setModalMode('ADD_NEW')
+                        }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold cursor-pointer"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        <span>Add &quot;{parentSearch || 'New Parent'}&quot; Now</span>
+                      </button>
+                    </div>
+                  ) : (
+                    filteredParents.map((p: any, idx: number) => {
+                      const { key, displayName, pType, contact, occupation, allowedRoles } = getParentDisplay(p)
+                      const selectedObj = draftSelections.find(s => s.key === key)
+                      const isSelected = Boolean(selectedObj)
+                      const isFather = pType.toLowerCase() === 'father'
+
+                      return (
+                        <div
+                          key={key + '-' + idx}
+                          onClick={() => handleToggleDraftParent(p)}
+                          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl border transition-all cursor-pointer ${
+                            isSelected
+                              ? 'border-teal-500 bg-teal-50/70 dark:bg-teal-950/30 shadow-xs'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-teal-300 hover:bg-slate-50 dark:hover:bg-slate-700/30'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
+                              isSelected ? 'bg-teal-600 border-teal-600 text-white' : 'border-slate-300 bg-white'
+                            }`}>
+                              {isSelected && <Check className="w-3.5 h-3.5" />}
+                            </div>
+                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${
+                              isFather ? 'bg-blue-100 text-blue-700' : 'bg-pink-100 text-pink-700'
+                            }`}>
+                              {displayName.charAt(0).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">{displayName}</p>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                <span className={`font-semibold mr-1 ${isFather ? 'text-blue-600' : 'text-pink-600'}`}>{pType}</span>
+                                {contact && `· ${contact}`}
+                                {occupation && ` · ${occupation}`}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Role selector when selected */}
+                          {isSelected && selectedObj && (
+                            <div
+                              className="flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-xl border border-teal-200 shrink-0"
+                              onClick={e => e.stopPropagation()}
+                            >
+                              {allowedRoles.map(r => (
+                                <button
+                                  key={r}
+                                  type="button"
+                                  onClick={() => handleChangeDraftRole(key, r)}
+                                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                                    selectedObj.role === r
+                                      ? r === 'Father' ? 'bg-blue-600 text-white' : r === 'Mother' ? 'bg-pink-600 text-white' : 'bg-teal-600 text-white'
+                                      : 'text-slate-500 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  {r}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+
+                {/* Modal Footer */}
+                <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-slate-500">
+                    {draftSelections.length} parent{draftSelections.length === 1 ? '' : 's'} selected
+                  </span>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setParentModalOpen(false)}
+                      className="px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 rounded-xl text-xs font-bold hover:bg-white cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleConfirmSelectedParents}
+                      disabled={draftSelections.length === 0}
+                      className="flex items-center gap-1.5 px-5 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-sm cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Confirm &amp; Add ({draftSelections.length})</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* MODE 2: ADD NEW PARENT FORM */}
+            {modalMode === 'ADD_NEW' && (
+              <form onSubmit={handleCreateNewParent} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+                <div className="flex flex-col gap-1.5">
+                  <label className="font-bold text-slate-700 dark:text-slate-200">Parent Role *</label>
+                  <div className="flex gap-2">
+                    {(['Father', 'Mother', 'Guardian'] as const).map(r => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => setNewParentRole(r)}
+                        className={`flex-1 py-2 rounded-xl font-bold border transition-all cursor-pointer ${
+                          newParentRole === r
+                            ? r === 'Father' ? 'bg-blue-600 text-white border-blue-600' : r === 'Mother' ? 'bg-pink-600 text-white border-pink-600' : 'bg-teal-600 text-white border-teal-600'
+                            : 'bg-white dark:bg-slate-900 text-slate-600 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <InputField label="Full Name" required placeholder="Enter Parent Name" value={newParentName} onChange={(e: any) => setNewParentName(e.target.value)} />
+                  <InputField label="Contact No." required placeholder="Enter Mobile Number" value={newParentContact} onChange={(e: any) => setNewParentContact(e.target.value)} />
+                  <InputField label="Occupation" placeholder="Enter Occupation" value={newParentOccupation} onChange={(e: any) => setNewParentOccupation(e.target.value)} />
+                  <InputField label="Annual Income" placeholder="Enter Annual Income" value={newParentIncome} onChange={(e: any) => setNewParentIncome(e.target.value)} />
+                  <InputField label="Income Certificate No." placeholder="Enter Certificate No." value={newParentIncomeCert} onChange={(e: any) => setNewParentIncomeCert(e.target.value)} />
+                  <FileUploadField label="Parent Photo" placeholder="Upload Photo" value={newParentPhoto} onChange={(val: string) => setNewParentPhoto(val)} />
+                </div>
+
+                <InputField label="Address (Optional)" placeholder="Enter Address" value={newParentAddress} onChange={(e: any) => setNewParentAddress(e.target.value)} />
+
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => setModalMode('SEARCH')}
+                    className="px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 rounded-xl font-bold hover:bg-slate-50 cursor-pointer"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex items-center gap-1.5 px-6 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold shadow-sm cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Save &amp; Select Parent</span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+          </div>
         </div>
+      )}
 
       <div>
         <SectionHeader title="Address Details" />

@@ -1253,64 +1253,54 @@ export default function QuizTestPage() {
 
           <form onSubmit={handleCreateQuiz} className="space-y-6">
             {step === 1 ? (
-              /* ── STEP 1: CLASS, SUBJECT & INTEGRATED QUESTION PICKER ── */
+              /* ── STEP 1: UNIFIED EXAM SETUP & QUESTION PICKER CARD ── */
               <div className="space-y-6">
-                
-                {/* ── CARD 1: TEST INFORMATION & TARGET ── */}
-                <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 sm:p-7 shadow-xs space-y-5">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-black flex items-center justify-center">1</span>
+              <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-5 sm:p-7 shadow-xs space-y-6">
+
+                {/* ── SECTION A: EXAM DETAILS, CLASS & SUBJECTS ── */}
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-700">
+                    <div>
                       <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
-                        Exam Classification &amp; Target Batch
+                        Exam Setup &amp; Question Selection
                       </h3>
+                      <p className="text-[11px] text-slate-400 font-medium">
+                        Configure exam title, target class, subjects, and pick questions below
+                      </p>
                     </div>
-                    <span className="text-[11px] font-bold text-slate-400">Class &bull; Subjects</span>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                        {pickedQuestionIds.length} Selected
+                      </span>
+                    </div>
                   </div>
 
-                  {/* Quiz / Test Title with Suggestions */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  {/* Title + Class + Format in a clean grid */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs font-semibold">
+                    {/* Quiz / Test Title */}
+                    <div className="lg:col-span-6 space-y-1.5">
+                      <label className="text-slate-700 dark:text-slate-300 font-bold block">
                         Quiz / Test Title <span className="text-rose-500">*</span>
                       </label>
-                      <span className="text-[11px] text-slate-400 font-medium">Quick suggestions below:</span>
+                      <input
+                        type="text"
+                        placeholder="e.g. Mid-Term Science & Mathematics Olympiad"
+                        value={quizTitle}
+                        onChange={e => setQuizTitle(e.target.value)}
+                        className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl font-bold outline-none bg-slate-50 dark:bg-slate-900 focus:bg-white focus:border-teal-500 text-slate-900 dark:text-white text-xs"
+                        required
+                      />
                     </div>
-                    <input
-                      type="text"
-                      placeholder="e.g. Mid-Term Science &amp; Mathematics Olympiad"
-                      value={quizTitle}
-                      onChange={e => setQuizTitle(e.target.value)}
-                      className="w-full px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl font-bold outline-none bg-slate-50 dark:bg-slate-900 focus:bg-white focus:border-indigo-500 text-slate-900 dark:text-white text-xs"
-                      required
-                    />
-                    {/* Suggestions chips */}
-                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                      <span className="text-[10px] font-bold text-slate-400">Suggestions:</span>
-                      {TITLE_SUGGESTIONS.map(sug => (
-                        <button
-                          key={sug}
-                          type="button"
-                          onClick={() => setQuizTitle(selectedClass ? `${selectedClass} ${sug}` : sug)}
-                          className="px-2.5 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-indigo-50 hover:text-indigo-600 transition cursor-pointer"
-                        >
-                          + {sug}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
 
-                  {/* Class & Test Type */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-semibold">
                     {/* Class */}
-                    <div className="space-y-1">
+                    <div className="lg:col-span-3 space-y-1.5">
                       <label className="text-slate-700 dark:text-slate-300 font-bold block">
                         Class <span className="text-rose-500">*</span>
                       </label>
                       <select
                         value={selectedClass}
                         onChange={e => handleClassChange(e.target.value)}
-                        className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl font-bold outline-none bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:border-indigo-500 cursor-pointer shadow-2xs"
+                        className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl font-bold outline-none bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:border-teal-500 cursor-pointer"
                       >
                         <option value="">-- Select Class --</option>
                         {instituteClasses.map(c => (
@@ -1320,22 +1310,37 @@ export default function QuizTestPage() {
                     </div>
 
                     {/* Test Type */}
-                    <div className="space-y-1">
+                    <div className="lg:col-span-3 space-y-1.5">
                       <label className="text-slate-700 dark:text-slate-300 font-bold block">
                         Test Format <span className="text-rose-500">*</span>
                       </label>
                       <select
                         value={testType}
                         onChange={e => setTestType(e.target.value as 'Online Test' | 'Practice')}
-                        className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl font-bold outline-none bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:border-indigo-500 cursor-pointer shadow-2xs"
+                        className="w-full px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl font-bold outline-none bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:border-teal-500 cursor-pointer"
                       >
-                        <option value="Online Test">Online Test (Scheduled CBT Exam)</option>
+                        <option value="Online Test">Online Test (CBT Exam)</option>
                         <option value="Practice">Practice Quiz (Self-Paced)</option>
                       </select>
                     </div>
                   </div>
 
-                  {/* Target Subjects with question count pills */}
+                  {/* Quick Title Suggestions */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10px] font-bold text-slate-400">Quick Titles:</span>
+                    {TITLE_SUGGESTIONS.map(sug => (
+                      <button
+                        key={sug}
+                        type="button"
+                        onClick={() => setQuizTitle(selectedClass ? `${selectedClass} ${sug}` : sug)}
+                        className="px-2.5 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-teal-50 hover:text-teal-700 transition cursor-pointer"
+                      >
+                        + {sug}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Applicable Subjects */}
                   <div className="space-y-2 pt-1">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -1347,7 +1352,7 @@ export default function QuizTestPage() {
                             <button
                               type="button"
                               onClick={handleSelectAllSubjects}
-                              className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                              className="text-[11px] font-bold text-teal-600 hover:underline cursor-pointer"
                             >
                               Select All ({availableClassSubjects.length})
                             </button>
@@ -1365,19 +1370,19 @@ export default function QuizTestPage() {
                     </div>
 
                     {!selectedClass ? (
-                      <div className="p-4 bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-center">
+                      <div className="p-3.5 bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-center">
                         <p className="text-xs text-slate-400 font-bold">
-                          Please select a Class above to choose applicable subjects.
+                          Select a Class above to load applicable subjects and questions.
                         </p>
                       </div>
                     ) : availableClassSubjects.length === 0 ? (
-                      <div className="p-4 bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-center">
+                      <div className="p-3.5 bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-center">
                         <p className="text-xs text-slate-400 font-bold">
                           No subjects configured for {selectedClass}. Add questions/subjects in the Question Bank.
                         </p>
                       </div>
                     ) : (
-                      <div className="flex flex-wrap items-center gap-2 p-3 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+                      <div className="flex flex-wrap items-center gap-2 p-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700">
                         {availableClassSubjects.map(sub => {
                           const isSelected = selectedSubjects.includes(sub)
                           const count = classSubjectCounts[sub] || 0
@@ -1388,14 +1393,14 @@ export default function QuizTestPage() {
                               onClick={() => handleSubjectToggle(sub)}
                               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                                 isSelected
-                                  ? 'bg-indigo-600 text-white shadow-xs ring-2 ring-indigo-500/20'
-                                  : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 hover:border-indigo-300'
+                                  ? 'bg-teal-600 text-white shadow-xs'
+                                  : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-300'
                               }`}
                             >
                               {isSelected ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5 text-slate-400" />}
                               <span>{sub}</span>
-                              <span className={`px-1.5 py-0.2 rounded-md text-[10px] font-black ${
-                                isSelected ? 'bg-indigo-800 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500'
+                              <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-black ${
+                                isSelected ? 'bg-teal-800 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500'
                               }`}>
                                 {count} Qs
                               </span>
@@ -1407,55 +1412,48 @@ export default function QuizTestPage() {
                   </div>
                 </div>
 
-                {/* ── CARD 2: QUESTION BANK SELECTOR & PICKER ── */}
-                <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 sm:p-7 shadow-xs space-y-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-700">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-6 h-6 rounded-lg bg-teal-600 text-white text-xs font-black flex items-center justify-center">2</span>
-                      <div>
-                        <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
-                          Pick Curriculum Questions
-                        </h3>
-                        <p className="text-[11px] text-slate-400 font-medium">
-                          Select questions individually, pick all from a subject, or use Random Pick to build exam in seconds.
-                        </p>
-                      </div>
+                {/* ── SECTION B: INTEGRATED QUESTION PICKER ── */}
+                <div className="pt-5 border-t border-slate-200 dark:border-slate-700 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h4 className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-wider">
+                        Pick Questions
+                      </h4>
+                      <p className="text-[11px] text-slate-400 font-medium">
+                        Click any question row to select or deselect, or use Random Pick
+                      </p>
                     </div>
 
                     {selectedClass && selectedSubjects.length > 0 && (
                       <div className="flex items-center gap-2 self-start sm:self-auto">
-                        {/* View Mode Toggle: Cards vs Table */}
                         <div className="flex items-center bg-slate-100 dark:bg-slate-700 p-0.5 rounded-xl border border-slate-200 dark:border-slate-600">
                           <button
                             type="button"
                             onClick={() => setPickerViewMode('cards')}
-                            className={`p-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition flex items-center gap-1 cursor-pointer ${
                               pickerViewMode === 'cards'
                                 ? 'bg-white dark:bg-slate-800 text-teal-600 shadow-2xs'
                                 : 'text-slate-500 hover:text-slate-800'
                             }`}
-                            title="Cards View (Visual with options & answer key)"
                           >
                             <LayoutGrid className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline text-[11px]">Cards</span>
+                            <span>Cards</span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => setPickerViewMode('table')}
-                            className={`p-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition flex items-center gap-1 cursor-pointer ${
                               pickerViewMode === 'table'
                                 ? 'bg-white dark:bg-slate-800 text-teal-600 shadow-2xs'
                                 : 'text-slate-500 hover:text-slate-800'
                             }`}
-                            title="Compact Table View"
                           >
                             <List className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline text-[11px]">Table</span>
+                            <span>Table</span>
                           </button>
                         </div>
 
-                        {/* Add New Question on-the-fly button */}
                         <button
                           type="button"
                           onClick={() => {
@@ -1465,314 +1463,268 @@ export default function QuizTestPage() {
                           className="px-3 py-1.5 bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 hover:bg-teal-100 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>+ New Question</span>
+                          <span>New Question</span>
                         </button>
                       </div>
                     )}
                   </div>
 
                   {!selectedClass ? (
-                    <div className="p-10 text-center bg-slate-50 dark:bg-slate-900/40 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 space-y-3">
-                      <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto shadow-sm">
-                        <BookOpen className="w-7 h-7" />
-                      </div>
-                      <div className="max-w-md mx-auto">
-                        <h4 className="text-sm font-black text-slate-800 dark:text-slate-100">
-                          Step 1: Select a Class Above
-                        </h4>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                          Choose a class from the dropdown above to load its curriculum subjects and questions.
-                        </p>
-                      </div>
+                    <div className="p-8 text-center bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 space-y-2">
+                      <BookOpen className="w-8 h-8 text-slate-300 mx-auto" />
+                      <p className="text-xs font-bold text-slate-500">Select a Class above to view available questions</p>
                     </div>
                   ) : selectedSubjects.length === 0 ? (
-                    <div className="p-10 text-center bg-amber-50/50 dark:bg-amber-950/20 rounded-3xl border border-dashed border-amber-300 dark:border-amber-700/60 space-y-3">
-                      <div className="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center mx-auto shadow-sm">
-                        <Layers className="w-7 h-7" />
-                      </div>
-                      <div className="max-w-md mx-auto">
-                        <h4 className="text-sm font-black text-slate-900 dark:text-slate-100">
-                          Step 2: Select Subject(s) for {selectedClass}
-                        </h4>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                          Click on one or more subjects above to view their verified questions in the bank.
-                        </p>
-                      </div>
+                    <div className="p-8 text-center bg-amber-50/40 dark:bg-amber-950/20 rounded-2xl border border-dashed border-amber-300 dark:border-amber-700/60 space-y-2">
+                      <Layers className="w-8 h-8 text-amber-400 mx-auto" />
+                      <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                        Select at least one Subject above to load questions for {selectedClass}
+                      </p>
                     </div>
                   ) : (
                     <>
-                      {/* Subject Tabs Bar */}
-                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-100 dark:border-slate-700/60 text-xs font-bold">
-                        <button
-                          type="button"
-                          onClick={() => setPickerSubjectTab('All')}
-                          className={`px-3.5 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                            pickerSubjectTab === 'All'
-                              ? 'bg-teal-600 text-white shadow-xs'
-                              : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
-                          }`}
-                        >
-                          <span>All Selected ({selectedSubjects.length} Subs)</span>
-                          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                            pickerSubjectTab === 'All' ? 'bg-teal-800 text-white' : 'bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300'
-                          }`}>
-                            {classScopedQuestions.length}
-                          </span>
-                        </button>
-
-                        {selectedSubjects.map(sub => {
-                          const count = classSubjectCounts[sub] || 0
-                          const isSelected = pickerSubjectTab === sub
-                          return (
-                            <button
-                              key={sub}
-                              type="button"
-                              onClick={() => setPickerSubjectTab(sub)}
-                              className={`px-3.5 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                                isSelected
-                                  ? 'bg-teal-600 text-white shadow-xs'
-                                  : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
-                              }`}
-                            >
-                              <span>{sub}</span>
-                              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                                isSelected ? 'bg-teal-800 text-white' : 'bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300'
-                              }`}>
-                                {count}
-                              </span>
-                            </button>
-                          )
-                        })}
-                      </div>
-
-                      {/* Filter Row: Search, Difficulty, Type, Scope toggle */}
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
-                        {/* Search */}
-                        <div className="sm:col-span-5 relative">
-                          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                          <input
-                            type="text"
-                            placeholder="Search question text, topic, chapter..."
-                            value={pickerSearch}
-                            onChange={e => setPickerSearch(e.target.value)}
-                            className="w-full pl-8.5 pr-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-900 font-bold outline-none text-slate-900 dark:text-white focus:border-teal-500"
-                          />
-                          {pickerSearch && (
-                            <button
-                              type="button"
-                              onClick={() => setPickerSearch('')}
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Difficulty */}
-                        <div className="sm:col-span-3">
-                          <select
-                            value={pickerDifficulty}
-                            onChange={e => setPickerDifficulty(e.target.value)}
-                            className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-900 font-bold outline-none text-slate-800 dark:text-slate-200 focus:border-teal-500 cursor-pointer"
-                          >
-                            <option value="">All Difficulties</option>
-                            <option value="Easy">Easy</option>
-                            <option value="Medium">Medium</option>
-                            <option value="Hard">Hard</option>
-                          </select>
-                        </div>
-
-                        {/* Type */}
-                        <div className="sm:col-span-2">
-                          <select
-                            value={pickerType}
-                            onChange={e => setPickerType(e.target.value)}
-                            className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-900 font-bold outline-none text-slate-800 dark:text-slate-200 focus:border-teal-500 cursor-pointer"
-                          >
-                            <option value="">All Formats</option>
-                            <option value="MCQ">MCQ (Multiple Choice)</option>
-                            <option value="T&F">True &amp; False</option>
-                          </select>
-                        </div>
-
-                        {/* All Classes Scope Toggle */}
-                        <div className="sm:col-span-2 flex items-center">
-                          <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 cursor-pointer select-none">
-                            <input
-                              type="checkbox"
-                              checked={pickerScopeAllClasses}
-                              onChange={e => setPickerScopeAllClasses(e.target.checked)}
-                              className="accent-teal-600 w-3.5 h-3.5 rounded"
-                            />
-                            <span>All Classes</span>
-                          </label>
-                        </div>
-                      </div>
-
-                      {/* Quick Actions Bar (Select All, Deselect All, Random Pick) */}
-                      <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs">
-                        <div className="flex items-center gap-2 flex-wrap">
+                      {/* Subject Tabs + Quick Filter Toolbar */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-100 dark:border-slate-700/60 text-xs font-bold">
+                        <div className="flex items-center gap-1.5 overflow-x-auto">
                           <button
                             type="button"
-                            onClick={() => handleSelectAllVisible(true)}
-                            className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
-                          >
-                            <CheckSquare className="w-3.5 h-3.5" />
-                            <span>Select All Visible ({pickerFilteredQuestions.length})</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleSelectAllVisible(false)}
-                            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 font-bold flex items-center gap-1.5 transition cursor-pointer"
-                          >
-                            <Square className="w-3.5 h-3.5" />
-                            <span>Deselect Visible</span>
-                          </button>
-                        </div>
-
-                        {/* Random Pick Buttons */}
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
-                            <Dices className="w-3.5 h-3.5 text-indigo-500" />
-                            <span>Random Pick:</span>
-                          </span>
-                          {[5, 10, 15].map(n => (
-                            <button
-                              key={n}
-                              type="button"
-                              onClick={() => handleRandomPick(n)}
-                              className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-black text-[11px] hover:bg-indigo-100 transition cursor-pointer"
-                              title={`Randomly pick ${n} questions from matching pool`}
-                            >
-                              +{n} Qs
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                  {/* Questions List (Cards or Table) */}
-                  {pickerViewMode === 'cards' ? (
-                    <div className="grid grid-cols-1 gap-3.5 max-h-[520px] overflow-y-auto pr-1">
-                      {pickerFilteredQuestions.map(q => {
-                        const isSelected = pickedQuestionIds.includes(q.id)
-                        const options = getQuestionOptions(q)
-
-                        return (
-                          <div
-                            key={q.id}
-                            onClick={() => togglePickQuestion(q.id)}
-                            className={`p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                              isSelected
-                                ? 'border-teal-500 bg-teal-50/50 dark:bg-teal-950/25 ring-2 ring-teal-500/20 shadow-xs'
-                                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:border-slate-300'
+                            onClick={() => setPickerSubjectTab('All')}
+                            className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                              pickerSubjectTab === 'All'
+                                ? 'bg-teal-600 text-white shadow-xs'
+                                : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
                             }`}
                           >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-[10.5px] font-black px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                                  #{q.id}
-                                </span>
-                                <span className="text-[10.5px] font-black px-2.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                                  {q.subject}
-                                </span>
-                                <span className={`text-[10.5px] font-black px-2 py-0.5 rounded ${
-                                  q.type === 'MCQ' ? 'bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300' : 'bg-amber-50 text-amber-700'
-                                }`}>
-                                  {q.type}
-                                </span>
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                                  q.difficulty === 'Easy' ? 'bg-emerald-50 text-emerald-700' :
-                                  q.difficulty === 'Medium' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'
-                                }`}>
-                                  {q.difficulty}
-                                </span>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-500">
-                                  {q.marks || 1} M
-                                </span>
-                                {q.topic && (
-                                  <span className="text-[10px] text-slate-400 font-medium">
-                                    &bull; {q.topic}
-                                  </span>
-                                )}
-                              </div>
+                            <span>All ({classScopedQuestions.length})</span>
+                          </button>
 
-                              <div className="flex items-center gap-1.5 shrink-0" onClick={e => e.stopPropagation()}>
-                                <button
-                                  type="button"
-                                  onClick={() => openPreview(q.id)}
-                                  className="w-7 h-7 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
-                                  title="Full Question Preview"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                </button>
+                          {selectedSubjects.map(sub => {
+                            const count = classSubjectCounts[sub] || 0
+                            const isSelected = pickerSubjectTab === sub
+                            return (
+                              <button
+                                key={sub}
+                                type="button"
+                                onClick={() => setPickerSubjectTab(sub)}
+                                className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                                  isSelected
+                                    ? 'bg-teal-600 text-white shadow-xs'
+                                    : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                                }`}
+                              >
+                                <span>{sub} ({count})</span>
+                              </button>
+                            )
+                          })}
+                        </div>
 
-                                <button
-                                  type="button"
-                                  onClick={() => togglePickQuestion(q.id)}
-                                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
-                                    isSelected
-                                      ? 'bg-teal-600 text-white shadow-xs'
-                                      : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-teal-50 hover:text-teal-700'
-                                  }`}
-                                >
-                                  {isSelected ? (
-                                    <>
-                                      <Check className="w-3.5 h-3.5" />
-                                      <span>Selected</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Plus className="w-3.5 h-3.5" />
-                                      <span>Add to Test</span>
-                                    </>
-                                  )}
-                                </button>
-                              </div>
-                            </div>
+                        <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={pickerScopeAllClasses}
+                            onChange={e => setPickerScopeAllClasses(e.target.checked)}
+                            className="accent-teal-600 w-3.5 h-3.5 rounded"
+                          />
+                          <span>Include All Classes</span>
+                        </label>
+                      </div>
 
-                            {/* Statement */}
-                            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white mt-2 leading-relaxed">
-                              {q.questionText}
-                            </p>
-
-                            {/* Options Preview */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 text-xs">
-                              {options.map((opt, optIdx) => {
-                                const letter = OPTION_LETTERS[optIdx] || String.fromCharCode(65 + optIdx)
-                                const isCorrect = q.type === 'T&F'
-                                  ? (q.answerKey?.toLowerCase() === opt.toLowerCase() || q.answer?.toLowerCase() === opt.toLowerCase())
-                                  : (q.answerKey === letter || q.answer === opt)
-
-                                return (
-                                  <div
-                                    key={optIdx}
-                                    className={`px-3 py-1.5 rounded-xl border flex items-center justify-between gap-2 ${
-                                      isCorrect
-                                        ? 'border-emerald-500 bg-emerald-50 text-emerald-900 font-bold shadow-2xs dark:bg-emerald-950/40 dark:text-emerald-200'
-                                        : 'border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300'
-                                    }`}
-                                  >
-                                    <div className="flex items-center gap-2 truncate">
-                                      <span className={`w-4 h-4 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 ${
-                                        isCorrect ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600'
-                                      }`}>
-                                        {letter}
-                                      </span>
-                                      <span className="truncate">{opt}</span>
-                                    </div>
-                                    {isCorrect && (
-                                      <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-emerald-600 text-white shrink-0">
-                                        ✓ Correct
-                                      </span>
-                                    )}
-                                  </div>
-                                )
-                              })}
-                            </div>
+                      {/* Search, Filters & Bulk Actions in one clean bar */}
+                      <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-2xl p-3 space-y-2.5 text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                          <div className="sm:col-span-6 relative">
+                            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                              type="text"
+                              placeholder="Search question text, topic, chapter..."
+                              value={pickerSearch}
+                              onChange={e => setPickerSearch(e.target.value)}
+                              className="w-full pl-8.5 pr-8 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 font-semibold outline-none text-slate-900 dark:text-white focus:border-teal-500"
+                            />
+                            {pickerSearch && (
+                              <button
+                                type="button"
+                                onClick={() => setPickerSearch('')}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
-                        )
-                      })}
+
+                          <div className="sm:col-span-3">
+                            <select
+                              value={pickerDifficulty}
+                              onChange={e => setPickerDifficulty(e.target.value)}
+                              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 font-semibold outline-none text-slate-800 dark:text-slate-200 focus:border-teal-500 cursor-pointer"
+                            >
+                              <option value="">All Difficulties</option>
+                              <option value="Easy">Easy</option>
+                              <option value="Medium">Medium</option>
+                              <option value="Hard">Hard</option>
+                            </select>
+                          </div>
+
+                          <div className="sm:col-span-3">
+                            <select
+                              value={pickerType}
+                              onChange={e => setPickerType(e.target.value)}
+                              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 font-semibold outline-none text-slate-800 dark:text-slate-200 focus:border-teal-500 cursor-pointer"
+                            >
+                              <option value="">All Formats</option>
+                              <option value="MCQ">MCQ</option>
+                              <option value="T&F">True &amp; False</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-700/70">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleSelectAllVisible(true)}
+                              className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <CheckSquare className="w-3.5 h-3.5" />
+                              <span>Select All ({pickerFilteredQuestions.length})</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleSelectAllVisible(false)}
+                              className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 font-bold flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <Square className="w-3.5 h-3.5" />
+                              <span>Clear</span>
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
+                              <Dices className="w-3.5 h-3.5 text-teal-600" />
+                              <span>Random:</span>
+                            </span>
+                            {[5, 10, 15].map(n => (
+                              <button
+                                key={n}
+                                type="button"
+                                onClick={() => handleRandomPick(n)}
+                                className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-teal-700 dark:text-teal-300 font-bold text-[11px] hover:border-teal-400 hover:bg-teal-50 transition cursor-pointer"
+                              >
+                                +{n}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Questions List (Crisp Cards or Table) */}
+                      {pickerViewMode === 'cards' ? (
+                        <div className="grid grid-cols-1 gap-2.5 max-h-[500px] overflow-y-auto pr-1">
+                          {pickerFilteredQuestions.map(q => {
+                            const isSelected = pickedQuestionIds.includes(q.id)
+                            const options = getQuestionOptions(q)
+
+                            return (
+                              <div
+                                key={q.id}
+                                onClick={() => togglePickQuestion(q.id)}
+                                className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-start gap-3.5 ${
+                                  isSelected
+                                    ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/20 ring-2 ring-emerald-500/15 shadow-xs'
+                                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:border-emerald-300 hover:bg-slate-50/60'
+                                }`}
+                              >
+                                {/* Left Checkbox */}
+                                <div className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                  isSelected
+                                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900'
+                                }`}>
+                                  {isSelected && <Check className="w-3.5 h-3.5" />}
+                                </div>
+
+                                {/* Right Content */}
+                                <div className="flex-1 min-w-0 space-y-2.5">
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                                        #{q.id}
+                                      </span>
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                                        {q.subject}
+                                      </span>
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                                        {q.type}
+                                      </span>
+                                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                                        q.difficulty === 'Easy' ? 'bg-emerald-50 text-emerald-700' :
+                                        q.difficulty === 'Medium' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'
+                                      }`}>
+                                        {q.difficulty}
+                                      </span>
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-500">
+                                        {q.marks || 1}M
+                                      </span>
+                                      {q.topic && (
+                                        <span className="text-[10px] text-slate-400 font-medium truncate">
+                                          &bull; {q.topic}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 shrink-0" onClick={e => e.stopPropagation()}>
+                                      <button
+                                        type="button"
+                                        onClick={() => openPreview(q.id)}
+                                        className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-500 hover:text-slate-800 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
+                                        title="Preview Question"
+                                      >
+                                        <Eye className="w-3.5 h-3.5" />
+                                      </button>
+                                      {isSelected && (
+                                        <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-black">
+                                          Selected
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                                    {q.questionText}
+                                  </p>
+
+                                  {/* Compact Options Grid */}
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                                    {options.map((opt, optIdx) => {
+                                      const letter = OPTION_LETTERS[optIdx] || String.fromCharCode(65 + optIdx)
+                                      const isCorrect = q.type === 'T&F'
+                                        ? (q.answerKey?.toLowerCase() === opt.toLowerCase() || q.answer?.toLowerCase() === opt.toLowerCase())
+                                        : (q.answerKey === letter || q.answer === opt)
+
+                                      return (
+                                        <div
+                                          key={optIdx}
+                                          className={`px-2.5 py-1.5 rounded-xl border flex items-center gap-2 truncate ${
+                                            isCorrect
+                                              ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 font-bold dark:bg-emerald-950/30 dark:text-emerald-200'
+                                              : 'border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 text-slate-600 dark:text-slate-300'
+                                          }`}
+                                        >
+                                          <span className={`w-4 h-4 rounded-full text-[9.5px] font-black flex items-center justify-center shrink-0 ${
+                                            isCorrect ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600'
+                                          }`}>
+                                            {letter}
+                                          </span>
+                                          <span className="truncate">{opt}</span>
+                                        </div>
+                                      )
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+                            )
+                          })}
                       {pickerFilteredQuestions.length === 0 && (
                         <div className="p-8 text-center bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
                           <p className="text-slate-400 font-bold text-xs">
@@ -1827,7 +1779,7 @@ export default function QuizTestPage() {
                                 key={q.id}
                                 className={`transition-colors cursor-pointer ${
                                   isSelected
-                                    ? 'bg-teal-50/50 dark:bg-teal-950/20'
+                                    ? 'bg-emerald-50/60 dark:bg-emerald-950/20'
                                     : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
                                 }`}
                                 onClick={() => togglePickQuestion(q.id)}
@@ -1882,12 +1834,13 @@ export default function QuizTestPage() {
                     </>
                   )}
                 </div>
+              </div>
 
-                {/* ── CARD 3: SELECTED QUESTIONS TRAY / ORDER MANAGEMENT ── */}
+                {/* ── SELECTED QUESTIONS TRAY / ORDER MANAGEMENT ── */}
                 <div className="bg-white dark:bg-slate-800 border-2 border-teal-500/30 rounded-3xl p-6 sm:p-7 shadow-xs space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-700">
                     <div className="flex items-center gap-2.5">
-                      <span className="w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-black flex items-center justify-center">3</span>
+                      <span className="w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-black flex items-center justify-center">2</span>
                       <div>
                         <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
                           <span>Selected Questions for Exam</span>

@@ -473,7 +473,7 @@ function CBTExamAttemptContent({ instituteSlug, schoolName = 'Cosmopolitan Inter
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col font-sans select-none text-slate-800 dark:text-slate-100">
+    <div className="h-screen overflow-hidden bg-slate-100 dark:bg-slate-950 flex flex-col font-sans select-none text-slate-800 dark:text-slate-100">
       
       {/* ── CBT TOP HEADER (TCS iON CBT STANDARD) ── */}
       <header className="bg-[#2c3e50] text-white px-4 py-2 flex items-center justify-between border-b border-slate-700 shrink-0">
@@ -559,16 +559,21 @@ function CBTExamAttemptContent({ instituteSlug, schoolName = 'Cosmopolitan Inter
       <div className="flex-1 flex overflow-hidden">
         
         {/* Left: Active Question Window */}
-        <div className="flex-1 flex flex-col overflow-y-auto bg-white dark:bg-slate-900 p-4 sm:p-6 justify-between">
+        <div className="flex-1 flex flex-col overflow-y-auto bg-slate-50/50 dark:bg-slate-900 p-3 sm:p-5 justify-between">
           
           {currentQ ? (
-            <div className="space-y-6 max-w-4xl">
+            <div className="w-full max-w-4xl mx-auto bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5">
               {/* Question Number & Marks Pill */}
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                <span className="text-sm font-black text-slate-900 dark:text-white">
-                  Question No. {currentIndex + 1}
-                </span>
-                <div className="flex items-center gap-2 text-xs font-bold">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-black">
+                    Q{currentIndex + 1}
+                  </span>
+                  <span className="text-xs sm:text-sm font-black text-slate-800 dark:text-white">
+                    Question No. {currentIndex + 1} of {questions.length}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-[11px] font-bold">
                   <span className="bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
                     +{quiz?.markPerAns || 1} Marks
                   </span>
@@ -581,21 +586,21 @@ function CBTExamAttemptContent({ instituteSlug, schoolName = 'Cosmopolitan Inter
               </div>
 
               {/* Question Text Prompt */}
-              <div className="space-y-3">
-                <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-relaxed whitespace-pre-line">
+              <div className="space-y-2">
+                <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 leading-snug whitespace-pre-line">
                   {currentQ.questionText}
                 </p>
                 {currentQ.questionImage && (
                   <img
                     src={currentQ.questionImage}
                     alt="Question Attachment"
-                    className="max-h-72 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm object-contain"
+                    className="max-h-44 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm object-contain"
                   />
                 )}
               </div>
 
               {/* Options Selection */}
-              <div className="space-y-3 pt-2">
+              <div className="grid grid-cols-1 gap-2 pt-0.5">
                 {activeOptions.map((opt, optIdx) => {
                   const letter = String.fromCharCode(65 + optIdx)
                   const isChecked = responses[currentQ.id] === opt
@@ -603,21 +608,21 @@ function CBTExamAttemptContent({ instituteSlug, schoolName = 'Cosmopolitan Inter
                     <label
                       key={optIdx}
                       onClick={() => handleSelectOption(opt)}
-                      className={`flex items-center gap-4 p-4 rounded-2xl border transition-all cursor-pointer ${
+                      className={`flex items-center gap-3 p-2.5 sm:p-3 rounded-xl border-2 transition-all cursor-pointer ${
                         isChecked
-                          ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/50 shadow-xs'
+                          ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 shadow-xs'
                           : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800/40'
                       }`}
                     >
                       <div className={`w-7 h-7 rounded-full border-2 flex items-center justify-center font-black text-xs shrink-0 ${
                         isChecked
-                          ? 'border-indigo-600 bg-indigo-600 text-white'
+                          ? 'border-emerald-600 bg-emerald-600 text-white'
                           : 'border-slate-300 text-slate-500'
                       }`}>
                         {letter}
                       </div>
-                      <span className={`text-sm font-semibold flex-1 ${
-                        isChecked ? 'text-indigo-900 dark:text-indigo-200 font-bold' : 'text-slate-700 dark:text-slate-300'
+                      <span className={`text-xs sm:text-sm font-semibold flex-1 ${
+                        isChecked ? 'text-emerald-950 dark:text-emerald-200 font-bold' : 'text-slate-700 dark:text-slate-300'
                       }`}>
                         {opt}
                       </span>
@@ -633,40 +638,13 @@ function CBTExamAttemptContent({ instituteSlug, schoolName = 'Cosmopolitan Inter
           )}
 
           {/* ── CBT NAVIGATION ACTION BAR ── */}
-          <div className="pt-6 border-t border-slate-200 dark:border-slate-800 mt-6 flex flex-wrap items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleSaveAndNext}
-                className="px-5 py-2.5 bg-[#27ae60] hover:bg-[#219150] text-white rounded-xl font-black text-xs shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
-              >
-                <span>Save &amp; Next</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleClearResponse}
-                className="px-4 py-2.5 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl font-bold text-xs transition cursor-pointer"
-              >
-                Clear Response
-              </button>
-
-              <button
-                type="button"
-                onClick={handleMarkForReviewAndNext}
-                className="px-4 py-2.5 bg-[#8e44ad] hover:bg-[#7d3c98] text-white rounded-xl font-black text-xs shadow-sm transition-all cursor-pointer"
-              >
-                Save &amp; Mark for Review
-              </button>
-            </div>
-
+          <div className="w-full max-w-4xl mx-auto pt-3 mt-3 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={currentIndex === 0}
                 onClick={() => handleJumpToQuestion(currentIndex - 1)}
-                className="px-4 py-2.5 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 rounded-xl font-bold text-xs flex items-center gap-1 cursor-pointer"
+                className="px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 rounded-xl font-bold text-xs flex items-center gap-1 shadow-2xs cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
                 <span>Previous</span>
@@ -674,8 +652,27 @@ function CBTExamAttemptContent({ instituteSlug, schoolName = 'Cosmopolitan Inter
 
               <button
                 type="button"
+                onClick={handleClearResponse}
+                className="px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl font-bold text-xs shadow-2xs transition cursor-pointer"
+              >
+                Clear Response
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSaveAndNext}
+                className="px-5 py-2 bg-[#27ae60] hover:bg-[#219150] text-white rounded-xl font-black text-xs shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
+              >
+                <span>{currentIndex === questions.length - 1 ? 'Save Response' : 'Save & Next'}</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setSubmitConfirmModalOpen(true)}
-                className="px-6 py-2.5 bg-[#2980b9] hover:bg-blue-700 text-white rounded-xl font-black text-xs shadow-md transition-all cursor-pointer flex items-center gap-1.5"
+                className="px-5 py-2 bg-[#2980b9] hover:bg-blue-700 text-white rounded-xl font-black text-xs shadow-md transition-all cursor-pointer flex items-center gap-1.5"
               >
                 <CheckSquare className="w-4 h-4" />
                 <span>Submit Final Exam</span>
@@ -707,42 +704,27 @@ function CBTExamAttemptContent({ instituteSlug, schoolName = 'Cosmopolitan Inter
             </div>
           </div>
 
-          {/* Color Legend Palette (Strict TCS iON Standard) */}
-          <div className="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2 text-[11px] font-bold">
-            <div className="grid grid-cols-2 gap-2">
-              <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-[#27ae60] text-white flex items-center justify-center font-bold text-xs shrink-0">
+          {/* Color Legend Palette */}
+          <div className="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="flex flex-col items-center gap-1 text-center">
+                <span className="w-7 h-7 rounded-lg bg-[#27ae60] text-white flex items-center justify-center font-black text-xs">
                   {counts.answered}
                 </span>
-                <span className="text-slate-600 dark:text-slate-300">Answered</span>
+                <span className="text-[10px] text-slate-600 dark:text-slate-300">Answered</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-[#e74c3c] text-white flex items-center justify-center font-bold text-xs shrink-0">
+              <div className="flex flex-col items-center gap-1 text-center">
+                <span className="w-7 h-7 rounded-lg bg-[#e74c3c] text-white flex items-center justify-center font-black text-xs">
                   {counts.not_answered}
                 </span>
-                <span className="text-slate-600 dark:text-slate-300">Not Answered</span>
+                <span className="text-[10px] text-slate-600 dark:text-slate-300">Not Ans.</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 flex items-center justify-center font-bold text-xs shrink-0">
+              <div className="flex flex-col items-center gap-1 text-center">
+                <span className="w-7 h-7 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 flex items-center justify-center font-black text-xs">
                   {counts.not_visited}
                 </span>
-                <span className="text-slate-600 dark:text-slate-300">Not Visited</span>
+                <span className="text-[10px] text-slate-600 dark:text-slate-300">Not Visited</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-[#8e44ad] text-white flex items-center justify-center font-bold text-xs shrink-0">
-                  {counts.marked_for_review}
-                </span>
-                <span className="text-slate-600 dark:text-slate-300">Marked Review</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-700">
-              <span className="w-6 h-6 rounded-md bg-[#8e44ad] text-white relative flex items-center justify-center font-bold text-xs shrink-0">
-                {counts.answered_and_marked}
-                <span className="w-2 h-2 rounded-full bg-[#27ae60] absolute -bottom-0.5 -right-0.5 border border-white" />
-              </span>
-              <span className="text-[10px] text-slate-500 leading-tight">
-                Answered &amp; Marked for Review (will be evaluated)
-              </span>
             </div>
           </div>
 
