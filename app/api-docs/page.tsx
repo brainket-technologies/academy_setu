@@ -133,6 +133,40 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       2
     ),
   },
+  {
+    id: 'teacher-forgot-password',
+    title: 'Teacher Forgot / Reset Password',
+    method: 'POST',
+    path: '/api/teacher/auth/forgot-password',
+    description:
+      'Step 1: Send { email } or { phone } to receive a 4-digit reset OTP. Step 2: Send { email/phone, otp, newPassword } to reset the password.',
+    requestBody: JSON.stringify(
+      {
+        phone: '9876543210',
+        registrationNo: 'REG-2026-001',
+        otp: '4821',
+        newPassword: 'new_secure_password',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Password reset successfully. You can now login with your new password.',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'Invalid or expired OTP',
+      },
+      null,
+      2
+    ),
+  },
 ]
 
 export default function ApiDocsPage() {
