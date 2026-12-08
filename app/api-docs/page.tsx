@@ -167,9 +167,166 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       2
     ),
   },
+  {
+    id: 'student-login',
+    title: 'Student Login (Email / Admission No. & Password)',
+    method: 'POST',
+    path: '/api/student/auth/login',
+    description:
+      'Authenticates an active student using email or admission number and password. Sets the student_session cookie and returns a JWT token.',
+    requestBody: JSON.stringify(
+      {
+        email: 'amanyadav@gmail.com',
+        password: 'your_password',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+        student: {
+          id: 'uuid-here',
+          institutionId: 'inst-id',
+          admissionNo: 'ADM-6666',
+          rollNo: 1,
+          name: 'Aman Yadav',
+          email: 'amanyadav@gmail.com',
+          contact: '9876543210',
+          className: 'Class 1',
+          sectionName: 'A',
+          avatar: null,
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'Invalid credentials',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'student-send-otp',
+    title: 'Student Send Phone OTP',
+    method: 'POST',
+    path: '/api/student/auth/send-otp',
+    description:
+      'Generates a 4-digit OTP valid for 10 minutes for an active student matching the phone number (last 10 digits).',
+    requestBody: JSON.stringify(
+      {
+        phone: '9876543210',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'OTP sent successfully',
+        phone: '9876543210',
+        expiresInMinutes: 10,
+        otp: '4821',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'No student found with this phone number',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'student-verify-otp',
+    title: 'Student Verify Phone OTP',
+    method: 'POST',
+    path: '/api/student/auth/verify-otp',
+    description:
+      'Verifies the 4-digit OTP, marks it as used, sets the student_session cookie, and returns a JWT token with student profile.',
+    requestBody: JSON.stringify(
+      {
+        phone: '9876543210',
+        otp: '4821',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+        student: {
+          id: 'uuid-here',
+          institutionId: 'inst-id',
+          admissionNo: 'ADM-6666',
+          rollNo: 1,
+          name: 'Aman Yadav',
+          email: 'amanyadav@gmail.com',
+          contact: '9876543210',
+          className: 'Class 1',
+          sectionName: 'A',
+          avatar: null,
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'Invalid or expired OTP',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'student-forgot-password',
+    title: 'Student Forgot / Reset Password',
+    method: 'POST',
+    path: '/api/student/auth/forgot-password',
+    description:
+      'Step 1: Send { phone, registrationNo } to receive a 4-digit reset OTP. Step 2: Send { phone, registrationNo, otp, newPassword } to reset the password.',
+    requestBody: JSON.stringify(
+      {
+        phone: '9876543210',
+        registrationNo: 'ADM-6666',
+        otp: '4821',
+        newPassword: 'new_secure_password',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Password reset successfully. You can now login with your new password.',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'Invalid or expired OTP',
+      },
+      null,
+      2
+    ),
+  },
 ]
 
 export default function ApiDocsPage() {
+  const [activeTab, setActiveTab] = useState<'teacher' | 'student'>('teacher')
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [tryBodies, setTryBodies] = useState<Record<string, string>>(() =>
     Object.fromEntries(API_ENDPOINTS.map(ep => [ep.id, ep.requestBody]))
@@ -215,7 +372,7 @@ export default function ApiDocsPage() {
               <Server className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl font-black tracking-tight">Teacher Auth API Reference</h1>
+              <h1 className="text-xl font-black tracking-tight">Auth API Reference</h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 All created API endpoints with Request, Response, Copy, and Live Testing
               </p>
@@ -226,7 +383,35 @@ export default function ApiDocsPage() {
           </span>
         </div>
 
-        {API_ENDPOINTS.map(ep => {
+        {/* TABS: Teacher API | Student API */}
+        <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2 shadow-sm w-fit">
+          <button
+            type="button"
+            onClick={() => setActiveTab('teacher')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+              activeTab === 'teacher'
+                ? 'bg-teal-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            Teacher API ({API_ENDPOINTS.filter(e => e.path.startsWith('/api/teacher')).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('student')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+              activeTab === 'student'
+                ? 'bg-teal-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            Student API ({API_ENDPOINTS.filter(e => e.path.startsWith('/api/student')).length})
+          </button>
+        </div>
+
+        {API_ENDPOINTS.filter(ep =>
+          activeTab === 'teacher' ? ep.path.startsWith('/api/teacher') : ep.path.startsWith('/api/student')
+        ).map(ep => {
           const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
           const fullUrl = `${origin}${ep.path}`
           const curlCmd = `curl -X ${ep.method} "${fullUrl}" -H "Content-Type: application/json" -d '${tryBodies[ep.id].replace(/\s+/g, ' ')}'`
