@@ -6,7 +6,7 @@ import { Copy, Check, Play, Code2, Server, ArrowRight } from 'lucide-react'
 interface ApiEndpointDoc {
   id: string
   title: string
-  method: 'POST' | 'GET' | 'PUT' | 'DELETE'
+  method: 'POST' | 'GET' | 'PUT' | 'PATCH' | 'DELETE'
   path: string
   description: string
   requestBody: string
@@ -323,10 +323,1320 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       2
     ),
   },
+  {
+    id: 'teacher-gate-pass-create',
+    title: 'Teacher Gate Pass — Create (One-Time / Permanent)',
+    method: 'POST',
+    path: '/api/teacher/gate-pass',
+    description:
+      'Creates a One-Time or Permanent Gate Pass (for Student Relative or Visitor) scoped to institutionId.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        passCategory: 'one_time',
+        visitorType: 'student_relative',
+        studentId: 'student-uuid',
+        studentName: 'Ansh',
+        rollNo: '19',
+        className: 'Class V',
+        sectionName: 'B',
+        parentsMobile: '9999999999',
+        receiverName: 'Kamlesh',
+        receiverMobile: '9999999999',
+        relation: 'Brother',
+        vehicleNo: 'DL01AB1234',
+        entryGate: 'Entry Gate - 1',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Gate pass created successfully',
+        data: {
+          id: 'gate-pass-uuid',
+          institutionId: 'inst-id',
+          passCode: 'GP-2026-4821',
+          passCategory: 'one_time',
+          visitorType: 'student_relative',
+          studentName: 'Ansh',
+          rollNo: '19',
+          className: 'Class V',
+          sectionName: 'B',
+          receiverName: 'Kamlesh',
+          receiverMobile: '9999999999',
+          relation: 'Brother',
+          entryGate: 'Entry Gate - 1',
+          status: 'Active',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'institutionId is required (or pass Teacher Bearer token)',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-gate-pass-permanent',
+    title: 'Teacher Gate Pass — Create Permanent Gate Pass',
+    method: 'POST',
+    path: '/api/teacher/gate-pass',
+    description:
+      'Creates a Permanent Gate Pass for authorized individuals (e.g. regular parent/guardian or staff) scoped to institutionId.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        passCategory: 'permanent',
+        visitorType: 'student_relative',
+        studentId: 'student-uuid',
+        studentName: 'Ansh',
+        rollNo: '19',
+        className: 'Class V',
+        sectionName: 'B',
+        parentsMobile: '9999999999',
+        receiverName: 'Rajesh Sharma',
+        receiverMobile: '9999999999',
+        relation: 'Father',
+        vehicleNo: 'DL01AB1234',
+        entryGate: 'Entry Gate - 1',
+        validFrom: '2026-12-19T00:00:00.000Z',
+        validUntil: '2027-03-31T23:59:59.000Z',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Gate pass created successfully',
+        data: {
+          id: 'gate-pass-uuid',
+          institutionId: 'inst-id',
+          passCode: 'GP-2026-7392',
+          passCategory: 'permanent',
+          visitorType: 'student_relative',
+          studentName: 'Ansh',
+          rollNo: '19',
+          className: 'Class V',
+          sectionName: 'B',
+          receiverName: 'Rajesh Sharma',
+          receiverMobile: '9999999999',
+          relation: 'Father',
+          entryGate: 'Entry Gate - 1',
+          status: 'Active',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'institutionId is required (or pass Teacher Bearer token)',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-gate-pass-send-otp',
+    title: 'Teacher Gate Pass — Send Parent OTP',
+    method: 'POST',
+    path: '/api/teacher/gate-pass/send-otp',
+    description:
+      'Sends a 4-digit verification OTP to the parent mobile number for One-Time Gate Pass authorization.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        parentsMobile: '9999999999',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'OTP sent to parent mobile number',
+        parentsMobile: '9999999999',
+        expiresInMinutes: 10,
+        otp: '4821',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'institutionId and valid 10-digit parentsMobile are required',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-academic-calendar',
+    title: 'Teacher Academic Calendar — List Events & Holidays',
+    method: 'GET',
+    path: '/api/teacher/academic-calendar',
+    description:
+      'Fetches academic calendar events and holidays. Supports optional query params: month (YYYY-MM), className, sectionName, eventType, isHoliday (true/false), and search.',
+    requestBody: JSON.stringify(
+      {
+        month: '2026-12',
+        className: 'All Classes',
+        sectionName: 'All Sections',
+        eventType: '',
+        isHoliday: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [
+          {
+            id: 'event-uuid',
+            instituteName: 'Cosmopolitan Inter',
+            title: 'Winter Vacation',
+            eventType: 'Holiday',
+            isHoliday: true,
+            holidayType: 'Full Day',
+            startDate: '2026-12-25',
+            endDate: '2026-12-31',
+            allDay: true,
+            startTime: '',
+            endTime: '',
+            location: 'Campus',
+            targetClasses: ['All Classes'],
+            color: '#0d9488',
+            description: 'Winter break for all classes',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'Internal server error',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-transport-routes',
+    title: 'Teacher Transport — List School Van Routes',
+    method: 'GET',
+    path: '/api/teacher/transport/routes',
+    description:
+      'Fetches all school van/bus routes, stoppages, assigned vehicles, and drivers for the institution. Supports search query param.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [
+          {
+            id: 'route-uuid',
+            institutionId: 'inst-id',
+            routeCode: 'RT-01',
+            routeName: 'Gurgaon to Noida',
+            vehicleName: 'Mini Bus',
+            vehicleNo: 'UP32BN8900',
+            vehicleType: 'Bus',
+            driverName: 'Ashok Kumar',
+            driverContact: '87654112009',
+            startLocation: 'Noida Sector 1',
+            startTime: '07:15 AM',
+            endLocation: 'Noida Sector 2',
+            endTime: '08:30 AM',
+            stoppages: ['Noida Sector 1', 'Noida Sector 2'],
+            studentCount: 142,
+            status: 'Active',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'institutionId is required (or pass Teacher Bearer token)',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-notices-list',
+    title: 'Teacher Student Notice Board — List Notices',
+    method: 'GET',
+    path: '/api/teacher/notices',
+    description:
+      'Fetches student notice board items with stats (totalNotices, pinnedCount, urgentCount). Supports category, className, date, and search query params.',
+    requestBody: JSON.stringify(
+      {
+        category: 'All',
+        className: 'All Classes',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        stats: { totalNotices: 5, pinnedCount: 2, urgentCount: 1 },
+        data: [
+          {
+            id: 'notice-uuid',
+            title: 'Upcoming Mid-Term Examination Timetable & Guidelines',
+            category: 'Urgent',
+            message: 'Mid-term theory examinations will commence from Monday...',
+            isPinned: true,
+            recipientsType: 'Selected Class',
+            fileName: 'MidTerm_Datesheet_Oct2025.pdf',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'Internal server error',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-notices-create',
+    title: 'Teacher Student Notice Board — Create / Publish Notice',
+    method: 'POST',
+    path: '/api/teacher/notices',
+    description:
+      'Publishes or schedules a new notice with category, attachment, pin toggle, and target audience.',
+    requestBody: JSON.stringify(
+      {
+        title: 'Parent-Teacher Meeting (PTM) for Term-1 Evaluation',
+        category: 'Academic',
+        message: 'Dear Parents & Students, PTM is scheduled for this Saturday...',
+        isPinned: true,
+        recipientsType: 'All Students',
+        fileName: 'PTM_Schedule.pdf',
+        fileUrl: '',
+        isScheduled: false,
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Notice published successfully',
+        data: {
+          id: 'notice-uuid',
+          title: 'Parent-Teacher Meeting (PTM) for Term-1 Evaluation',
+          category: 'Academic',
+          isPinned: true,
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'title and message are required',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-phonebook',
+    title: 'Teacher Phonebook — Student & Parent Contacts',
+    method: 'GET',
+    path: '/api/teacher/phonebook',
+    description:
+      'Fetches class-wise student directory and parent/guardian contacts (Father, Mother, Primary mobile) scoped to institutionId. Supports className, sectionName, and search.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        className: 'All Classes',
+        sectionName: 'All Sections',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { totalClasses: 1, totalStudents: 1 },
+        classes: [{ className: 'Class V', sectionName: 'A', studentCount: 1 }],
+        students: [
+          {
+            id: 'student-uuid',
+            admissionNo: '1201',
+            rollNo: 1,
+            name: 'Abhi Kumar',
+            className: 'Class V',
+            sectionName: 'A',
+            primaryMobile: '9876543210',
+            fatherName: 'Suresh Kumar',
+            fatherMobile: '9876543210',
+            motherName: 'Sunita Devi',
+            motherMobile: '9876543211',
+            avatar: null,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'institutionId is required (or pass Teacher Bearer token)',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-fees-directory',
+    title: 'Teacher Fee Collection — Class & Student Directory',
+    method: 'GET',
+    path: '/api/teacher/fees-collection',
+    description:
+      'Fetches class-wise paid/unpaid summary and student fee directory scoped to institutionId. Supports className, sectionName, status (paid/unpaid), and search.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        className: 'All Classes',
+        sectionName: 'All Sections',
+        status: 'all',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { totalStudents: 45, paidCount: 25, unpaidCount: 20 },
+        classes: [{ className: 'Class V', sectionName: 'A', totalStudents: 45, paidCount: 25, unpaidCount: 20 }],
+        students: [
+          {
+            id: 'student-uuid',
+            admissionNo: '1201',
+            rollNo: 1,
+            name: 'Abhi Kumar',
+            className: 'Class V',
+            sectionName: 'A',
+            feesStatus: 'Pending',
+            fee: 4000,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'institutionId is required (or pass Teacher Bearer token)',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-fees-pay',
+    title: 'Teacher Fee Collection — Submit Payment (Online Manual / Offline Cash)',
+    method: 'POST',
+    path: '/api/teacher/fees-collection/pay',
+    description:
+      'Submits a fee payment (Online Manual UPI/Bank or Offline Cash) into the institute verification queue.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        studentId: 'student-uuid',
+        paymentMode: 'online_manual',
+        amount: 4000,
+        selectedHeads: ['Class Fee'],
+        bankName: 'State Bank of India',
+        bankAccountNo: '0341101990',
+        utrNo: 'UTR123456789',
+        notes: 'May 2026 fee payment',
+        proofAttachments: [],
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Fee payment submitted for verification',
+        data: {
+          id: 'queue-uuid',
+          institutionId: 'inst-id',
+          studentName: 'Abhi Kumar',
+          receiptNo: 'REC-2026-12345',
+          feeType: 'Class Fee',
+          amount: 4000,
+          status: 'Pending',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'institutionId, studentId, and positive amount are required',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-classes-list',
+    title: 'Teacher Classes — List Classes & Student Counts',
+    method: 'GET',
+    path: '/api/teacher/classes',
+    description:
+      'Step 1: Fetches all classes & sections with student counts for the institution.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [{ className: 'Class V', sectionName: 'A', studentCount: 40 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'institutionId is required (or pass Teacher Bearer token)',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-students-list',
+    title: 'Teacher Students — All Students in Class',
+    method: 'GET',
+    path: '/api/teacher/students',
+    description:
+      'Step 2: Fetches all students for a selected className & sectionName, with search support.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        className: 'Class V',
+        sectionName: 'A',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [
+          {
+            id: 'student-uuid',
+            name: 'Abhi Kumar',
+            gender: 'Male',
+            rollNo: 17,
+            admissionNo: '123456',
+            contact: '9999999999',
+            className: 'Class V',
+            sectionName: 'A',
+            avatar: null,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'institutionId is required (or pass Teacher Bearer token)',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-student-detail',
+    title: 'Teacher Student Profile — Full Detail (Admission, Student, Parents, Address, Prev.)',
+    method: 'GET',
+    path: '/api/teacher/students/student-uuid',
+    description:
+      'Step 3: Fetches full student profile tabs (Admission, Student, Parents, Address, Previous School) scoped to institutionId.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        data: {
+          id: 'student-uuid',
+          name: 'Abhi Kumar',
+          rollNo: 17,
+          type: 'Old',
+          gender: 'Male',
+          category: 'OBC',
+          rte: 'NO',
+          admission: { academicYear: '2025-26', admissionNo: '5d11313', className: 'Class V', sectionName: 'A' },
+          student: { dob: '2015-05-10', contact: '9999999999' },
+          parents: { fatherName: 'Suresh Kumar', fatherMobile: '9999999999' },
+          address: { presentAddress: 'Noida', city: 'Noida' },
+          previousSchool: { schoolName: '' },
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'Student not found for this institution',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-hw-assign',
+    title: 'Teacher Homework — 1. Assign Homework',
+    method: 'POST',
+    path: '/api/teacher/homework/assign',
+    description: 'Creates and assigns new homework to a class & section.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        className: 'Class 1',
+        sectionName: 'A',
+        subject: 'Mathematics',
+        title: 'Chapter 5 Exercise 5.2',
+        description: 'Solve questions 1 to 10 in notebook.',
+        homeworkDate: '2026-12-21',
+        dueDate: '2026-12-22',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Homework assigned successfully',
+        data: { id: 'hw-uuid', className: 'Class 1', sectionName: 'A', subject: 'Mathematics', title: 'Chapter 5 Exercise 5.2' },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId, className, subject, and title are required' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-remark',
+    title: 'Teacher Homework — 2. Remark Homework',
+    method: 'POST',
+    path: '/api/teacher/homework/remark',
+    description: 'Submits or updates evaluation remark and status for a student homework.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        homeworkId: 'hw-uuid',
+        studentId: 'student-uuid',
+        status: 'Completed',
+        remark: 'Neat work',
+        rating: 5,
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Homework remark saved successfully',
+        data: { id: 'remark-uuid', status: 'Completed', remark: 'Neat work', rating: 5 },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId, homeworkId, and studentId are required' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-pending-assign',
+    title: 'Teacher Homework — 3. Pending Assign Homework',
+    method: 'GET',
+    path: '/api/teacher/homework/pending-assign',
+    description: 'Lists classes & sections where homework has not yet been assigned for the given date.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', date: '2026-12-21' }, null, 2),
+    successResponse: JSON.stringify(
+      { success: true, date: '2026-12-21', count: 1, data: [{ className: 'Class 1', sectionName: 'A', studentCount: 40 }] },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId query param is required' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-pending-remark',
+    title: 'Teacher Homework — 4. Pending Remark Homework',
+    method: 'GET',
+    path: '/api/teacher/homework/pending-remark',
+    description: 'Lists assigned homework items that have no student remarks yet.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', date: '2026-12-21' }, null, 2),
+    successResponse: JSON.stringify(
+      { success: true, count: 1, data: [{ id: 'hw-uuid', className: 'Class 1', subject: 'Mathematics', title: 'Chapter 5', remarkedCount: 0 }] },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId query param is required' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-report',
+    title: 'Teacher Homework — 5. Homework Report',
+    method: 'GET',
+    path: '/api/teacher/homework/report',
+    description: 'Returns completion statistics and class-wise homework report.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', className: 'All Classes' }, null, 2),
+    successResponse: JSON.stringify(
+      { success: true, summary: { totalAssigned: 10, totalRemarks: 40, completedCount: 36, completionRate: 90 }, data: [] },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId query param is required' }, null, 2),
+  },
+  {
+    id: 'teacher-attendance-get',
+    title: 'Teacher Manual Attendance — Get Class & Student Status',
+    method: 'GET',
+    path: '/api/teacher/attendance/student',
+    description:
+      'Fetches class-wise Present/Absent/Leave counts and student list for a given date, className, and sectionName.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        date: '2026-12-20',
+        className: 'All Classes',
+        sectionName: 'All Sections',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        date: '2026-12-20',
+        summary: { totalClasses: 4, markedClasses: 1, notMarkedClasses: 3 },
+        classes: [{ className: 'Class V', sectionName: 'A', totalStudents: 40, presentCount: 35, absentCount: 3, leaveCount: 2, isMarked: true }],
+        students: [],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-attendance-post',
+    title: 'Teacher Manual Attendance — Mark Attendance',
+    method: 'POST',
+    path: '/api/teacher/attendance/student',
+    description: 'Marks or updates Present/Absent/Leave attendance in bulk for a class & section.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        date: '2026-12-20',
+        className: 'Class V',
+        sectionName: 'A',
+        markedBy: 'Ashok Kumar',
+        records: [
+          { studentId: 'student-uuid', status: 'Present', remark: '' },
+        ],
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Attendance marked for 1 student(s)', date: '2026-12-20', className: 'Class V', sectionName: 'A' },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId, className, and non-empty records array are required' }, null, 2),
+  },
+  {
+    id: 'teacher-lesson-plans-list',
+    title: 'Teacher Lesson Plans — List Plans',
+    method: 'GET',
+    path: '/api/teacher/lesson-plans',
+    description: 'Fetches lesson plans filtered by date, className, section, subject, or search.',
+    requestBody: JSON.stringify(
+      { date: '', className: 'Class 1', section: 'A', subject: '', search: '' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [{ id: 'lp-uuid', className: 'Class 1', section: 'A', subject: 'Mathematics', title: 'Fractions & Decimals', methodology: 'Visual Aids', progress: 0 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Internal server error' }, null, 2),
+  },
+  {
+    id: 'teacher-lesson-plans-create',
+    title: 'Teacher Lesson Plans — Create Plan',
+    method: 'POST',
+    path: '/api/teacher/lesson-plans',
+    description: 'Creates a new lesson plan in school_lesson_plans.',
+    requestBody: JSON.stringify(
+      {
+        className: 'Class 1',
+        section: 'A',
+        subject: 'Mathematics',
+        title: 'Fractions & Decimals',
+        methodology: 'Interactive Lecture',
+        description: 'Introduction to fractions with visual examples.',
+        date: '2026-12-20',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Lesson plan created successfully',
+        data: { id: 'lp-uuid', className: 'Class 1', section: 'A', subject: 'Mathematics', title: 'Fractions & Decimals' },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'className, subject, and title are required' }, null, 2),
+  },
+  {
+    id: 'teacher-timetable-get',
+    title: 'Teacher Timetable — Get Class Schedule',
+    method: 'GET',
+    path: '/api/teacher/timetable',
+    description: 'Fetches class & section timetable for a given date or dayOfWeek.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', className: 'Class 1', section: 'A', date: '2026-12-21' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        dayOfWeek: 'Monday',
+        count: 1,
+        data: [
+          {
+            id: 'tt-uuid',
+            className: 'Class 1',
+            section: 'A',
+            dayOfWeek: 'Monday',
+            isWeeklyOff: false,
+            periods: [
+              { startTime: '09:00 AM', endTime: '09:45 AM', subject: 'English', teacherName: 'Kamlesh Kumar', isLunchBreak: false },
+              { startTime: '10:30 AM', endTime: '11:15 AM', subject: 'Lunch Break', teacherName: '', isLunchBreak: true },
+            ],
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-attendance-report',
+    title: 'Teacher Attendance Report — Class Summary & Student Logs',
+    method: 'GET',
+    path: '/api/teacher/attendance/report',
+    description:
+      'Step 1: Returns class-wise Present/Absent/Leave counts for a date. Step 2: Pass className & sectionName to get student-level attendance status & markedBy.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        date: '2026-12-20',
+        className: 'Class V',
+        sectionName: 'A',
+        status: 'all',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        date: '2026-12-20',
+        classes: [{ className: 'Class V', sectionName: 'A', totalStudents: 40, presentCount: 30, absentCount: 8, leaveCount: 2 }],
+        students: [
+          {
+            id: 'student-uuid',
+            name: 'Abhi Kumar',
+            gender: 'Male',
+            rollNo: 17,
+            admissionNo: '12456',
+            contact: '9999999999',
+            status: 'Present',
+            markedBy: 'QR Scanner',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-attendance-my',
+    title: 'Teacher My Attendance — Logged-in Teacher Logs',
+    method: 'GET',
+    path: '/api/teacher/attendance/my',
+    description:
+      'Fetches the logged-in teacher monthly attendance summary (Present, Absent, Leave, Half Day, Holidays) and daily punch-in/out logs.',
+    requestBody: JSON.stringify(
+      {
+        teacherId: 'teacher-uuid',
+        month: '2026-12',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        teacherId: 'teacher-uuid',
+        month: '2026-12',
+        summary: { present: 21, absent: 3, leave: 1, halfDay: 0, holidays: 5 },
+        records: [
+          {
+            date: '2026-12-20',
+            status: 'Present',
+            punchInTime: '08:42 AM',
+            punchOutTime: '04:35 PM',
+            verificationMode: 'Facial Recognition',
+            deviceName: 'Device 03',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Teacher Bearer token (or teacherId query param) is required' }, null, 2),
+  },
+  {
+    id: 'teacher-leave-get',
+    title: 'Teacher Leave — My Leaves & Allocated Quota',
+    method: 'GET',
+    path: '/api/teacher/leave',
+    description:
+      'Fetches the teacher allocated leave quotas (CL, ML, HDL, SL, EL) and leave application history.',
+    requestBody: JSON.stringify(
+      { teacherId: 'teacher-uuid', institutionId: 'inst-id', status: 'all' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        quotaSummary: {
+          totalAllowed: 60,
+          totalRemaining: 59,
+          quotas: [{ code: 'CL', name: 'Casual Leave', allowed: 12, used: 1, remaining: 11 }],
+        },
+        count: 1,
+        history: [{ id: 'leave-uuid', leaveType: 'Casual Leave', fromDate: '2026-12-21', toDate: '2026-12-21', durationDays: 1, status: 'Pending' }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Teacher Bearer token (or teacherId & institutionId) is required' }, null, 2),
+  },
+  {
+    id: 'teacher-leave-apply',
+    title: 'Teacher Leave — Apply Leave',
+    method: 'POST',
+    path: '/api/teacher/leave',
+    description: 'Submits a single-day or multi-day leave application with optional supporting document.',
+    requestBody: JSON.stringify(
+      {
+        teacherId: 'teacher-uuid',
+        institutionId: 'inst-id',
+        leaveType: 'Casual Leave',
+        fromDate: '2026-12-21',
+        toDate: '2026-12-22',
+        reason: 'Urgent personal work in hometown.',
+        attachmentName: '',
+        attachmentUrl: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Leave application submitted successfully',
+        data: { id: 'leave-uuid', leaveType: 'Casual Leave', fromDate: '2026-12-21', toDate: '2026-12-22', durationDays: 2, status: 'Pending' },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'teacherId, institutionId, leaveType, and fromDate are required' }, null, 2),
+  },
+  {
+    id: 'teacher-payment-verification-get',
+    title: 'Teacher Payment Verification — Cash & Online Manual Queue',
+    method: 'GET',
+    path: '/api/teacher/payment-verification',
+    description:
+      'Checks if the teacher is an authorized Cash Receiver or Bank Verifier and returns pending/verified Online Manual and Cash Payment queues.',
+    requestBody: JSON.stringify({ teacherId: 'teacher-uuid', institutionId: 'inst-id' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        permissions: { isCashReceiver: true, isBankVerifier: true, assignedBankName: 'Punjab National Bank' },
+        summary: { availableAmount: 12000, verifiedAmount: 20000, totalAmount: 32000 },
+        onlineManualQueue: [],
+        cashQueue: [],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Teacher Bearer token (or teacherId & institutionId) is required' }, null, 2),
+  },
+  {
+    id: 'teacher-payment-verification-post',
+    title: 'Teacher Payment Verification — Verify & Submit',
+    method: 'POST',
+    path: '/api/teacher/payment-verification',
+    description: 'Verifies an Online Manual or Cash payment from the queue.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        id: 'queue-uuid',
+        verifiedAmount: 24000,
+        utrOrSlipNo: 'UTR123456',
+        notes: 'Verified by teacher',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Payment verified successfully', data: { id: 'queue-uuid', status: 'Verified & Deposited' } },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId and queueId (id) are required' }, null, 2),
+  },
+  {
+    id: 'teacher-student-leave-list',
+    title: 'Teacher Student Leave — Classes & Applications List',
+    method: 'GET',
+    path: '/api/teacher/student-leave',
+    description:
+      'Step 1 & 2: Fetches class-wise pending/approved student leave counts and student leave applications scoped to institutionId. Supports className, sectionName, status (All/Pending/Approved/Rejected), and search.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        className: 'All Classes',
+        sectionName: 'All Sections',
+        status: 'all',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { totalRequests: 5, pendingCount: 2, approvedCount: 3, rejectedCount: 0 },
+        classes: [
+          {
+            className: 'Class 10th',
+            sectionName: 'A',
+            totalStudents: 42,
+            pendingCount: 2,
+            approvedCount: 3,
+            rejectedCount: 0,
+            allReviewed: false,
+          },
+        ],
+        count: 1,
+        applications: [
+          {
+            id: 'leave-uuid',
+            studentName: 'Abhi Kumar',
+            className: 'Class 10th',
+            sectionName: 'A',
+            rollNo: '17',
+            leaveType: 'Medical Leave',
+            fromDate: '2025-01-20',
+            toDate: '2025-01-21',
+            duration: 2,
+            reason: 'Suffering from high viral fever and cold.',
+            attachmentName: 'Medical_Certificate.pdf',
+            status: 'Pending',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-student-leave-decision',
+    title: 'Teacher Student Leave — Approve / Reject Decision',
+    method: 'PATCH',
+    path: '/api/teacher/student-leave/leave-uuid',
+    description:
+      'Step 3: Approves or rejects a student leave application with optional approvedDays and approver remarks (actionNotes).',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        status: 'Approved',
+        approvedDays: 1,
+        actionNotes: 'Approved 1 day due to unit test revision.',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Student leave approved successfully',
+        data: {
+          id: 'leave-uuid',
+          studentName: 'Abhi Kumar',
+          duration: 2,
+          approvedDays: 1,
+          status: 'Approved',
+          actionNotes: 'Approved 1 day due to unit test revision.',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId and valid status (Approved | Rejected | Pending) are required' }, null, 2),
+  },
+  {
+    id: 'teacher-complaints-list',
+    title: 'Teacher Complaints — List & Filter Complaints',
+    method: 'GET',
+    path: '/api/teacher/complaints',
+    description:
+      'Fetches complaints scoped to institutionId with summary counts (total, openCount, inProgressCount, closedCount). Supports status, complaintAbout, fromDate, toDate, and search.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', status: 'all', fromDate: '', toDate: '', search: '' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { total: 4, openCount: 1, inProgressCount: 1, closedCount: 2 },
+        count: 1,
+        data: [
+          {
+            id: 'complaint-uuid',
+            complaintCode: 'CMP-2026-089',
+            complaintAbout: 'Student',
+            className: 'Class 10',
+            sectionName: 'A',
+            studentName: 'Rohan Verma',
+            subject: 'Frequent Disruption in Class 10-A During Period 3',
+            status: 'In Progress',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-complaints-create',
+    title: 'Teacher Complaints — Add Complaint (Student / Staff / Facility)',
+    method: 'POST',
+    path: '/api/teacher/complaints',
+    description: 'Submits a new complaint about a Student or Staff / Facility with optional attachment evidence.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        complaintAbout: 'Staff / Facility',
+        departmentRole: 'Maintenance Staff',
+        involvedPerson: 'Sunil Kumar (Electrician)',
+        subject: 'Defective Projector Cable in Senior AV Room',
+        details: 'HDMI connector is loose and loses video signal intermittently.',
+        attachmentName: '',
+        attachmentUrl: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Complaint submitted successfully',
+        data: { id: 'complaint-uuid', complaintCode: 'CMP-2026-088', status: 'Open' },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId, subject, and details are required' }, null, 2),
+  },
+  {
+    id: 'teacher-complaints-update',
+    title: 'Teacher Complaints — Update Status / Resolution',
+    method: 'PATCH',
+    path: '/api/teacher/complaints/complaint-uuid',
+    description: 'Updates a complaint status (Open | In Progress | Closed) and resolutionNotes.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', status: 'Closed', resolutionNotes: 'Cable replaced and tested.' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Complaint updated successfully', data: { id: 'complaint-uuid', status: 'Closed' } },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Complaint not found' }, null, 2),
+  },
+  {
+    id: 'teacher-feedback-list',
+    title: 'Teacher Feedback — List & Filter Feedback',
+    method: 'GET',
+    path: '/api/teacher/feedback',
+    description:
+      'Fetches feedback items scoped to institutionId with summary counts (total, openCount, inProgressCount, closedCount). Supports status, feedbackAbout, fromDate, toDate, and search.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', status: 'all', fromDate: '', toDate: '', search: '' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { total: 4, openCount: 1, inProgressCount: 1, closedCount: 2 },
+        count: 1,
+        data: [
+          {
+            id: 'feedback-uuid',
+            feedbackCode: 'FB-2026-004',
+            feedbackAbout: 'Organization / Facility',
+            departmentArea: 'Organization / Library',
+            subject: 'Library Reference Books Update',
+            rating: 3,
+            status: 'Open',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-feedback-create',
+    title: 'Teacher Feedback — Add Feedback (Staff / Facility)',
+    method: 'POST',
+    path: '/api/teacher/feedback',
+    description: 'Submits new feedback about a Staff Member or Organization / Facility with a 1-5 star rating and optional attachment.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        feedbackAbout: 'Organization / Facility',
+        departmentArea: 'Classroom Infrastructure',
+        subject: 'Interactive Smart Boards in Grade 10',
+        details: 'Stylus touch calibration is slightly off in Room 102.',
+        rating: 4,
+        attachmentName: '',
+        attachmentUrl: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Feedback submitted successfully',
+        data: { id: 'feedback-uuid', feedbackCode: 'FB-2026-003', rating: 4, status: 'Open' },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId, subject, and details are required' }, null, 2),
+  },
+  {
+    id: 'teacher-feedback-update',
+    title: 'Teacher Feedback — Update Status / Resolution',
+    method: 'PATCH',
+    path: '/api/teacher/feedback/feedback-uuid',
+    description: 'Updates feedback status (Open | In Progress | Closed) and resolutionNotes.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', status: 'Closed', resolutionNotes: 'Calibration completed.' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Feedback updated successfully', data: { id: 'feedback-uuid', status: 'Closed' } },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Feedback not found' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
   const [activeTab, setActiveTab] = useState<'teacher' | 'student'>('teacher')
+  const [teacherModule, setTeacherModule] = useState<string>('All')
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [tryBodies, setTryBodies] = useState<Record<string, string>>(() =>
     Object.fromEntries(API_ENDPOINTS.map(ep => [ep.id, ep.requestBody]))
@@ -343,11 +1653,27 @@ export default function ApiDocsPage() {
   const handleTryIt = async (ep: ApiEndpointDoc) => {
     setLoadingId(ep.id)
     try {
-      const res = await fetch(ep.path, {
+      let targetUrl = ep.path
+      const fetchInit: RequestInit = {
         method: ep.method,
         headers: { 'Content-Type': 'application/json' },
-        body: tryBodies[ep.id],
-      })
+      }
+      if (ep.method === 'GET') {
+        try {
+          const parsed = JSON.parse(tryBodies[ep.id] || '{}')
+          const qs = new URLSearchParams()
+          Object.entries(parsed).forEach(([k, v]) => {
+            if (v !== '' && v !== null && v !== undefined) qs.set(k, String(v))
+          })
+          const basePath = ep.path.split('?')[0]
+          targetUrl = qs.toString() ? `${basePath}?${qs.toString()}` : basePath
+        } catch {
+          // keep ep.path
+        }
+      } else {
+        fetchInit.body = tryBodies[ep.id]
+      }
+      const res = await fetch(targetUrl, fetchInit)
       const data = await res.json()
       setLiveResponses(prev => ({
         ...prev,
@@ -409,9 +1735,69 @@ export default function ApiDocsPage() {
           </button>
         </div>
 
-        {API_ENDPOINTS.filter(ep =>
-          activeTab === 'teacher' ? ep.path.startsWith('/api/teacher') : ep.path.startsWith('/api/student')
-        ).map(ep => {
+        {activeTab === 'teacher' && (
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { label: 'All', match: '' },
+              { label: 'Auth', match: '/api/teacher/auth' },
+              { label: 'Gate Pass', match: '/api/teacher/gate-pass' },
+              { label: 'Academic Calendar', match: '/api/teacher/academic-calendar' },
+              { label: 'Transport', match: '/api/teacher/transport' },
+              { label: 'Notice Board', match: '/api/teacher/notices' },
+              { label: 'Phonebook', match: '/api/teacher/phonebook' },
+              { label: 'Fee Collection', match: '/api/teacher/fees-collection' },
+              { label: 'Students & Classes', match: '/api/teacher/classes|/api/teacher/students' },
+              { label: 'Homework', match: '/api/teacher/homework' },
+              { label: 'Attendance', match: '/api/teacher/attendance' },
+              { label: 'Lesson Plans', match: '/api/teacher/lesson-plans' },
+              { label: 'Timetable', match: '/api/teacher/timetable' },
+              { label: 'Leave', match: '/api/teacher/leave' },
+              { label: 'Student Leave', match: '/api/teacher/student-leave' },
+              { label: 'Complaints', match: '/api/teacher/complaints' },
+              { label: 'Feedback', match: '/api/teacher/feedback' },
+              { label: 'Payment Verification', match: '/api/teacher/payment-verification' },
+            ].map(mod => (
+              <button
+                key={mod.label}
+                type="button"
+                onClick={() => setTeacherModule(mod.label)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
+                  teacherModule === mod.label
+                    ? 'bg-teal-600 text-white border-teal-600'
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100'
+                }`}
+              >
+                {mod.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {API_ENDPOINTS.filter(ep => {
+          if (activeTab === 'student') return ep.path.startsWith('/api/student')
+          if (!ep.path.startsWith('/api/teacher')) return false
+          if (teacherModule === 'All') return true
+          if (teacherModule === 'Auth') return ep.path.startsWith('/api/teacher/auth')
+          if (teacherModule === 'Gate Pass') return ep.path.startsWith('/api/teacher/gate-pass')
+          if (teacherModule === 'Academic Calendar') return ep.path.startsWith('/api/teacher/academic-calendar')
+          if (teacherModule === 'Transport') return ep.path.startsWith('/api/teacher/transport')
+          if (teacherModule === 'Notice Board') return ep.path.startsWith('/api/teacher/notices')
+          if (teacherModule === 'Phonebook') return ep.path.startsWith('/api/teacher/phonebook')
+          if (teacherModule === 'Fee Collection') return ep.path.startsWith('/api/teacher/fees-collection')
+          if (teacherModule === 'Students & Classes') {
+            return ep.path.startsWith('/api/teacher/classes') || ep.path.startsWith('/api/teacher/students')
+          }
+          if (teacherModule === 'Homework') return ep.path.startsWith('/api/teacher/homework')
+          if (teacherModule === 'Attendance') return ep.path.startsWith('/api/teacher/attendance')
+          if (teacherModule === 'Lesson Plans') return ep.path.startsWith('/api/teacher/lesson-plans')
+          if (teacherModule === 'Timetable') return ep.path.startsWith('/api/teacher/timetable')
+          if (teacherModule === 'Leave') return ep.path.startsWith('/api/teacher/leave')
+          if (teacherModule === 'Student Leave') return ep.path.startsWith('/api/teacher/student-leave')
+          if (teacherModule === 'Complaints') return ep.path.startsWith('/api/teacher/complaints')
+          if (teacherModule === 'Feedback') return ep.path.startsWith('/api/teacher/feedback')
+          if (teacherModule === 'Payment Verification') return ep.path.startsWith('/api/teacher/payment-verification')
+          return true
+        }).map(ep => {
           const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
           const fullUrl = `${origin}${ep.path}`
           const curlCmd = `curl -X ${ep.method} "${fullUrl}" -H "Content-Type: application/json" -d '${tryBodies[ep.id].replace(/\s+/g, ' ')}'`
