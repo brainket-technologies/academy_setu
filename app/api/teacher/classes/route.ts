@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
 
     const search = (req.nextUrl.searchParams.get('search') || '').trim()
     const params: any[] = [institutionId]
-    const conditions: string[] = ['institution_id = $1']
+    const conditions: string[] = ['institution_id::text = $1']
 
     if (search) {
       params.push(`%${search}%`)

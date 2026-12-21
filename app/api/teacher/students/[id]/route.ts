@@ -51,10 +51,9 @@ export async function GET(
         COALESCE(email, '') as email,
         avatar,
         status,
-        details,
         created_at as "createdAt"
        FROM institute_students
-       WHERE id = $1 AND institution_id = $2
+       WHERE id::text = $1 AND institution_id::text = $2
        LIMIT 1`,
       [id, institutionId]
     )
@@ -67,7 +66,7 @@ export async function GET(
     }
 
     const s = res.rows[0]
-    const d = (s.details || {}) as Record<string, any>
+    const d: Record<string, any> = {}
 
     return NextResponse.json({
       success: true,

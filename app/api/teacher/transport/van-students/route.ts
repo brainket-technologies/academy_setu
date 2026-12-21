@@ -38,12 +38,8 @@ export async function GET(req: NextRequest) {
     const search = (req.nextUrl.searchParams.get('search') || '').trim()
 
     const params: any[] = [institutionId]
-    const conditions: string[] = ['institution_id = $1']
+    const conditions: string[] = ['institution_id::text = $1']
 
-    if (vehicleNo) {
-      params.push(vehicleNo)
-      conditions.push(`(COALESCE(details->>'vehicleNo', '') = $${params.length} OR COALESCE(details->>'transportVehicleNo', '') = $${params.length})`)
-    }
     if (className && className.toLowerCase() !== 'all classes') {
       params.push(className)
       conditions.push(`LOWER(COALESCE(class_name, '')) = LOWER($${params.length})`)
@@ -69,8 +65,8 @@ export async function GET(req: NextRequest) {
         admission_no as "admissionNo",
         COALESCE(class_name, '') as "className",
         COALESCE(section_name, 'A') as "sectionName",
-        COALESCE(details->>'pickupStop', details->>'stoppage', '') as "pickupStop",
-        COALESCE(details->>'pickupTime', '') as "pickupTime",
+        '' as "pickupStop",
+        '' as "pickupTime",
         COALESCE(contact, '') as contact
        FROM institute_students
        WHERE ${conditions.join(' AND ')}

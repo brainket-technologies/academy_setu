@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     }
 
     const params: any[] = [institutionId]
-    const conditions: string[] = ['institution_id = $1']
+    const conditions: string[] = ['institution_id::text = $1']
 
     if (className && className.toLowerCase() !== 'all classes') {
       params.push(className)
@@ -55,8 +55,8 @@ export async function GET(req: NextRequest) {
         admission_no as "admissionNo",
         COALESCE(class_name, '') as "className",
         COALESCE(section_name, 'A') as "sectionName",
-        COALESCE(details->>'fatherName', details->>'father_name', details->>'parentName', '') as "parentName",
-        COALESCE(details->>'fatherMobile', details->>'father_mobile', contact, '') as "parentsMobile"
+        '' as "parentName",
+        COALESCE(contact, '') as "parentsMobile"
        FROM institute_students
        WHERE ${conditions.join(' AND ')}
        ORDER BY roll_no ASC, name ASC`,

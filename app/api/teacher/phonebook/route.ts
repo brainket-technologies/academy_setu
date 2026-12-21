@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     const search = (req.nextUrl.searchParams.get('search') || '').trim()
 
     const params: any[] = [institutionId]
-    const conditions: string[] = ['institution_id = $1']
+    const conditions: string[] = ['institution_id::text = $1']
 
     if (className && className.toLowerCase() !== 'all classes') {
       params.push(className)
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
       params.push(`%${search}%`)
       const idx = params.length
       conditions.push(
-        `(COALESCE(name, '') ILIKE $${idx} OR COALESCE(admission_no, '') ILIKE $${idx} OR COALESCE(roll_no::text, '') ILIKE $${idx} OR COALESCE(contact, '') ILIKE $${idx} OR COALESCE(details->>'fatherMobile', '') ILIKE $${idx} OR COALESCE(details->>'motherMobile', '') ILIKE $${idx})`
+        `(COALESCE(name, '') ILIKE $${idx} OR COALESCE(admission_no, '') ILIKE $${idx} OR COALESCE(roll_no::text, '') ILIKE $${idx} OR COALESCE(contact, '') ILIKE $${idx})`
       )
     }
 
@@ -64,10 +64,10 @@ export async function GET(req: NextRequest) {
         COALESCE(class_name, '') as "className",
         COALESCE(section_name, '') as "sectionName",
         COALESCE(contact, '') as "primaryMobile",
-        COALESCE(details->>'fatherName', details->>'father_name', '') as "fatherName",
-        COALESCE(details->>'fatherMobile', details->>'father_mobile', contact, '') as "fatherMobile",
-        COALESCE(details->>'motherName', details->>'mother_name', '') as "motherName",
-        COALESCE(details->>'motherMobile', details->>'mother_mobile', '') as "motherMobile",
+        '' as "fatherName",
+        COALESCE(contact, '') as "fatherMobile",
+        '' as "motherName",
+        '' as "motherMobile",
         avatar
        FROM institute_students
        WHERE ${conditions.join(' AND ')}
