@@ -9,7 +9,7 @@ import {
   FileMinus, Cpu, ShoppingCart, Bus, ClipboardCheck, CalendarOff, 
   Banknote, TrendingDown, TrendingUp, Settings2, BookOpen, Book, 
   Clock, Smartphone, Bell, MessageSquare, Megaphone, Mail, 
-  Calendar, Ticket, Files, MonitorPlay, Image, LifeBuoy, Home, AlertTriangle, 
+  Calendar, Ticket, Files, MonitorPlay, Image, LifeBuoy, Home, AlertTriangle, Lightbulb, 
   Tag, FileSignature, Database, Settings, ShieldCheck, LogOut, 
   ChevronDown, X, Globe
 } from 'lucide-react'
@@ -280,6 +280,7 @@ export function InstituteSidebar({ isOpen, onClose }: { isOpen?: boolean; onClos
     { icon: Image, label: 'Events Gallery', href: '/institute/gallery' },
     { icon: AlertTriangle, label: 'Complaints', href: '/institute/complaints' },
     { icon: MessageSquare, label: 'Feedback', href: '/institute/feedback' },
+    { icon: Lightbulb, label: 'Suggestions', href: '/institute/suggestions' },
     { icon: LifeBuoy, label: 'Support Tickets', href: '/institute/support' },
     { icon: Home, label: 'House / Blocks', href: '/institute/house' },
     { icon: Tag, label: 'Tags', href: '/institute/tags' },

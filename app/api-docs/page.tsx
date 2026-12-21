@@ -1632,6 +1632,194 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ success: false, error: 'Feedback not found' }, null, 2),
   },
+  {
+    id: 'teacher-suggestions-list',
+    title: 'Teacher Suggestions — List & Filter Suggestions',
+    method: 'GET',
+    path: '/api/teacher/suggestions',
+    description:
+      'Fetches suggestions scoped to institutionId with summary counts (total, openCount, inProgressCount, closedCount). Supports status, category, fromDate, toDate, and search.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', status: 'all', fromDate: '', toDate: '', search: '' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { total: 4, openCount: 1, inProgressCount: 1, closedCount: 2 },
+        count: 1,
+        data: [
+          {
+            id: 'suggestion-uuid',
+            suggestionCode: 'SUG-2026-042',
+            category: 'Academic & Curriculum',
+            title: 'AI & Robotics Hands-on Lab for Classes 9 & 10',
+            status: 'In Progress',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-suggestions-create',
+    title: 'Teacher Suggestions — Add Suggestion',
+    method: 'POST',
+    path: '/api/teacher/suggestions',
+    description: 'Submits a new innovation or improvement suggestion with optional supporting proposal attachment.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        category: 'Academic & Curriculum',
+        title: 'AI & Robotics Experiential Coding Lab',
+        details: 'Introduce weekend experiential workshops on micro-controllers and Python.',
+        attachmentName: '',
+        attachmentUrl: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Suggestion submitted successfully',
+        data: { id: 'suggestion-uuid', suggestionCode: 'SUG-2026-042', status: 'Open' },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId, title, and details are required' }, null, 2),
+  },
+  {
+    id: 'teacher-suggestions-update',
+    title: 'Teacher Suggestions — Update Status / Review Notes',
+    method: 'PATCH',
+    path: '/api/teacher/suggestions/suggestion-uuid',
+    description: 'Updates suggestion status (Open | In Progress | Closed) and resolutionNotes.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', status: 'Closed', resolutionNotes: 'Approved for next term.' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Suggestion updated successfully', data: { id: 'suggestion-uuid', status: 'Closed' } },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Suggestion not found' }, null, 2),
+  },
+  {
+    id: 'teacher-gate-pass-update',
+    title: 'Teacher Gate Pass — Update / Exit Gate',
+    method: 'PATCH',
+    path: '/api/teacher/gate-pass/gate-pass-uuid',
+    description: 'Updates entryGate, exitGate, status, or vehicleNo for a gate pass.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', exitGate: 'Exit Gate - 3', status: 'Exited' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Gate pass updated', data: { id: 'gate-pass-uuid', exitGate: 'Exit Gate - 3', status: 'Exited' } },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Gate pass not found for this institution' }, null, 2),
+  },
+  {
+    id: 'teacher-gate-pass-students',
+    title: 'Teacher Gate Pass — Student Dropdown Lookup',
+    method: 'GET',
+    path: '/api/teacher/gate-pass/students',
+    description: 'Fetches students filtered by institutionId, className, and sectionName for Gate Pass dropdowns.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', className: 'Class V', sectionName: 'B' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, data: [{ id: 'student-uuid', name: 'Ansh', rollNo: 19, className: 'Class V', sectionName: 'B', parentsMobile: '9999999999' }] },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId query param is required' }, null, 2),
+  },
+  {
+    id: 'teacher-fees-student-detail',
+    title: 'Teacher Fee Collection — Student Fee Breakdown & Banks',
+    method: 'GET',
+    path: '/api/teacher/fees-collection/student-uuid',
+    description: 'Fetches student due months, fee heads, and Online Manual Pay bank details (QR/Account/UPI).',
+    requestBody: JSON.stringify({ institutionId: 'inst-id' }, null, 2),
+    successResponse: JSON.stringify(
+      { success: true, student: { id: 'student-uuid', name: 'Abhi Kumar' }, totalDue: 4000, months: [], onlineManualBanks: [] },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Student not found for this institution' }, null, 2),
+  },
+  {
+    id: 'teacher-profile-detail',
+    title: 'Teacher Profile — Full Detail (Attendance, Personal, Documents)',
+    method: 'GET',
+    path: '/api/teacher/profile',
+    description:
+      'Fetches full profile for the logged-in teacher: header info, Attendance & Leave Quota summary, Personal (Basic, Background, Address), and Documents.',
+    requestBody: JSON.stringify({ teacherId: 'teacher-uuid' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        data: {
+          id: 'teacher-uuid',
+          name: 'Ashok Kumar',
+          idNo: 'Teach123',
+          gender: 'Male',
+          religion: 'Hindu',
+          category: 'OBC',
+          attendanceRecord: { percentage: 98.5, totalPresent: 70, absent: 2, leave: 1, halfDay: 0 },
+          personal: {
+            basicInfo: { name: 'Ashok Kumar', email: 'ashokkumar123@gmail.com', mobile: '+91 9999999999' },
+            backgroundDetails: { nationality: 'Indian', biometricId: 'AS123456' },
+            addressInfo: { city: 'Noida', state: 'Uttar Pradesh', country: 'India' },
+          },
+          documents: { experienceLetterUrl: '', profilePhotoUrl: '', items: [] },
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Teacher Bearer token (or teacherId query param) is required' }, null, 2),
+  },
+  {
+    id: 'teacher-change-password',
+    title: 'Teacher Change Password — Update Password',
+    method: 'POST',
+    path: '/api/teacher/auth/change-password',
+    description:
+      'Updates the logged-in teacher password using Bearer token (or teacherId), newPassword, and confirmPassword.',
+    requestBody: JSON.stringify(
+      {
+        teacherId: 'teacher-uuid',
+        newPassword: 'new_secure_password',
+        confirmPassword: 'new_secure_password',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Password updated successfully' },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      { success: false, error: 'New password and confirm password do not match' },
+      null,
+      2
+    ),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -1755,6 +1943,8 @@ export default function ApiDocsPage() {
               { label: 'Student Leave', match: '/api/teacher/student-leave' },
               { label: 'Complaints', match: '/api/teacher/complaints' },
               { label: 'Feedback', match: '/api/teacher/feedback' },
+              { label: 'Suggestions', match: '/api/teacher/suggestions' },
+              { label: 'Profile', match: '/api/teacher/profile' },
               { label: 'Payment Verification', match: '/api/teacher/payment-verification' },
             ].map(mod => (
               <button
@@ -1795,6 +1985,8 @@ export default function ApiDocsPage() {
           if (teacherModule === 'Student Leave') return ep.path.startsWith('/api/teacher/student-leave')
           if (teacherModule === 'Complaints') return ep.path.startsWith('/api/teacher/complaints')
           if (teacherModule === 'Feedback') return ep.path.startsWith('/api/teacher/feedback')
+          if (teacherModule === 'Suggestions') return ep.path.startsWith('/api/teacher/suggestions')
+          if (teacherModule === 'Profile') return ep.path.startsWith('/api/teacher/profile')
           if (teacherModule === 'Payment Verification') return ep.path.startsWith('/api/teacher/payment-verification')
           return true
         }).map(ep => {

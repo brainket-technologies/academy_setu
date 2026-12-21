@@ -27,7 +27,12 @@ export async function POST(req: NextRequest) {
     const res = await pool.query(
       `SELECT id, institution_id, username, name, email, contact, assigned_classes, status, avatar, password_hash, details
        FROM institute_teachers
-       WHERE (LOWER(email) = LOWER($1) OR LOWER(username) = LOWER($1))
+       WHERE (
+         LOWER(COALESCE(email, '')) = LOWER($1)
+         OR LOWER(COALESCE(username, '')) = LOWER($1)
+         OR LOWER(COALESCE(details->'personal'->>'email', '')) = LOWER($1)
+         OR LOWER(COALESCE(details->'personal'->>'username', '')) = LOWER($1)
+       )
        LIMIT 1`,
       [identifier]
     )
@@ -49,14 +54,15 @@ export async function POST(req: NextRequest) {
     }
 
     const storedHash = teacher.password_hash as string | null
-    const detailsPassword = teacher.details?.password as string | undefined
+    const detailsPassword = (teacher.details?.personal?.password || teacher.details?.password) as string | undefined
 
     let isValid = false
     if (storedHash) {
       isValid = storedHash.startsWith('$2')
         ? await bcrypt.compare(password, storedHash)
         : password === storedHash
-    } else if (detailsPassword) {
+    }
+    if (!isValid && detailsPassword) {
       isValid = detailsPassword.startsWith('$2')
         ? await bcrypt.compare(password, detailsPassword)
         : password === detailsPassword
