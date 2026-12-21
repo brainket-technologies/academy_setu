@@ -737,6 +737,100 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
   },
   {
+    id: 'teacher-transport-vans',
+    title: 'Teacher Transport — Step 2: Vans on Route',
+    method: 'GET',
+    path: '/api/teacher/transport/vans',
+    description:
+      'Step 2: Fetches assigned vehicles (Bus/Van/Auto), driver details, and student counts for a route. Supports routeId, vehicleType (All/Bus/Van/Auto), and search.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', routeId: '', vehicleType: 'All', search: '' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [
+          {
+            routeId: 'route-uuid',
+            routeCode: 'RT-01',
+            routeName: 'Delhi — Noida Express Route',
+            vehicleNo: 'UP 32 AB 1234',
+            vehicleType: 'School Bus',
+            driverName: 'Deepak Kumar',
+            driverContact: '9876543210',
+            assignedStudents: 38,
+            capacity: 40,
+            status: 'Active',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-transport-van-classes',
+    title: 'Teacher Transport — Step 3: School Van Classes',
+    method: 'GET',
+    path: '/api/teacher/transport/van-classes',
+    description:
+      'Step 3: Fetches class & section breakdown (total students, boys, girls) for a selected van/vehicleNo.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', vehicleNo: '', className: 'All Classes', sectionName: 'All Sections' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        vehicleNo: 'UP 32 AB 1234',
+        count: 1,
+        data: [{ className: 'Class V', sectionName: 'A', studentCount: 12, boysCount: 7, girlsCount: 5 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-transport-van-students',
+    title: 'Teacher Transport — Step 4: Van Student Details',
+    method: 'GET',
+    path: '/api/teacher/transport/van-students',
+    description:
+      'Step 4: Fetches assigned students (name, gender, rollNo, admissionNo, pickupStop, pickupTime, contact) for a van & class.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', vehicleNo: '', className: 'Class V', sectionName: 'A', search: '' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [
+          {
+            id: 'student-uuid',
+            name: 'Abhi Kumar',
+            gender: 'Male',
+            rollNo: 17,
+            admissionNo: '123456',
+            pickupStop: 'Sector 15 Community Gate',
+            pickupTime: '07:15 AM',
+            contact: '9876543210',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
     id: 'teacher-notices-list',
     title: 'Teacher Student Notice Board — List Notices',
     method: 'GET',
