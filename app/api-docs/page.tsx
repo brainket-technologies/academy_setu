@@ -631,14 +631,15 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     id: 'teacher-academic-calendar',
-    title: 'Teacher Academic Calendar — List Events & Holidays',
+    title: 'Teacher Academic Calendar — Full Month Date-Wise & Classes',
     method: 'GET',
     path: '/api/teacher/academic-calendar',
     description:
-      'Fetches academic calendar events and holidays. Supports optional query params: month (YYYY-MM), className, sectionName, eventType, isHoliday (true/false), and search.',
+      'Returns class & section dropdowns (classes), every day of the month (days with dayStatus & events), and flat events list (data).',
     requestBody: JSON.stringify(
       {
-        month: '2026-12',
+        institutionId: 'inst-id',
+        month: '2026-06',
         className: 'All Classes',
         sectionName: 'All Sections',
         eventType: '',
