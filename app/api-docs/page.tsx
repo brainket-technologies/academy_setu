@@ -384,6 +384,60 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
   },
   {
+    id: 'teacher-gate-pass-visitor',
+    title: 'Teacher Gate Pass — Create Visitor Gate Pass',
+    method: 'POST',
+    path: '/api/teacher/gate-pass',
+    description:
+      'Creates a Visitor Gate Pass (without student details) using visitorName, mobileNo, vehicleNo, visitDate, visitTime, entryGate, exitGate, reason, and remarks.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        passCategory: 'one_time',
+        visitorType: 'visitor',
+        visitorName: 'Kamlesh',
+        mobileNo: '9999999999',
+        vehicleNo: 'DL01AB1234',
+        visitDate: '2026-12-21',
+        visitTime: '13:41',
+        entryGate: 'Entry Gate - 1',
+        exitGate: 'Exit Gate - 3',
+        reason: 'Parent Meeting',
+        remarks: 'Checked ID at gate',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Gate pass created successfully',
+        data: {
+          id: 'gate-pass-uuid',
+          institutionId: 'inst-id',
+          passCode: 'GP-2026-5102',
+          passCategory: 'one_time',
+          visitorType: 'visitor',
+          receiverName: 'Kamlesh',
+          receiverMobile: '9999999999',
+          entryGate: 'Entry Gate - 1',
+          exitGate: 'Exit Gate - 3',
+          status: 'Active',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'receiverName/visitorName and receiverMobile/mobileNo are required',
+      },
+      null,
+      2
+    ),
+  },
+  {
     id: 'teacher-gate-pass-permanent',
     title: 'Teacher Gate Pass — Create Permanent Gate Pass',
     method: 'POST',
@@ -1728,6 +1782,29 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       2
     ),
     errorResponse: JSON.stringify({ success: false, error: 'Gate pass not found for this institution' }, null, 2),
+  },
+  {
+    id: 'teacher-gate-pass-options',
+    title: 'Teacher Gate Pass — All Dropdown Options (Classes, Relations, Gates)',
+    method: 'GET',
+    path: '/api/teacher/gate-pass/options',
+    description:
+      'Returns all dropdown options for the Gate Pass module: passTypes, userTypes, classes (with sections), relations, entryGates, and exitGates.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        passTypes: [{ value: 'one-time', label: 'One Time Gate Pass' }, { value: 'permanent', label: 'Permanent Gate Pass' }],
+        userTypes: [{ value: 'Student', label: "Student's Relative" }, { value: 'Visitor', label: 'Visitor' }],
+        classes: [{ className: 'Class 1', sections: ['A', 'B'] }],
+        relations: ['Father', 'Mother', 'Brother', 'Sister', 'Uncle', 'Aunt', 'Grandparent', 'Guardian', 'Driver'],
+        entryGates: ['Gate 1', 'Gate 2', 'Gate 3', 'Main Gate'],
+        exitGates: ['Gate 1', 'Gate 2', 'Gate 3', 'Main Gate'],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId query param (or Teacher Bearer token) is required' }, null, 2),
   },
   {
     id: 'teacher-gate-pass-students',

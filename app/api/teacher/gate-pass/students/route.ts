@@ -1,15 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
+import { decrypt } from '@/lib/session'
+
+async function resolveInstitutionId(req: NextRequest): Promise<string> {
+  const qInst = req.nextUrl.searchParams.get('institutionId')
+  if (qInst) return qInst
+
+  const authHeader = req.headers.get('authorization') || ''
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+  const token = bearer || req.cookies.get('teacher_session')?.value || ''
+  if (token) {
+    const payload = await decrypt(token)
+    if (payload?.userId) {
+      const tRes = await pool.query(
+        `SELECT institution_id FROM institute_teachers WHERE id = $1 LIMIT 1`,
+        [payload.userId]
+      )
+      if (tRes.rows.length > 0) return tRes.rows[0].institution_id
+    }
+  }
+  return ''
+}
 
 export async function GET(req: NextRequest) {
   try {
-    const institutionId = String(req.nextUrl.searchParams.get('institutionId') || '').trim()
+    const institutionId = await resolveInstitutionId(req)
     const className = String(req.nextUrl.searchParams.get('className') || '').trim()
     const sectionName = String(req.nextUrl.searchParams.get('sectionName') || '').trim()
 
     if (!institutionId) {
       return NextResponse.json(
-        { success: false, error: 'institutionId query param is required' },
+        { success: false, error: 'institutionId query param (or Teacher Bearer token) is required' },
         { status: 400 }
       )
     }
@@ -17,11 +38,11 @@ export async function GET(req: NextRequest) {
     const params: any[] = [institutionId]
     const conditions: string[] = ['institution_id = $1']
 
-    if (className) {
+    if (className && className.toLowerCase() !== 'all classes') {
       params.push(className)
       conditions.push(`LOWER(COALESCE(class_name, '')) = LOWER($${params.length})`)
     }
-    if (sectionName) {
+    if (sectionName && sectionName.toLowerCase() !== 'all sections') {
       params.push(sectionName)
       conditions.push(`LOWER(COALESCE(section_name, '')) = LOWER($${params.length})`)
     }
@@ -31,9 +52,11 @@ export async function GET(req: NextRequest) {
         id,
         COALESCE(NULLIF(name, ''), TRIM(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, '')))) as name,
         roll_no as "rollNo",
-        class_name as "className",
-        section_name as "sectionName",
-        contact as "parentsMobile"
+        admission_no as "admissionNo",
+        COALESCE(class_name, '') as "className",
+        COALESCE(section_name, 'A') as "sectionName",
+        COALESCE(details->>'fatherName', details->>'father_name', details->>'parentName', '') as "parentName",
+        COALESCE(details->>'fatherMobile', details->>'father_mobile', contact, '') as "parentsMobile"
        FROM institute_students
        WHERE ${conditions.join(' AND ')}
        ORDER BY roll_no ASC, name ASC`,
@@ -42,6 +65,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      count: res.rows.length,
       data: res.rows,
     })
   } catch (err: any) {
