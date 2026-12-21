@@ -970,6 +970,70 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
   },
   {
+    id: 'teacher-phonebook-students',
+    title: 'Teacher Phonebook — Step 2: Class Student Directory',
+    method: 'GET',
+    path: '/api/teacher/phonebook/students',
+    description:
+      'Step 2: Fetches student directory for a selected className & sectionName with search by Name, Roll No., or Mobile No.',
+    requestBody: JSON.stringify(
+      { institutionId: 'inst-id', className: 'Class V', sectionName: 'A', search: '' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        className: 'Class V',
+        sectionName: 'A',
+        count: 1,
+        data: [
+          {
+            id: 'student-uuid',
+            name: 'Abhi Kumar',
+            gender: 'Male',
+            rollNo: 1,
+            admissionNo: '1201',
+            primaryMobile: '9876543210',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-phonebook-contacts',
+    title: 'Teacher Phonebook — Step 3: Parent & Guardian Contacts',
+    method: 'GET',
+    path: '/api/teacher/phonebook/student-uuid',
+    description:
+      'Step 3: Fetches Father, Mother, and Primary/Student mobile numbers for a clicked student.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        data: {
+          id: 'student-uuid',
+          name: 'Abhi Kumar',
+          rollNo: 1,
+          admissionNo: '1201',
+          contacts: {
+            fatherName: '',
+            fatherMobile: '9876543210',
+            motherName: '',
+            motherMobile: '',
+            primaryMobile: '9876543210',
+          },
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Student not found for this institution' }, null, 2),
+  },
+  {
     id: 'teacher-fees-directory',
     title: 'Teacher Fee Collection — Class & Student Directory',
     method: 'GET',
