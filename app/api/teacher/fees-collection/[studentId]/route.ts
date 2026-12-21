@@ -30,7 +30,7 @@ export async function GET(
         COALESCE(fee, 0) as fee,
         avatar
        FROM institute_students
-       WHERE id = $1 AND institution_id = $2
+       WHERE id::text = $1 AND institution_id::text = $2
        LIMIT 1`,
       [studentId, institutionId]
     )
@@ -44,20 +44,68 @@ export async function GET(
 
     const student = stuRes.rows[0]
     const baseFee = Number(student.fee || 0)
+    const totalDue = String(student.feesStatus).toLowerCase() === 'paid' ? 0 : baseFee
 
-    const banksRes = await pool.query(
-      `SELECT id, bank_name as "bankName", account_no as "accountNo", ifsc_code as "ifscCode", holder_name as "holderName", upi_id as "upiId"
-       FROM institute_bank_accounts
-       WHERE institution_id = $1
-       ORDER BY created_at ASC`,
-      [institutionId]
-    ).catch(() => ({ rows: [] }))
+    const [banksRes, verifiersRes, receiversRes] = await Promise.all([
+      pool.query(
+        `SELECT id, bank_name as "bankName", account_no as "accountNo", ifsc_code as "ifscCode", holder_name as "holderName", upi_id as "upiId"
+         FROM institute_bank_accounts
+         WHERE institution_id::text = $1
+         ORDER BY created_at ASC`,
+        [institutionId]
+      ).catch(() => ({ rows: [] as any[] })),
+      pool.query(
+        `SELECT id, name as "verifierName", role, assigned_bank_name as "bankName", assigned_account_no as "accountNo", status
+         FROM institute_verifiers
+         WHERE institution_id::text = $1 AND status = 'Active'
+         ORDER BY created_at ASC`,
+        [institutionId]
+      ).catch(() => ({ rows: [] as any[] })),
+      pool.query(
+        `SELECT id, name, role, fee_type as "feeType", status
+         FROM institute_cash_receivers
+         WHERE institution_id::text = $1 AND status = 'Active'
+         ORDER BY created_at ASC`,
+        [institutionId]
+      ).catch(() => ({ rows: [] as any[] })),
+    ])
+
+    // Merge bank accounts with assigned verifiers
+    const onlineManualBanks = banksRes.rows.map((b: any) => {
+      const verifier = verifiersRes.rows.find(
+        (v: any) => String(v.bankName || '').toLowerCase() === String(b.bankName || '').toLowerCase()
+      )
+      return {
+        ...b,
+        verifierId: verifier?.id || null,
+        verifierName: verifier?.verifierName || null,
+      }
+    })
+
+    // Include any verifier bank not in institute_bank_accounts
+    for (const v of verifiersRes.rows) {
+      const exists = onlineManualBanks.some(
+        (b: any) => String(b.bankName || '').toLowerCase() === String(v.bankName || '').toLowerCase()
+      )
+      if (!exists && v.bankName) {
+        onlineManualBanks.push({
+          id: v.id,
+          bankName: v.bankName,
+          accountNo: v.accountNo || '',
+          ifscCode: '',
+          holderName: v.verifierName || '',
+          upiId: '',
+          verifierId: v.id,
+          verifierName: v.verifierName,
+        })
+      }
+    }
 
     const months = [
       {
         month: 'Current Month',
         dueDate: new Date().toISOString().split('T')[0],
-        totalDue: student.feesStatus.toLowerCase() === 'paid' ? 0 : baseFee,
+        totalDue,
         heads: [
           { name: 'Class Fee', amount: baseFee },
         ],
@@ -67,9 +115,10 @@ export async function GET(
     return NextResponse.json({
       success: true,
       student,
-      totalDue: student.feesStatus.toLowerCase() === 'paid' ? 0 : baseFee,
+      totalDue,
       months,
-      onlineManualBanks: banksRes.rows,
+      onlineManualBanks,
+      cashReceivers: receiversRes.rows,
     })
   } catch (err: any) {
     return NextResponse.json(
