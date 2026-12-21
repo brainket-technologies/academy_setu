@@ -324,6 +324,101 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
   },
   {
+    id: 'teacher-gate-pass-list-onetime',
+    title: 'Teacher Gate Pass — Show One-Time Gate Passes',
+    method: 'GET',
+    path: '/api/teacher/gate-pass',
+    description:
+      'Fetches One-Time Gate Passes (Student & Visitor) for Recent Visits. Supports search, userType (All/Student/Visitor), fromDate, and toDate.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        passType: 'one-time',
+        userType: 'All',
+        search: '',
+        fromDate: '',
+        toDate: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { totalPasses: 2, todayPasses: 1, studentPasses: 1, visitorPasses: 1 },
+        count: 2,
+        data: [
+          {
+            id: 'gate-pass-uuid',
+            passType: 'one-time',
+            userType: 'Student',
+            studentName: 'Ansh',
+            rollNo: '19',
+            className: 'Class V',
+            sectionName: 'B',
+            receiverName: 'Kamlesh',
+            receiverRelation: 'Brother',
+            receiverMobile: '9999999999',
+            entryGate: 'Entry Gate - 1',
+            exitGate: 'Exit Gate - 3',
+            visitDate: '2025-01-03',
+            status: 'Active',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-gate-pass-list-permanent',
+    title: 'Teacher Gate Pass — Show Permanent Gate Passes',
+    method: 'GET',
+    path: '/api/teacher/gate-pass',
+    description:
+      'Fetches Permanent Gate Passes (Registrations & Recent Visits) scoped to institutionId.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        passType: 'permanent',
+        userType: 'All',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { totalPasses: 3, todayPasses: 0, studentPasses: 3, visitorPasses: 0 },
+        count: 3,
+        data: [
+          {
+            id: 'gate-pass-uuid',
+            passType: 'permanent',
+            userType: 'Student',
+            studentName: 'Ansh',
+            rollNo: '19',
+            className: 'Class V',
+            sectionName: 'B',
+            receiverName: 'Kamlesh',
+            receiverRelation: 'Brother',
+            receiverMobile: '9999999999',
+            entryGate: 'Entry Gate - 1',
+            exitGate: 'Exit Gate - 2',
+            validFrom: '2025-06-03',
+            validTo: '2026-03-31',
+            status: 'Active',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
     id: 'teacher-gate-pass-create',
     title: 'Teacher Gate Pass — Create (One-Time / Permanent)',
     method: 'POST',
