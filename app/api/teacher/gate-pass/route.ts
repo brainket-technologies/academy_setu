@@ -272,7 +272,7 @@ export async function POST(req: NextRequest) {
         body.remarks || null,
         body.visitDate || null,
         body.visitTime || null,
-        body.photoUrl || null,
+        body.photoUrl || body.receiverPhotoUrl || body.visitorPhotoUrl || null,
       ]
     )
 
