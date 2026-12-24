@@ -134,18 +134,16 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
   },
   {
-    id: 'teacher-forgot-password',
-    title: 'Teacher Forgot / Reset Password',
+    id: 'teacher-forgot-password-send-otp',
+    title: 'Teacher Forgot Password Step 1 — Send OTP',
     method: 'POST',
-    path: '/api/teacher/auth/forgot-password',
+    path: '/api/teacher/auth/forgot-password/send-otp',
     description:
-      'Step 1: Send { email } or { phone } to receive a 4-digit reset OTP. Step 2: Send { email/phone, otp, newPassword } to reset the password.',
+      'Step 1: Matches active teacher by username/email/phone + optional Other Details (registrationNo / dob), and generates default OTP 1234 valid for 10 minutes.',
     requestBody: JSON.stringify(
       {
-        phone: '9876543210',
-        registrationNo: 'REG-2026-001',
-        otp: '4821',
-        newPassword: 'new_secure_password',
+        username: 'sudhirawat123@gmail.com',
+        registrationNo: '',
       },
       null,
       2
@@ -153,16 +151,80 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     successResponse: JSON.stringify(
       {
         success: true,
-        message: 'Password reset successfully. You can now login with your new password.',
+        message: 'OTP sent successfully',
+        teacherId: 'teacher-uuid',
+        username: 'sudhirawat123@gmail.com',
+        maskedPhone: '******0099',
+        otp: '1234',
+        expiresInMinutes: 10,
       },
       null,
       2
     ),
     errorResponse: JSON.stringify(
+      { success: false, error: 'No teacher found matching these details' },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-forgot-password-verify-otp',
+    title: 'Teacher Forgot Password Step 2 — Verify OTP',
+    method: 'POST',
+    path: '/api/teacher/auth/forgot-password/verify-otp',
+    description:
+      'Step 2: Verifies OTP (1234) for the teacher username/phone and returns a one-time resetToken.',
+    requestBody: JSON.stringify(
       {
-        success: false,
-        error: 'Invalid or expired OTP',
+        username: 'sudhirawat123@gmail.com',
+        otp: '1234',
       },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'OTP verified successfully',
+        teacherId: 'teacher-uuid',
+        resetToken: 'reset-uuid-token',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      { success: false, error: 'Invalid or expired OTP' },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-forgot-password-reset',
+    title: 'Teacher Forgot Password Step 3 — Set New Password',
+    method: 'POST',
+    path: '/api/teacher/auth/forgot-password/reset-password',
+    description:
+      'Step 3: Resets the teacher password using the resetToken from Step 2.',
+    requestBody: JSON.stringify(
+      {
+        resetToken: 'reset-uuid-token',
+        newPassword: 'new_secure_password',
+        confirmPassword: 'new_secure_password',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Password reset successfully',
+        teacherId: 'teacher-uuid',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      { success: false, error: 'Invalid or expired reset token' },
       null,
       2
     ),
