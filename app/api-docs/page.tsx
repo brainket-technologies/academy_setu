@@ -3462,6 +3462,162 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'School / Institution not found' }, null, 2),
   },
+  {
+    id: 'student-dashboard-get',
+    title: 'Student Dashboard — Fees, Attendance Today & Homework Status',
+    method: 'GET',
+    path: '/api/student/dashboard',
+    description:
+      'Returns student home dashboard summary: fees (currentDue, totalDue, totalPaid, totalFee), attendanceToday (status, isPresent, label), homeworkToday (status, isCompleted, completedCount, pendingCount, label), and unread notification count.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        student: {
+          id: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+          studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+          name: 'Aman Yadav',
+          classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+          sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        },
+        fees: { currentDue: 12000, totalDue: 24000, totalPaid: 12000, totalFee: 36000 },
+        attendanceToday: { date: '2026-12-25', status: 'Present', isPresent: true, label: 'Aman Yadav Present Today' },
+        homeworkToday: {
+          date: '2026-12-25',
+          status: 'Not Completed',
+          isCompleted: false,
+          totalCount: 2,
+          completedCount: 0,
+          pendingCount: 2,
+          label: 'Today Homework are not completed',
+        },
+        notifications: { unreadCount: 3, totalCount: 5 },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-notifications-list',
+    title: 'Student Notifications — List (All / Unread / Read)',
+    method: 'GET',
+    path: '/api/student/notifications',
+    description:
+      'Lists notifications for the student with filter (all | unread | read) and summary counts (total, unread, read).',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        filter: 'all',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        filter: 'all',
+        summary: { total: 5, unread: 3, read: 2 },
+        notifications: [
+          {
+            id: 'notif-uuid',
+            title: 'Fee Reminder',
+            message: 'Please clear your Q3 fee before 30 Dec.',
+            targetAudience: 'All',
+            isRead: false,
+            readAt: null,
+            sentAt: '2026-12-25T00:00:00.000Z',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-notifications-mark-all-read',
+    title: 'Student Notifications — Mark All as Read',
+    method: 'PATCH',
+    path: '/api/student/notifications',
+    description: 'Marks all unread notifications as read for the logged-in student.',
+    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d' }, null, 2),
+    successResponse: JSON.stringify(
+      { success: true, message: 'All notifications marked as read', markedCount: 3 },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-notification-detail',
+    title: 'Student Notifications — Details',
+    method: 'GET',
+    path: '/api/student/notifications/[id]',
+    description: 'Fetches notification detail (optionally pass markAsRead=true to auto-mark as read).',
+    requestBody: JSON.stringify(
+      { id: 'notif-uuid', studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', markAsRead: 'true' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        notification: {
+          id: 'notif-uuid',
+          title: 'Fee Reminder',
+          message: 'Please clear your Q3 fee before 30 Dec.',
+          isRead: true,
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Notification not found' }, null, 2),
+  },
+  {
+    id: 'student-notification-mark-read',
+    title: 'Student Notifications — Mark as Read / Unread',
+    method: 'PATCH',
+    path: '/api/student/notifications/[id]',
+    description: 'Marks a single notification as read (isRead: true) or unread (isRead: false).',
+    requestBody: JSON.stringify(
+      { id: 'notif-uuid', studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', isRead: true },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Notification marked as read', notificationId: 'notif-uuid', isRead: true },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-notification-delete',
+    title: 'Student Notifications — Delete',
+    method: 'DELETE',
+    path: '/api/student/notifications/[id]',
+    description: 'Deletes (hides) a notification for the logged-in student.',
+    requestBody: JSON.stringify(
+      { id: 'notif-uuid', studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Notification deleted successfully', notificationId: 'notif-uuid' },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -3675,6 +3831,8 @@ export default function ApiDocsPage() {
               { label: 'Attendance', match: '/api/student/attendance' },
               { label: 'Leave', match: '/api/student/leave' },
               { label: 'My School', match: '/api/student/school' },
+              { label: 'Dashboard', match: '/api/student/dashboard' },
+              { label: 'Notifications', match: '/api/student/notifications' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -3711,6 +3869,8 @@ export default function ApiDocsPage() {
             if (studentModule === 'Attendance') return ep.path.startsWith('/api/student/attendance')
             if (studentModule === 'Leave') return ep.path.startsWith('/api/student/leave')
             if (studentModule === 'My School') return ep.path.startsWith('/api/student/school')
+            if (studentModule === 'Dashboard') return ep.path.startsWith('/api/student/dashboard')
+            if (studentModule === 'Notifications') return ep.path.startsWith('/api/student/notifications')
             return true
           }
           if (!ep.path.startsWith('/api/teacher')) return false
