@@ -2597,6 +2597,146 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Lesson plan not found for this student class/section' }, null, 2),
   },
+  {
+    id: 'student-academic-calendar',
+    title: 'Student Academic Calendar — Institute-wise Month/Week/Day',
+    method: 'GET',
+    path: '/api/student/academic-calendar',
+    description:
+      'Institute-wise & class-filtered Academic Calendar for the logged-in student. Returns monthLabel, selectedDateLabel, legend (Exam, Holiday, Event, Meeting), date-wise days array for the entire month, selectedDateEvents, and events.',
+    requestBody: JSON.stringify(
+      {
+        studentId: 'student-uuid',
+        institutionId: 'inst-id',
+        month: '2026-12',
+        date: '2026-12-24',
+        view: 'month',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        view: 'month',
+        month: '2026-12',
+        monthLabel: 'December 2026',
+        selectedDate: '2026-12-24',
+        selectedDateLabel: 'Thursday, 24 December 2026',
+        legend: [
+          { type: 'Exam', color: '#ef4444' },
+          { type: 'Holiday', color: '#f97316' },
+          { type: 'Event', color: '#0d9488' },
+          { type: 'Meeting', color: '#2563eb' },
+        ],
+        selectedDateEvents: [],
+        days: [
+          {
+            date: '2026-12-25',
+            dayOfMonth: 25,
+            dayShort: 'Fri',
+            isToday: false,
+            isSelected: false,
+            isSunday: false,
+            hasEvents: true,
+            eventCount: 1,
+            primaryColor: '#f97316',
+            primaryEventType: 'Holiday',
+          },
+        ],
+        totalEvents: 1,
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-offline-tests-list',
+    title: 'Student Offline Tests Step 1 — Completed & Scheduled List',
+    method: 'GET',
+    path: '/api/student/offline-tests',
+    description:
+      'Step 1 (Offline Tests screen): Returns summary (taken, avgScore, scheduled, completedCount, scheduledCount) and tests filtered by tab (all | completed | scheduled), subject, and search, including marks, percentage, grade, rank, highestMarks, classAverage, and syllabus.',
+    requestBody: JSON.stringify(
+      {
+        studentId: 'student-uuid',
+        tab: 'completed',
+        subject: '',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        tab: 'completed',
+        summary: { taken: 6, avgScore: 90.3, scheduled: 4, completedCount: 6, scheduledCount: 4, total: 10 },
+        tests: [
+          {
+            id: 'test-uuid',
+            title: 'Mathematics Unit Test 1',
+            subject: 'Mathematics',
+            testDate: '2026-09-15',
+            timing: '10:00 AM - 11:30 AM',
+            duration: '1 hr 30 mins',
+            room: 'Room 102 · Class V-A',
+            evaluator: 'Mr. R.K. Sharma',
+            status: 'Completed',
+            resultStatus: 'Result Out',
+            marksDisplay: '46/50',
+            percentage: 92,
+            grade: 'A+',
+            rank: 2,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-offline-test-detail',
+    title: 'Student Offline Tests Step 2 — Result & Syllabus Detail',
+    method: 'GET',
+    path: '/api/student/offline-tests/[id]',
+    description:
+      'Step 2 (Completed Result Modal & Scheduled Test Modal): Returns full offline test details including marksObtained, maxMarks, percentage, grade, rank, highestMarks, classAverage, teacherRemarks, syllabus, timing, duration, room, and evaluator.',
+    requestBody: JSON.stringify(
+      {
+        id: 'test-uuid',
+        studentId: 'student-uuid',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        test: {
+          id: 'test-uuid',
+          title: 'Mathematics Unit Test 1',
+          subject: 'Mathematics',
+          status: 'Completed',
+          marksObtained: 46,
+          maxMarks: 50,
+          marksDisplay: '46/50',
+          percentage: 92,
+          grade: 'A+',
+          rank: 2,
+          highestMarks: 49,
+          classAverage: 37.5,
+          teacherRemarks: 'Outstanding analytical skills and neat step-by-step solving.',
+          syllabus: 'Chapter 1 to 3: Number Systems, Integers and Fractions',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Offline test not found for this student class/section' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -2750,6 +2890,8 @@ export default function ApiDocsPage() {
               { label: 'Homework', match: '/api/student/homework' },
               { label: 'Timetable', match: '/api/student/timetable' },
               { label: 'Lesson Plans', match: '/api/student/lesson-plans' },
+              { label: 'Academic Calendar', match: '/api/student/academic-calendar' },
+              { label: 'Offline Tests', match: '/api/student/offline-tests' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -2775,6 +2917,8 @@ export default function ApiDocsPage() {
             if (studentModule === 'Homework') return ep.path.startsWith('/api/student/homework')
             if (studentModule === 'Timetable') return ep.path.startsWith('/api/student/timetable')
             if (studentModule === 'Lesson Plans') return ep.path.startsWith('/api/student/lesson-plans')
+            if (studentModule === 'Academic Calendar') return ep.path.startsWith('/api/student/academic-calendar')
+            if (studentModule === 'Offline Tests') return ep.path.startsWith('/api/student/offline-tests')
             return true
           }
           if (!ep.path.startsWith('/api/teacher')) return false
