@@ -2477,6 +2477,43 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ error: 'Homework not found for this student class/section' }, null, 2),
   },
   {
+    id: 'student-homework-status-update',
+    title: 'Student Homework Step 5 — Update Homework Status & Remark',
+    method: 'PATCH',
+    path: '/api/student/homework/[id]',
+    description:
+      'Updates homework status (Pending | Completed | Not Completed | Rescheduled) and optional remark, rating, rescheduledDate, or attachmentName for the student.',
+    requestBody: JSON.stringify(
+      {
+        id: 'aman-hw-math-1',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        status: 'Completed',
+        remark: 'Completed all Q1-Q10 exercises neatly.',
+        rating: 5,
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Homework status updated to Completed',
+        homework: {
+          id: 'aman-hw-math-1',
+          status: 'Completed',
+          isCompleted: true,
+          isPending: false,
+          hasRemark: true,
+          remark: 'Completed all Q1-Q10 exercises neatly.',
+          rating: 5,
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Valid status is required (Pending | Completed | Not Completed | Rescheduled)' }, null, 2),
+  },
+  {
     id: 'student-timetable-get',
     title: 'Student Timetable — Daily Class Schedule',
     method: 'GET',
