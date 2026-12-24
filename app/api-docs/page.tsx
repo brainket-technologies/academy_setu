@@ -2737,6 +2737,153 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Offline test not found for this student class/section' }, null, 2),
   },
+  {
+    id: 'student-online-tests-list',
+    title: 'Student Online Tests Step 1 — Online & Practice Test List',
+    method: 'GET',
+    path: '/api/student/online-tests',
+    description:
+      'Step 1 (Online Test / Practice Test tabs): Returns tests for the student’s class & section filtered by testType (all | online | practice), subject, and search, including passingMarks, totalMarks, totalQuestions, status (Completed | Pending), and hasResult.',
+    requestBody: JSON.stringify(
+      {
+        studentId: 'student-uuid',
+        testType: 'online',
+        subject: '',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        testType: 'online',
+        totalTests: 2,
+        onlineCount: 2,
+        practiceCount: 0,
+        tests: [
+          {
+            id: 'quiz-uuid',
+            title: 'MTH-TEST',
+            subject: 'Maths',
+            testType: 'online',
+            quizDate: '2025-01-03',
+            startTime: '11:00 AM',
+            passingMarks: 40,
+            totalMarks: 100,
+            totalQuestions: 10,
+            status: 'Completed',
+            hasResult: true,
+            marksObtained: 60,
+            percentage: 90,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-online-test-detail',
+    title: 'Student Online Tests Step 2 — Test Details & Questions',
+    method: 'GET',
+    path: '/api/student/online-tests/[id]',
+    description:
+      'Step 2 (View Details / Start Test): Returns full test metadata, instructions, and questions (without exposing correct answers during active attempt).',
+    requestBody: JSON.stringify({ id: 'quiz-uuid', studentId: 'student-uuid' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        test: { id: 'quiz-uuid', title: 'MTH-TEST', subject: 'Maths', duration: '30 mins', passingMarks: 40 },
+        questions: [
+          { id: 'q-uuid', questionNumber: 1, questionText: 'What is 2 + 2?', options: ['2', '3', '4', '5'], marks: 10 },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Online test not found' }, null, 2),
+  },
+  {
+    id: 'student-online-test-submit',
+    title: 'Student Online Tests Step 3 — Submit Answers & Auto-Grade',
+    method: 'POST',
+    path: '/api/student/online-tests/[id]/submit',
+    description:
+      'Step 3: Submits student answers, auto-grades against quiz questions, computes marks, correct/incorrect/skipped counts, accuracy, percentage, takenTime, and stores the result in institute_online_quiz_results.',
+    requestBody: JSON.stringify(
+      {
+        studentId: 'student-uuid',
+        takenTimeSeconds: 1515,
+        answers: [{ questionId: 'q-uuid', selectedOption: '4' }],
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Online test submitted successfully',
+        result: {
+          marksObtained: 60,
+          totalMarks: 100,
+          correctCount: 8,
+          incorrectCount: 1,
+          skippedCount: 1,
+          accuracy: 90,
+          percentage: 90,
+          takenTime: '25:15',
+          passed: true,
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Online test not found' }, null, 2),
+  },
+  {
+    id: 'student-online-test-result',
+    title: 'Student Online Tests Step 4 — View Result, Rank & Answer Key',
+    method: 'GET',
+    path: '/api/student/online-tests/[id]/result',
+    description:
+      'Step 4 (View Result screen): Returns marks, computed class rank, correct/incorrect/skipped counts, accuracy, percentage, takenTime, Overview chart data, and full Answer Key with solutions/explanations.',
+    requestBody: JSON.stringify({ id: 'quiz-uuid', studentId: 'student-uuid' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        result: {
+          marks: 60,
+          totalMarks: 100,
+          rank: 1,
+          correct: 8,
+          incorrect: 1,
+          skipped: 1,
+          totalQuestions: 10,
+          accuracy: 90,
+          percentage: 90,
+          takenTime: '25:15',
+          passed: true,
+        },
+        overview: { totalQuestions: 10, correct: 8, incorrect: 1, skipped: 1 },
+        answerKey: [
+          {
+            questionNumber: 1,
+            questionText: 'What is 2 + 2?',
+            selectedOption: '4',
+            correctOption: '4',
+            isCorrect: true,
+            isSkipped: false,
+            explanation: 'Basic addition',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Result not found for this student yet' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -2892,6 +3039,7 @@ export default function ApiDocsPage() {
               { label: 'Lesson Plans', match: '/api/student/lesson-plans' },
               { label: 'Academic Calendar', match: '/api/student/academic-calendar' },
               { label: 'Offline Tests', match: '/api/student/offline-tests' },
+              { label: 'Online Tests', match: '/api/student/online-tests' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -2919,6 +3067,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Lesson Plans') return ep.path.startsWith('/api/student/lesson-plans')
             if (studentModule === 'Academic Calendar') return ep.path.startsWith('/api/student/academic-calendar')
             if (studentModule === 'Offline Tests') return ep.path.startsWith('/api/student/offline-tests')
+            if (studentModule === 'Online Tests') return ep.path.startsWith('/api/student/online-tests')
             return true
           }
           if (!ep.path.startsWith('/api/teacher')) return false
