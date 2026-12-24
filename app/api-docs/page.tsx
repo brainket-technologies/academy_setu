@@ -2314,6 +2314,25 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
   },
   {
+    id: 'student-auth-logout',
+    title: 'Student Logout',
+    method: 'POST',
+    path: '/api/student/auth/logout',
+    description:
+      'Logs out the student, clears the student_session cookie, and returns logout confirmation.',
+    requestBody: JSON.stringify({}, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Student logged out successfully',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Failed to logout' }, null, 2),
+  },
+  {
     id: 'student-homework-subjects',
     title: 'Student Homework Step 1 — Subjects (Timetable & Remark Overview)',
     method: 'GET',
