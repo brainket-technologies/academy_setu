@@ -2507,6 +2507,96 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
   },
+  {
+    id: 'student-lesson-plans-list',
+    title: 'Student Lesson Plans Step 1 — List & Filter by Date/Subject',
+    method: 'GET',
+    path: '/api/student/lesson-plans',
+    description:
+      'Step 1 (Lesson Plan list screen): Returns lesson plans for the logged-in student’s class & section from school_lesson_plans, enriched with teacherName from the class timetable, weekDates strip, and status (Current | Completed | Upcoming). Supports date, subject, search, and status filters.',
+    requestBody: JSON.stringify(
+      {
+        studentId: 'student-uuid',
+        date: '2026-12-24',
+        subject: '',
+        search: '',
+        status: 'All',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        date: '2026-12-24',
+        totalPlans: 1,
+        lessonPlans: [
+          {
+            id: 'plan-uuid',
+            title: 'Lesson Plan Name',
+            subject: 'Hindi',
+            className: 'Class 1',
+            section: 'A',
+            teacherName: 'Alok Singh',
+            description: 'Chapter overview and objectives',
+            startDate: '2026-12-20',
+            endDate: '2026-12-28',
+            status: 'Current',
+            progress: 50,
+            totalMilestones: 2,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-lesson-plan-detail',
+    title: 'Student Lesson Plans Step 2 — Detail & Milestones',
+    method: 'GET',
+    path: '/api/student/lesson-plans/[id]',
+    description:
+      'Step 2 (Subject Lesson Plan detail screen): Returns full lesson plan details, chapterFolder, methodology, attachmentName, teacherName, and the full milestones timeline.',
+    requestBody: JSON.stringify(
+      {
+        id: 'plan-uuid',
+        studentId: 'student-uuid',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        lessonPlan: {
+          id: 'plan-uuid',
+          title: 'Lesson Plan Name',
+          subject: 'Hindi',
+          teacherName: 'Alok Singh',
+          description: 'Chapter overview and objectives',
+          startDate: '2026-12-20',
+          endDate: '2026-12-28',
+          status: 'Current',
+          progress: 50,
+          totalMilestones: 2,
+          milestones: [
+            {
+              id: 1,
+              topic: 'Introduction & Reading',
+              startDate: '2026-12-20',
+              endDate: '2026-12-23',
+              completed: true,
+            },
+          ],
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Lesson plan not found for this student class/section' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -2659,6 +2749,7 @@ export default function ApiDocsPage() {
               { label: 'Auth', match: '/api/student/auth' },
               { label: 'Homework', match: '/api/student/homework' },
               { label: 'Timetable', match: '/api/student/timetable' },
+              { label: 'Lesson Plans', match: '/api/student/lesson-plans' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -2683,6 +2774,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Auth') return ep.path.startsWith('/api/student/auth')
             if (studentModule === 'Homework') return ep.path.startsWith('/api/student/homework')
             if (studentModule === 'Timetable') return ep.path.startsWith('/api/student/timetable')
+            if (studentModule === 'Lesson Plans') return ep.path.startsWith('/api/student/lesson-plans')
             return true
           }
           if (!ep.path.startsWith('/api/teacher')) return false
