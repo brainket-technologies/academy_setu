@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
+import { ensureClassSectionMasterTables } from '@/lib/class-section-resolver'
 
 async function resolveInstitutionId(req: NextRequest): Promise<string> {
   const qInst = req.nextUrl.searchParams.get('institutionId')
@@ -33,24 +34,35 @@ export async function GET(req: NextRequest) {
     }
 
     const search = (req.nextUrl.searchParams.get('search') || '').trim()
+    await ensureClassSectionMasterTables(institutionId)
+
     const params: any[] = [institutionId]
-    const conditions: string[] = ['institution_id::text = $1']
+    const conditions: string[] = ['s.institution_id::text = $1']
 
     if (search) {
       params.push(`%${search}%`)
       const idx = params.length
-      conditions.push(`(COALESCE(class_name, '') ILIKE $${idx} OR COALESCE(section_name, '') ILIKE $${idx})`)
+      conditions.push(`(COALESCE(s.class_name, '') ILIKE $${idx} OR COALESCE(s.section_name, '') ILIKE $${idx})`)
     }
 
     const res = await pool.query(
       `SELECT
-        COALESCE(class_name, 'Unassigned') as "className",
-        COALESCE(section_name, 'A') as "sectionName",
+        c.id::text as "classId",
+        COALESCE(s.class_name, 'Unassigned') as "label",
+        sec.id::text as "sectionId",
+        COALESCE(s.section_name, 'A') as "sectionLabel",
         COUNT(*)::int as "studentCount"
-       FROM institute_students
+       FROM institute_students s
+       LEFT JOIN institute_classes c
+         ON c.institution_id = s.institution_id::text
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = s.institution_id::text
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
        WHERE ${conditions.join(' AND ')}
-       GROUP BY COALESCE(class_name, 'Unassigned'), COALESCE(section_name, 'A')
-       ORDER BY "className" ASC, "sectionName" ASC`,
+       GROUP BY c.id, COALESCE(s.class_name, 'Unassigned'), sec.id, COALESCE(s.section_name, 'A')
+       ORDER BY "label" ASC, "sectionLabel" ASC`,
       params
     )
 

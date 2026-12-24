@@ -1,6 +1,7 @@
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
 import { NextRequest } from 'next/server'
+import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 export interface ResolvedStudent {
   id: string
@@ -8,10 +9,25 @@ export interface ResolvedStudent {
   name: string
   admission_no: string | null
   roll_no: string | null
+  class_id: string
+  section_id: string
   class_name: string
   section_name: string
   contact: string | null
   email: string | null
+}
+
+export function formatStudentIdentity(student: ResolvedStudent) {
+  return {
+    id: student.id,
+    studentId: student.id,
+    name: student.name,
+    classId: student.class_id,
+    sectionId: student.section_id,
+    rollNo: student.roll_no,
+    admissionNo: student.admission_no,
+    institutionId: student.institution_id,
+  }
 }
 
 export async function ensureStudentHomeworkTables() {
@@ -133,7 +149,19 @@ export async function resolveStudentFromRequest(req: NextRequest): Promise<{
     return { student: null, error: 'Student not found', status: 404 }
   }
 
-  return { student: res.rows[0] }
+  const row = res.rows[0]
+  const resolvedCS = await resolveClassAndSection(row.institution_id, {
+    className: row.class_name,
+    sectionName: row.section_name,
+  })
+
+  return {
+    student: {
+      ...row,
+      class_id: resolvedCS.classId,
+      section_id: resolvedCS.sectionId,
+    },
+  }
 }
 
 export function getDayNameFromDate(dateStr?: string | null): string {

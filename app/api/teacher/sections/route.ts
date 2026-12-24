@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
+import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 async function resolveInstitutionId(req: NextRequest): Promise<string> {
   const qInst = req.nextUrl.searchParams.get('institutionId')
@@ -32,29 +33,44 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const className = (req.nextUrl.searchParams.get('className') || '').trim()
-    const params: any[] = [institutionId]
-    const conditions: string[] = ['institution_id::text = $1']
+    const classIdParam = (req.nextUrl.searchParams.get('classId') || '').trim()
+    const classNameParam = (req.nextUrl.searchParams.get('className') || '').trim()
+    const resolvedCS = await resolveClassAndSection(institutionId, {
+      classId: classIdParam,
+      className: classNameParam,
+    })
 
-    if (className && className.toLowerCase() !== 'all classes') {
-      params.push(className)
-      conditions.push(`LOWER(COALESCE(class_name, '')) = LOWER($${params.length})`)
+    const params: any[] = [institutionId]
+    const conditions: string[] = ['s.institution_id::text = $1']
+
+    if (resolvedCS.className && resolvedCS.className.toLowerCase() !== 'all classes') {
+      params.push(resolvedCS.className)
+      conditions.push(`LOWER(COALESCE(s.class_name, '')) = LOWER($${params.length})`)
     }
 
     const res = await pool.query(
       `SELECT
-        COALESCE(section_name, 'A') as "sectionName",
+        sec.id::text as "sectionId",
+        COALESCE(s.section_name, 'A') as "label",
+        c.id::text as "classId",
         COUNT(*)::int as "studentCount"
-       FROM institute_students
+       FROM institute_students s
+       LEFT JOIN institute_classes c
+         ON c.institution_id = s.institution_id::text
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = s.institution_id::text
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
        WHERE ${conditions.join(' AND ')}
-       GROUP BY COALESCE(section_name, 'A')
-       ORDER BY "sectionName" ASC`,
+       GROUP BY sec.id, COALESCE(s.section_name, 'A'), c.id
+       ORDER BY "label" ASC`,
       params
     )
 
     return NextResponse.json({
       success: true,
-      className: className || 'All Classes',
+      classId: resolvedCS.classId || null,
       count: res.rows.length,
       data: res.rows,
     })

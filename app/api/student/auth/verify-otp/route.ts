@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { createSession, encrypt } from '@/lib/session'
+import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 export async function POST(req: NextRequest) {
   try {
@@ -82,19 +83,25 @@ export async function POST(req: NextRequest) {
 
     await createSession(sessionPayload, 'student_session')
 
+    const resolvedCS = await resolveClassAndSection(student.institution_id, {
+      className: student.class_name,
+      sectionName: student.section_name,
+    })
+
     return NextResponse.json({
       success: true,
       token,
       student: {
         id: student.id,
+        studentId: student.id,
         institutionId: student.institution_id,
         admissionNo: student.admission_no,
         rollNo: student.roll_no,
         name: student.name,
         email: student.email,
         contact: student.contact,
-        className: student.class_name,
-        sectionName: student.section_name,
+        classId: resolvedCS.classId,
+        sectionId: resolvedCS.sectionId,
         avatar: student.avatar || null,
       },
     })

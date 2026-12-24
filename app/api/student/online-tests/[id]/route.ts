@@ -46,9 +46,10 @@ export async function GET(
       success: true,
       student: {
         id: student.id,
+        studentId: student.id,
         name: student.name,
-        className: student.class_name,
-        sectionName: student.section_name,
+        classId: student.class_id,
+        sectionId: student.section_id,
       },
       test,
       questions: qRes.rows.map((q, idx) => ({

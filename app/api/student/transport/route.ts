@@ -133,9 +133,10 @@ export async function GET(req: NextRequest) {
       success: true,
       student: {
         id: student.id,
+        studentId: student.id,
         name: student.name,
-        className: student.class_name,
-        sectionName: student.section_name,
+        classId: student.class_id,
+        sectionId: student.section_id,
         institutionId: student.institution_id,
         assignedRouteId: assignedRoute?.id || null,
       },
