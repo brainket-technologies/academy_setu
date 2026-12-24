@@ -213,14 +213,14 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     id: 'student-send-otp',
-    title: 'Student Send Phone OTP',
+    title: 'Student Send OTP (Username / Phone)',
     method: 'POST',
     path: '/api/student/auth/send-otp',
     description:
-      'Generates a 4-digit OTP valid for 10 minutes for an active student matching the phone number (last 10 digits).',
+      'Generates default 4-digit OTP (1234) valid for 10 minutes for an active student matching username (admissionNo, email, name) or phone number.',
     requestBody: JSON.stringify(
       {
-        phone: '9876543210',
+        username: 'amanyadav@gmail.com',
       },
       null,
       2
@@ -229,9 +229,12 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       {
         success: true,
         message: 'OTP sent successfully',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        username: 'amanyadav@gmail.com',
         phone: '9876543210',
+        maskedPhone: '******3210',
+        otp: '1234',
         expiresInMinutes: 10,
-        otp: '4821',
       },
       null,
       2
@@ -239,7 +242,7 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify(
       {
         success: false,
-        error: 'No student found with this phone number',
+        error: 'No student found with this username or phone number',
       },
       null,
       2
@@ -247,15 +250,15 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     id: 'student-verify-otp',
-    title: 'Student Verify Phone OTP',
+    title: 'Student Verify OTP (Username / Phone)',
     method: 'POST',
     path: '/api/student/auth/verify-otp',
     description:
-      'Verifies the 4-digit OTP, marks it as used, sets the student_session cookie, and returns a JWT token with student profile.',
+      'Verifies the 4-digit OTP (1234), marks it as used, sets the student_session cookie, and returns a JWT token with student profile (studentId, classId, sectionId).',
     requestBody: JSON.stringify(
       {
-        phone: '9876543210',
-        otp: '4821',
+        username: 'amanyadav@gmail.com',
+        otp: '1234',
       },
       null,
       2
@@ -265,15 +268,16 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
         success: true,
         token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
         student: {
-          id: 'uuid-here',
-          institutionId: 'inst-id',
-          admissionNo: 'ADM-6666',
-          rollNo: 1,
+          id: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+          studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+          institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+          admissionNo: 'ADM-1796490156676',
+          rollNo: '01',
           name: 'Aman Yadav',
           email: 'amanyadav@gmail.com',
           contact: '9876543210',
-          className: 'Class 1',
-          sectionName: 'A',
+          classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+          sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
           avatar: null,
         },
       },

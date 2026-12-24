@@ -5,31 +5,62 @@ import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json()
+    await pool.query(`
+      ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS class_name VARCHAR(100) DEFAULT '';
+      ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS section_name VARCHAR(50) DEFAULT '';
+      ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS contact VARCHAR(50) DEFAULT '';
+      ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS email VARCHAR(255) DEFAULT '';
+      ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS avatar TEXT;
+    `)
+
+    const body = await req.json().catch(() => ({}))
+    const username = String(body.username || body.email || body.admissionNo || '').trim()
     const rawPhone = String(body.phone || body.contact || body.mobile || '').trim()
     const otp = String(body.otp || '').trim()
     const digits = rawPhone.replace(/\D/g, '')
 
-    if (!digits || digits.length < 10 || !otp) {
+    if ((!username && (!digits || digits.length < 10)) || !otp) {
       return NextResponse.json(
-        { success: false, error: 'Phone number and OTP are required' },
+        { success: false, error: 'Username (or phone number) and OTP are required' },
         { status: 400 }
       )
     }
 
-    const last10 = digits.slice(-10)
-
-    const otpRes = await pool.query(
-      `SELECT id, student_id
-       FROM student_otps
-       WHERE contact = $1
-         AND otp_code = $2
-         AND verified = FALSE
-         AND expires_at > NOW()
-       ORDER BY created_at DESC
-       LIMIT 1`,
-      [last10, otp]
-    )
+    let otpRes
+    if (username) {
+      const usernameDigits = username.replace(/\D/g, '')
+      const last10FromUsername = usernameDigits.length >= 10 ? usernameDigits.slice(-10) : ''
+      otpRes = await pool.query(
+        `SELECT o.id, o.student_id
+         FROM student_otps o
+         JOIN institute_students s ON s.id = o.student_id
+         WHERE (
+           LOWER(COALESCE(s.admission_no, '')) = LOWER($1)
+           OR LOWER(COALESCE(s.email, '')) = LOWER($1)
+           OR LOWER(TRIM(COALESCE(s.name, ''))) = LOWER($1)
+           ${last10FromUsername ? `OR REGEXP_REPLACE(COALESCE(s.contact, ''), '\\D', '', 'g') LIKE '%' || $3` : ''}
+         )
+           AND o.otp_code = $2
+           AND o.verified = FALSE
+           AND o.expires_at > NOW()
+         ORDER BY o.created_at DESC
+         LIMIT 1`,
+        last10FromUsername ? [username, otp, last10FromUsername] : [username, otp]
+      )
+    } else {
+      const last10 = digits.slice(-10)
+      otpRes = await pool.query(
+        `SELECT id, student_id
+         FROM student_otps
+         WHERE contact = $1
+           AND otp_code = $2
+           AND verified = FALSE
+           AND expires_at > NOW()
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [last10, otp]
+      )
+    }
 
     if (otpRes.rows.length === 0) {
       return NextResponse.json(
