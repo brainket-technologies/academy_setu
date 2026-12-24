@@ -2941,6 +2941,85 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
   },
+  {
+    id: 'student-notices-list',
+    title: 'Student Notice Board Step 1 — Institute & Class Notices',
+    method: 'GET',
+    path: '/api/student/notices',
+    description:
+      'Step 1 (Notice Board list): Returns institute-wise & class-specific notices for the logged-in student (excluding Teacher/Staff Only notices), with category filter chips, search (title/category/refNo), isImportant badge, and attachment flags (hasImage, hasPdf).',
+    requestBody: JSON.stringify(
+      {
+        studentId: 'student-uuid',
+        category: 'All',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        category: 'All',
+        categories: ['All', 'Sports & Events', 'Examination', 'Holiday', 'Academic'],
+        totalFound: 1,
+        notices: [
+          {
+            id: 'notice-uuid',
+            refNo: 'AS/2026/SP-104',
+            category: 'Sports & Events',
+            title: 'Annual Sports Day 2026 Participation & Schedule',
+            isImportant: true,
+            issuedBy: "Principal's Office",
+            publishedDate: '2026-10-20',
+            scheduledDate: '2026-10-25',
+            scheduledTime: '08:30 AM',
+            hasFile: true,
+            hasPdf: true,
+            fileName: 'Sports_Meet_Guidelines_2026.pdf',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-notice-detail',
+    title: 'Student Notice Board Step 2 — Notice Details',
+    method: 'GET',
+    path: '/api/student/notices/[id]',
+    description:
+      'Step 2 (Notice Details screen): Returns the full notice message, refNo, issuedBy, publishedDate, scheduledDate, scheduledTime, and attached documents.',
+    requestBody: JSON.stringify({ id: 'notice-uuid', studentId: 'student-uuid' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        notice: {
+          id: 'notice-uuid',
+          refNo: 'AS/2026/SP-104',
+          category: 'Sports & Events',
+          title: 'Annual Sports Day 2026 Participation & Schedule',
+          issuedBy: "Principal's Office",
+          publishedDate: '2026-10-20',
+          scheduledDate: '2026-10-25',
+          scheduledTime: '08:30 AM',
+          message: 'Full notice message...',
+          attachments: [
+            {
+              fileName: 'Sports_Meet_Guidelines_2026.pdf',
+              fileUrl: 'https://...',
+              fileType: 'PDF',
+            },
+          ],
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Notice not found for this student' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -3098,6 +3177,7 @@ export default function ApiDocsPage() {
               { label: 'Offline Tests', match: '/api/student/offline-tests' },
               { label: 'Online Tests', match: '/api/student/online-tests' },
               { label: 'Transport', match: '/api/student/transport' },
+              { label: 'Notice Board', match: '/api/student/notices' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -3127,6 +3207,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Offline Tests') return ep.path.startsWith('/api/student/offline-tests')
             if (studentModule === 'Online Tests') return ep.path.startsWith('/api/student/online-tests')
             if (studentModule === 'Transport') return ep.path.startsWith('/api/student/transport')
+            if (studentModule === 'Notice Board') return ep.path.startsWith('/api/student/notices')
             return true
           }
           if (!ep.path.startsWith('/api/teacher')) return false
