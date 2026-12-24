@@ -3112,6 +3112,204 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
   },
+  {
+    id: 'student-attendance-get',
+    title: 'Student Attendance — Monthly Calendar & List View',
+    method: 'GET',
+    path: '/api/student/attendance',
+    description:
+      'Returns the logged-in student’s attendance from institute_attendance for the requested month/date, including summary counts (present, absent, halfDay, late, leave, holiday, weekOff, attendancePercentage), calendarDays (every date in the month), selectedDateRecord (inTime, outTime, remarks), and list.',
+    requestBody: JSON.stringify(
+      {
+        studentId: 'student-uuid',
+        institutionId: 'inst-id',
+        month: '2026-11',
+        date: '2026-11-02',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        month: '2026-11',
+        monthLabel: 'Nov 2026',
+        selectedDate: '2026-11-02',
+        selectedDateLabel: 'Monday, November 2, 2026',
+        summary: {
+          present: 10,
+          absent: 2,
+          halfDay: 2,
+          late: 1,
+          leave: 0,
+          holiday: 1,
+          weekOff: 4,
+          totalMarked: 15,
+          attendancePercentage: 80,
+        },
+        selectedDateRecord: {
+          date: '2026-11-02',
+          status: 'Present',
+          inTime: '09:15 AM',
+          outTime: '03:30 PM',
+          remarks: '',
+          sourceMode: 'QR Scanner',
+          markedBy: 'Ashok Kumar',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-leave-list',
+    title: 'Student Leave Step 1 — My Leave Quota & History',
+    method: 'GET',
+    path: '/api/student/leave',
+    description:
+      'Step 1 (My Leave screen): Returns leave quota (totalAvailable, casual, medical, halfDay), status summary counts (all, pending, approved, rejected), and leave history from institute_leave_requests.',
+    requestBody: JSON.stringify({ studentId: 'student-uuid', institutionId: 'inst-id', status: 'All' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        quota: {
+          totalAvailable: 21,
+          casual: { used: 8, total: 12 },
+          medical: { used: 4, total: 12 },
+          halfDay: { used: 3, total: 12 },
+        },
+        summary: { all: 4, pending: 1, approved: 2, rejected: 1 },
+        leaves: [
+          {
+            id: 'leave-uuid',
+            leaveType: 'Casual Leave',
+            fromDate: '2025-01-03',
+            toDate: '2025-01-03',
+            duration: 1,
+            reason: "Attending cousin sister's wedding ceremony in hometown.",
+            status: 'Approved',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-leave-apply',
+    title: 'Student Leave Step 2 — Apply Leave (Single / Multiple Days)',
+    method: 'POST',
+    path: '/api/student/leave',
+    description:
+      'Step 2 (Apply Leave screen): Submits a single-day or multi-day leave request into institute_leave_requests (visible immediately on the Website & Teacher App for approval).',
+    requestBody: JSON.stringify(
+      {
+        studentId: 'student-uuid',
+        dayMode: 'multiple',
+        fromDate: '2026-12-24',
+        toDate: '2026-12-25',
+        leaveType: 'Casual Leave',
+        reason: 'Attending family ceremony in hometown.',
+        attachmentName: '',
+        attachmentUrl: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Leave request submitted successfully',
+        leave: {
+          id: 'leave-uuid',
+          leaveType: 'Casual Leave',
+          fromDate: '2026-12-24',
+          toDate: '2026-12-25',
+          duration: 2,
+          status: 'Pending',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'leaveType, fromDate, and reason are required' }, null, 2),
+  },
+  {
+    id: 'student-leave-detail',
+    title: 'Student Leave Step 3 — Leave Details & Application Timeline',
+    method: 'GET',
+    path: '/api/student/leave/[id]',
+    description:
+      'Step 3 (Leave Details screen): Returns full leave details, attachment, reviewer info, and step-by-step Application Timeline.',
+    requestBody: JSON.stringify({ id: 'leave-uuid', studentId: 'student-uuid' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        leave: {
+          id: 'leave-uuid',
+          leaveType: 'Casual Leave',
+          fromDate: '2025-01-03',
+          toDate: '2025-01-03',
+          duration: 1,
+          status: 'Approved',
+          approvedBy: 'Ashutosh Singh (Class Teacher)',
+        },
+        timeline: [
+          { title: 'Application Submitted', completed: true },
+          { title: 'Approved by Class Teacher', reviewer: 'Ashutosh Singh (Class Teacher)', completed: true },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Leave request not found' }, null, 2),
+  },
+  {
+    id: 'student-school-details',
+    title: 'Student My School — School & Student Info',
+    method: 'GET',
+    path: '/api/student/school',
+    description:
+      'Returns the logged-in student’s profile badges (rollNo, className, sectionName, studentType, gender, category, rteStudent) and full School Information from institutions (affiliatedTo, schoolCode, affiliationCode, contactPerson, email, phoneNo, mobileNo, whatsappNo, address, pincode, city, state).',
+    requestBody: JSON.stringify({ studentId: 'student-uuid', institutionId: 'inst-id' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        student: {
+          id: 'student-uuid',
+          name: 'Aman Yadav',
+          rollNo: '17',
+          className: 'Class 1',
+          sectionName: 'A',
+          studentType: 'Old',
+          gender: 'Male',
+          category: 'OBC',
+          rteStudent: 'NO',
+        },
+        school: {
+          id: 'inst-id',
+          name: 'Cosmopolitan Inter',
+          affiliatedTo: 'CBSE',
+          schoolCode: '34534',
+          affiliationCode: '45',
+          contactPerson: 'Fahad',
+          email: 'cosmopolitan@gmail.com',
+          phoneNo: '8858552322',
+          mobileNo: '8858552322',
+          whatsappNo: '8858552322',
+          address: 'na',
+          pincode: '226021',
+          city: 'Lucknow',
+          state: 'UP',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'School / Institution not found' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -3271,6 +3469,9 @@ export default function ApiDocsPage() {
               { label: 'Transport', match: '/api/student/transport' },
               { label: 'Notice Board', match: '/api/student/notices' },
               { label: 'Study Material', match: '/api/student/study-material' },
+              { label: 'Attendance', match: '/api/student/attendance' },
+              { label: 'Leave', match: '/api/student/leave' },
+              { label: 'My School', match: '/api/student/school' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -3302,6 +3503,9 @@ export default function ApiDocsPage() {
             if (studentModule === 'Transport') return ep.path.startsWith('/api/student/transport')
             if (studentModule === 'Notice Board') return ep.path.startsWith('/api/student/notices')
             if (studentModule === 'Study Material') return ep.path.startsWith('/api/student/study-material')
+            if (studentModule === 'Attendance') return ep.path.startsWith('/api/student/attendance')
+            if (studentModule === 'Leave') return ep.path.startsWith('/api/student/leave')
+            if (studentModule === 'My School') return ep.path.startsWith('/api/student/school')
             return true
           }
           if (!ep.path.startsWith('/api/teacher')) return false
