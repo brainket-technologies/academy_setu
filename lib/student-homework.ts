@@ -251,6 +251,11 @@ export interface StudentHomeworkItem {
   attachmentUrl: string | null
   homeworkStatus: 'Assigned' | 'Reschedule' | 'Completed'
   remarkStatus: 'Complete' | 'Not Completed' | 'Rescheduled' | 'Pending'
+  status: 'Pending' | 'Rescheduled' | 'Completed'
+  isCompleted: boolean
+  isPending: boolean
+  isRescheduled: boolean
+  hasRemark: boolean
   rawStatus: string
   remark: string | null
   rating: number | null
@@ -422,6 +427,14 @@ export async function getStudentHomeworksMerged(
     const normalized = normalizeHomeworkStatus(rawStatus)
     const hasEvaluation = Boolean(row.sub_remark || (row.sub_status && row.sub_status !== 'Pending'))
     const ratingVal = hasEvaluation && row.sub_rating != null ? Number(row.sub_rating) : null
+    const isCompleted = normalized.homeworkStatus === 'Completed'
+    const isRescheduled = normalized.homeworkStatus === 'Reschedule'
+    const isPending = !isCompleted && !isRescheduled
+    const unifiedStatus: 'Pending' | 'Rescheduled' | 'Completed' = isCompleted
+      ? 'Completed'
+      : isRescheduled
+        ? 'Rescheduled'
+        : 'Pending'
 
     items.push({
       id: row.id,
@@ -438,6 +451,11 @@ export async function getStudentHomeworksMerged(
       attachmentUrl: row.attachment_name || null,
       homeworkStatus: normalized.homeworkStatus,
       remarkStatus: normalized.remarkStatus,
+      status: unifiedStatus,
+      isCompleted,
+      isPending,
+      isRescheduled,
+      hasRemark: Boolean(row.sub_remark && String(row.sub_remark).trim()),
       rawStatus,
       remark: row.sub_remark || null,
       rating: ratingVal,
@@ -489,6 +507,14 @@ export async function getStudentHomeworksMerged(
     const normalized = normalizeHomeworkStatus(rawStatus)
     const hasEvaluation = Boolean(row.rem_remark || row.rem_status)
     const ratingVal = hasEvaluation && row.rem_rating != null ? Number(row.rem_rating) : null
+    const isCompleted = normalized.homeworkStatus === 'Completed'
+    const isRescheduled = normalized.homeworkStatus === 'Reschedule'
+    const isPending = !isCompleted && !isRescheduled
+    const unifiedStatus: 'Pending' | 'Rescheduled' | 'Completed' = isCompleted
+      ? 'Completed'
+      : isRescheduled
+        ? 'Rescheduled'
+        : 'Pending'
 
     items.push({
       id: row.id,
@@ -505,6 +531,11 @@ export async function getStudentHomeworksMerged(
       attachmentUrl: row.attachment_url || null,
       homeworkStatus: normalized.homeworkStatus,
       remarkStatus: normalized.remarkStatus,
+      status: unifiedStatus,
+      isCompleted,
+      isPending,
+      isRescheduled,
+      hasRemark: Boolean(row.rem_remark && String(row.rem_remark).trim()),
       rawStatus,
       remark: row.rem_remark || null,
       rating: ratingVal,

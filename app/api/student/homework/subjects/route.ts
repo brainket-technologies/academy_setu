@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
         fromTimetable: boolean
         homeworkCount: number
         totalHomeworkCount: number
+        pendingCount: number
         assignedCount: number
         rescheduleCount: number
         completedCount: number
@@ -74,6 +75,7 @@ export async function GET(req: NextRequest) {
           fromTimetable: true,
           homeworkCount: 0,
           totalHomeworkCount: 0,
+          pendingCount: 0,
           assignedCount: 0,
           rescheduleCount: 0,
           completedCount: 0,
@@ -94,6 +96,7 @@ export async function GET(req: NextRequest) {
           fromTimetable: false,
           homeworkCount: 0,
           totalHomeworkCount: 0,
+          pendingCount: 0,
           assignedCount: 0,
           rescheduleCount: 0,
           completedCount: 0,
@@ -114,6 +117,7 @@ export async function GET(req: NextRequest) {
         entry.homeworkCount += 1
       }
 
+      if (hw.isPending) entry.pendingCount += 1
       if (hw.homeworkStatus === 'Assigned') entry.assignedCount += 1
       else if (hw.homeworkStatus === 'Reschedule') entry.rescheduleCount += 1
       else if (hw.homeworkStatus === 'Completed') entry.completedCount += 1

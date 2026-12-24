@@ -44,12 +44,14 @@ export async function GET(req: NextRequest) {
 
     const summary = {
       all: baseList.length,
+      pending: baseList.filter((h) => h.isPending).length,
       assigned: baseList.filter((h) => h.homeworkStatus === 'Assigned').length,
       reschedule: baseList.filter((h) => h.homeworkStatus === 'Reschedule').length,
       completed: baseList.filter((h) => h.homeworkStatus === 'Completed').length,
       complete: baseList.filter((h) => h.remarkStatus === 'Complete').length,
       notCompleted: baseList.filter((h) => h.remarkStatus === 'Not Completed').length,
       rescheduled: baseList.filter((h) => h.remarkStatus === 'Rescheduled').length,
+      withRemark: baseList.filter((h) => h.hasRemark).length,
     }
 
     const normalizedFilter = statusParam.toLowerCase()
@@ -57,6 +59,7 @@ export async function GET(req: NextRequest) {
       !statusParam || normalizedFilter === 'all'
         ? baseList
         : baseList.filter((h) => {
+            if (normalizedFilter === 'pending') return h.isPending
             if (normalizedFilter === 'assigned') return h.homeworkStatus === 'Assigned'
             if (normalizedFilter === 'reschedule') return h.homeworkStatus === 'Reschedule'
             if (normalizedFilter === 'completed') return h.homeworkStatus === 'Completed'

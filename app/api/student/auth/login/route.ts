@@ -7,6 +7,11 @@ import { resolveClassAndSection } from '@/lib/class-section-resolver'
 async function ensureStudentAuthColumns() {
   await pool.query(`
     ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS password_hash TEXT;
+    ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS class_name VARCHAR(100) DEFAULT '';
+    ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS section_name VARCHAR(50) DEFAULT '';
+    ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS contact VARCHAR(50) DEFAULT '';
+    ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS email VARCHAR(255) DEFAULT '';
+    ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS avatar TEXT;
   `)
 }
 
