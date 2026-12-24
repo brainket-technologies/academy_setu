@@ -2454,6 +2454,59 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Homework not found for this student class/section' }, null, 2),
   },
+  {
+    id: 'student-timetable-get',
+    title: 'Student Timetable — Daily Class Schedule',
+    method: 'GET',
+    path: '/api/student/timetable',
+    description:
+      'Returns the logged-in student’s class & section timetable for the requested date or dayOfWeek (supports both institute_timetables and institute_timetable), including startTime, endTime, subject, teacherName, roomNo, isLunchBreak, isWeeklyOff, and weekDates strip.',
+    requestBody: JSON.stringify(
+      {
+        studentId: 'student-uuid',
+        institutionId: 'inst-id',
+        date: '2026-12-24',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        student: {
+          id: 'student-uuid',
+          name: 'Aman Yadav',
+          className: 'Class 1',
+          sectionName: 'A',
+        },
+        date: '2026-12-24',
+        dayOfWeek: 'Thursday',
+        isWeeklyOff: false,
+        totalPeriods: 6,
+        periods: [
+          {
+            startTime: '09:00 AM',
+            endTime: '09:45 AM',
+            subject: 'Maths',
+            teacherName: 'Mr. Ashok Kumar',
+            roomNo: '101',
+            isLunchBreak: false,
+          },
+          {
+            startTime: '12:00 PM',
+            endTime: '12:30 PM',
+            subject: 'Lunch Break',
+            teacherName: '',
+            roomNo: null,
+            isLunchBreak: true,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -2605,6 +2658,7 @@ export default function ApiDocsPage() {
               { label: 'All', match: '' },
               { label: 'Auth', match: '/api/student/auth' },
               { label: 'Homework', match: '/api/student/homework' },
+              { label: 'Timetable', match: '/api/student/timetable' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -2628,6 +2682,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'All') return true
             if (studentModule === 'Auth') return ep.path.startsWith('/api/student/auth')
             if (studentModule === 'Homework') return ep.path.startsWith('/api/student/homework')
+            if (studentModule === 'Timetable') return ep.path.startsWith('/api/student/timetable')
             return true
           }
           if (!ep.path.startsWith('/api/teacher')) return false
