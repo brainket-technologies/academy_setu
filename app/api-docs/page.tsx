@@ -2459,6 +2459,7 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
 export default function ApiDocsPage() {
   const [activeTab, setActiveTab] = useState<'teacher' | 'student'>('teacher')
   const [teacherModule, setTeacherModule] = useState<string>('All')
+  const [studentModule, setStudentModule] = useState<string>('All')
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [tryBodies, setTryBodies] = useState<Record<string, string>>(() =>
     Object.fromEntries(API_ENDPOINTS.map(ep => [ep.id, ep.requestBody]))
@@ -2598,8 +2599,37 @@ export default function ApiDocsPage() {
           </div>
         )}
 
+        {activeTab === 'student' && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {[
+              { label: 'All', match: '' },
+              { label: 'Auth', match: '/api/student/auth' },
+              { label: 'Homework', match: '/api/student/homework' },
+            ].map(mod => (
+              <button
+                key={mod.label}
+                type="button"
+                onClick={() => setStudentModule(mod.label)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
+                  studentModule === mod.label
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100'
+                }`}
+              >
+                {mod.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {API_ENDPOINTS.filter(ep => {
-          if (activeTab === 'student') return ep.path.startsWith('/api/student')
+          if (activeTab === 'student') {
+            if (!ep.path.startsWith('/api/student')) return false
+            if (studentModule === 'All') return true
+            if (studentModule === 'Auth') return ep.path.startsWith('/api/student/auth')
+            if (studentModule === 'Homework') return ep.path.startsWith('/api/student/homework')
+            return true
+          }
           if (!ep.path.startsWith('/api/teacher')) return false
           if (teacherModule === 'All') return true
           if (teacherModule === 'Auth') return ep.path.startsWith('/api/teacher/auth')
