@@ -96,7 +96,39 @@ export async function ensureStudentHomeworkTables() {
       updated_at TIMESTAMPTZ DEFAULT NOW(),
       UNIQUE(homework_id, student_id)
     );
+
+    ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS class_name VARCHAR(100) DEFAULT '';
+    ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS section_name VARCHAR(50) DEFAULT '';
+    ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS contact VARCHAR(50) DEFAULT '';
+    ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS email VARCHAR(255) DEFAULT '';
   `)
+}
+
+function getClassAliases(className: string): string[] {
+  const clean = (className || '').trim()
+  if (!clean) return []
+  const aliases = new Set<string>([clean.toLowerCase()])
+  const romanToNum: Record<string, string> = {
+    i: '1', ii: '2', iii: '3', iv: '4', v: '5', vi: '6',
+    vii: '7', viii: '8', ix: '9', x: '10', xi: '11', xii: '12',
+  }
+  const numToRoman: Record<string, string> = Object.fromEntries(
+    Object.entries(romanToNum).map(([r, n]) => [n, r])
+  )
+  const m = clean.match(/^(class\s+)?([ivxlcdm]+|\d+)$/i)
+  if (m) {
+    const prefix = m[1] ? 'class ' : ''
+    const token = m[2].toLowerCase()
+    if (romanToNum[token]) {
+      aliases.add(`${prefix}${romanToNum[token]}`)
+      aliases.add(romanToNum[token])
+    }
+    if (numToRoman[token]) {
+      aliases.add(`${prefix}${numToRoman[token]}`)
+      aliases.add(numToRoman[token])
+    }
+  }
+  return Array.from(aliases)
 }
 
 export async function resolveStudentFromRequest(req: NextRequest): Promise<{
@@ -127,6 +159,8 @@ export async function resolveStudentFromRequest(req: NextRequest): Promise<{
       status: 401,
     }
   }
+
+  await ensureStudentHomeworkTables()
 
   const query = institutionIdParam
     ? `SELECT id::text AS id, institution_id::text AS institution_id, name, admission_no, roll_no,
@@ -339,7 +373,13 @@ export async function getStudentHomeworksMerged(
   const subjectFilter = filters?.subject?.trim() || ''
 
   // 1. Primary website tables: institute_homework_tasks + institute_homework_submissions
-  const webParams: any[] = [student.institution_id, student.class_name, student.section_name, student.id]
+  const classAliases = getClassAliases(student.class_name)
+  const webParams: any[] = [
+    student.institution_id,
+    classAliases.length > 0 ? classAliases : [student.class_name.toLowerCase()],
+    student.section_name,
+    student.id,
+  ]
   let webSubjectClause = ''
   if (subjectFilter) {
     webParams.push(subjectFilter)
@@ -370,7 +410,7 @@ export async function getStudentHomeworksMerged(
       AND s.institution_id::text = t.institution_id::text
       AND s.student_id::text = $4
      WHERE t.institution_id::text = $1
-       AND LOWER(TRIM(t.classes)) = LOWER(TRIM($2))
+       AND LOWER(TRIM(t.classes)) = ANY($2::text[])
        AND (LOWER(TRIM(t.section)) = LOWER(TRIM($3)) OR LOWER(TRIM(t.section)) IN ('all', 'all sections', ''))
        ${webSubjectClause}
      ORDER BY t.created_at DESC`,
