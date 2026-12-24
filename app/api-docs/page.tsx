@@ -3020,6 +3020,98 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Notice not found for this student' }, null, 2),
   },
+  {
+    id: 'student-study-material-videos',
+    title: 'Student Study Material — Video Lectures (Class-Matched)',
+    method: 'GET',
+    path: '/api/student/study-material/videos',
+    description:
+      'Returns only video lectures from school_study_materials that match the logged-in student’s institute, class_name, and section. Supports subject and search filters.',
+    requestBody: JSON.stringify({ studentId: 'student-uuid', institutionId: 'inst-id', subject: '', search: '' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        totalVideos: 1,
+        videos: [
+          {
+            id: 'mat-uuid',
+            subject: 'Physics',
+            title: 'Laws of Motion Video',
+            videoUrl: 'https://youtube.com/...',
+            teacherName: 'Alok Kumar',
+            date: '2026-11-17',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-study-material-notes',
+    title: 'Student Study Material — Notes & PDFs (Class-Matched)',
+    method: 'GET',
+    path: '/api/student/study-material/notes',
+    description:
+      'Returns only notes, PDFs, and web resources from school_study_materials that match the logged-in student’s institute, class_name, and section. Supports subject and search filters.',
+    requestBody: JSON.stringify({ studentId: 'student-uuid', institutionId: 'inst-id', subject: '', search: '' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        totalNotes: 2,
+        notes: [
+          {
+            id: 'mat-uuid',
+            subject: 'Physics',
+            title: 'New material',
+            contentType: 'pdf',
+            fileUrl: 'https://...',
+            fileName: 'New_material.pdf',
+            fileSize: '2.5 MB',
+            allowDownload: true,
+            teacherName: 'Alok Kumar',
+            date: '2026-11-17',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-study-material-subjects',
+    title: 'Student Study Material — Subjects (Class-Matched)',
+    method: 'GET',
+    path: '/api/student/study-material/subjects',
+    description:
+      'Returns class-matched subjects aggregated from school_study_materials and school_study_material_lessons with initial, subjectCode, bookName, description, videoCount, notesCount, and lessonCount.',
+    requestBody: JSON.stringify({ studentId: 'student-uuid', institutionId: 'inst-id', search: '' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        totalSubjects: 2,
+        subjects: [
+          {
+            subject: 'Physics',
+            initial: 'P',
+            subjectCode: 'Phy001',
+            bookName: 'Physics Book',
+            description: 'Physics study materials, notes, and chapters for Class 1.',
+            teacherName: 'Subject Teacher',
+            videoCount: 0,
+            notesCount: 2,
+            lessonCount: 0,
+            totalMaterials: 2,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -3178,6 +3270,7 @@ export default function ApiDocsPage() {
               { label: 'Online Tests', match: '/api/student/online-tests' },
               { label: 'Transport', match: '/api/student/transport' },
               { label: 'Notice Board', match: '/api/student/notices' },
+              { label: 'Study Material', match: '/api/student/study-material' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -3208,6 +3301,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Online Tests') return ep.path.startsWith('/api/student/online-tests')
             if (studentModule === 'Transport') return ep.path.startsWith('/api/student/transport')
             if (studentModule === 'Notice Board') return ep.path.startsWith('/api/student/notices')
+            if (studentModule === 'Study Material') return ep.path.startsWith('/api/student/study-material')
             return true
           }
           if (!ep.path.startsWith('/api/teacher')) return false
