@@ -294,40 +294,6 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
   },
   {
-    id: 'student-forgot-password',
-    title: 'Student Forgot / Reset Password',
-    method: 'POST',
-    path: '/api/student/auth/forgot-password',
-    description:
-      'Step 1: Send { phone, registrationNo } to receive a 4-digit reset OTP. Step 2: Send { phone, registrationNo, otp, newPassword } to reset the password.',
-    requestBody: JSON.stringify(
-      {
-        phone: '9876543210',
-        registrationNo: 'ADM-6666',
-        otp: '4821',
-        newPassword: 'new_secure_password',
-      },
-      null,
-      2
-    ),
-    successResponse: JSON.stringify(
-      {
-        success: true,
-        message: 'Password reset successfully. You can now login with your new password.',
-      },
-      null,
-      2
-    ),
-    errorResponse: JSON.stringify(
-      {
-        success: false,
-        error: 'Invalid or expired OTP',
-      },
-      null,
-      2
-    ),
-  },
-  {
     id: 'teacher-gate-pass-list-onetime',
     title: 'Teacher Gate Pass — Show One-Time Gate Passes',
     method: 'GET',
