@@ -1917,6 +1917,25 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ success: false, error: 'institutionId and valid status (Approved | Rejected | Pending) are required' }, null, 2),
   },
   {
+    id: 'teacher-auth-logout',
+    title: 'Teacher Logout',
+    method: 'POST',
+    path: '/api/teacher/auth/logout',
+    description:
+      'Logs out the teacher, clears the teacher_session cookie, and returns logout confirmation.',
+    requestBody: JSON.stringify({}, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Teacher logged out successfully',
+        teacherId: 'teacher-uuid',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Failed to logout' }, null, 2),
+  },
+  {
     id: 'teacher-complaints-list',
     title: 'Teacher Complaints — List & Filter Complaints',
     method: 'GET',
