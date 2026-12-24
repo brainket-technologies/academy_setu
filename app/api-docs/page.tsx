@@ -1,7 +1,7 @@
 'use client'
 
-import React, { useState } from 'react'
-import { Copy, Check, Play, Code2, Server, ArrowRight } from 'lucide-react'
+import React, { useState, useEffect } from 'react'
+import { Copy, Check, Play, Code2, Server, ArrowRight, CheckCircle2, Circle, StickyNote } from 'lucide-react'
 
 interface ApiEndpointDoc {
   id: string
@@ -3400,6 +3400,40 @@ export default function ApiDocsPage() {
   )
   const [liveResponses, setLiveResponses] = useState<Record<string, string>>({})
   const [loadingId, setLoadingId] = useState<string | null>(null)
+  const [completedApis, setCompletedApis] = useState<Record<string, boolean>>({})
+  const [apiNotes, setApiNotes] = useState<Record<string, string>>({})
+  const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'pending'>('all')
+
+  useEffect(() => {
+    try {
+      const savedDone = localStorage.getItem('api_docs_completed')
+      const savedNotes = localStorage.getItem('api_docs_notes')
+      if (savedDone) setCompletedApis(JSON.parse(savedDone))
+      if (savedNotes) setApiNotes(JSON.parse(savedNotes))
+    } catch {
+      // ignore storage errors
+    }
+  }, [])
+
+  const toggleCompleted = (id: string) => {
+    setCompletedApis(prev => {
+      const next = { ...prev, [id]: !prev[id] }
+      try {
+        localStorage.setItem('api_docs_completed', JSON.stringify(next))
+      } catch {}
+      return next
+    })
+  }
+
+  const updateNote = (id: string, note: string) => {
+    setApiNotes(prev => {
+      const next = { ...prev, [id]: note }
+      try {
+        localStorage.setItem('api_docs_notes', JSON.stringify(next))
+      } catch {}
+      return next
+    })
+  }
 
   const copyText = (key: string, text: string) => {
     navigator.clipboard.writeText(text)
@@ -3461,9 +3495,26 @@ export default function ApiDocsPage() {
               </p>
             </div>
           </div>
-          <span className="text-[11px] font-bold px-3 py-1.5 rounded-xl bg-teal-50 text-teal-700 border border-teal-200 self-start sm:self-auto">
-            {API_ENDPOINTS.length} Endpoints
-          </span>
+          <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+            {(['all', 'completed', 'pending'] as const).map(st => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer capitalize ${
+                  statusFilter === st
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100'
+                }`}
+              >
+                {st === 'all'
+                  ? `All (${API_ENDPOINTS.length})`
+                  : st === 'completed'
+                    ? `Completed (${API_ENDPOINTS.filter(e => completedApis[e.id]).length})`
+                    : `Pending (${API_ENDPOINTS.filter(e => !completedApis[e.id]).length})`}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* TABS: Teacher API | Student API */}
@@ -3568,6 +3619,8 @@ export default function ApiDocsPage() {
         )}
 
         {API_ENDPOINTS.filter(ep => {
+          if (statusFilter === 'completed' && !completedApis[ep.id]) return false
+          if (statusFilter === 'pending' && completedApis[ep.id]) return false
           if (activeTab === 'student') {
             if (!ep.path.startsWith('/api/student')) return false
             if (studentModule === 'All') return true
@@ -3635,7 +3688,19 @@ export default function ApiDocsPage() {
                   <p className="text-xs text-slate-500 dark:text-slate-400">{ep.description}</p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleCompleted(ep.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                      completedApis[ep.id]
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-emerald-50'
+                    }`}
+                  >
+                    {completedApis[ep.id] ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
+                    {completedApis[ep.id] ? 'Completed' : 'Mark Completed'}
+                  </button>
                   <button
                     type="button"
                     onClick={() => copyText(`${ep.id}-url`, fullUrl)}
@@ -3653,6 +3718,17 @@ export default function ApiDocsPage() {
                     Copy cURL
                   </button>
                 </div>
+              </div>
+
+              <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2">
+                <StickyNote className="w-4 h-4 text-amber-500 shrink-0" />
+                <input
+                  type="text"
+                  value={apiNotes[ep.id] || ''}
+                  onChange={e => updateNote(ep.id, e.target.value)}
+                  placeholder="Add implementation note / remark for this API..."
+                  className="w-full bg-transparent text-xs text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none"
+                />
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
