@@ -2884,6 +2884,63 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Result not found for this student yet' }, null, 2),
   },
+  {
+    id: 'student-transport-van-details',
+    title: 'Student Transport — School Van & Route Details',
+    method: 'GET',
+    path: '/api/student/transport',
+    description:
+      'Returns the student’s assigned School Van & Route details (vehicleNo, vehicleType, tripStatus, currentLocation, coordinates, driver details with driverId/photo/contact, helper/attendant details, tripSchedule with dropLocation & stoppages).',
+    requestBody: JSON.stringify(
+      {
+        studentId: 'student-uuid',
+        institutionId: 'inst-id',
+        routeId: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        vanDetails: {
+          id: 'route-uuid',
+          routeCode: 'RT-01',
+          routeName: 'Gomti Nagar - Campus',
+          vehicle: {
+            vehicleNo: 'UP32 AB 1234',
+            vehicleName: 'Van 01',
+            vehicleType: 'School Van (Force Traveller - AC)',
+            tripStatus: 'On The Way',
+            currentLocation: 'Gomti Nagar Crossing',
+            latitude: 26.8467,
+            longitude: 80.9462,
+          },
+          driver: {
+            name: 'Deepak Kumar',
+            driverId: 'DRV-107',
+            contact: '+919876543210',
+            photo: null,
+          },
+          helper: {
+            name: 'Ramesh Singh',
+            contact: '+919876543211',
+          },
+          tripSchedule: {
+            startLocation: 'Gomti Nagar',
+            startTime: '07:30 AM',
+            dropLocation: 'St. Xavier School Campus Gate 2',
+            endTime: '08:15 AM',
+            stoppages: [],
+          },
+        },
+        totalRoutes: 1,
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -3040,6 +3097,7 @@ export default function ApiDocsPage() {
               { label: 'Academic Calendar', match: '/api/student/academic-calendar' },
               { label: 'Offline Tests', match: '/api/student/offline-tests' },
               { label: 'Online Tests', match: '/api/student/online-tests' },
+              { label: 'Transport', match: '/api/student/transport' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -3068,6 +3126,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Academic Calendar') return ep.path.startsWith('/api/student/academic-calendar')
             if (studentModule === 'Offline Tests') return ep.path.startsWith('/api/student/offline-tests')
             if (studentModule === 'Online Tests') return ep.path.startsWith('/api/student/online-tests')
+            if (studentModule === 'Transport') return ep.path.startsWith('/api/student/transport')
             return true
           }
           if (!ep.path.startsWith('/api/teacher')) return false
