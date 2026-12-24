@@ -1219,11 +1219,11 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     id: 'teacher-classes-list',
-    title: 'Teacher Classes — List Classes & Student Counts',
+    title: 'Class & Section — 1. Get All Classes',
     method: 'GET',
     path: '/api/teacher/classes',
     description:
-      'Step 1: Fetches all classes & sections with student counts for the institution.',
+      'Fetches all classes (with section & student counts) for the institution.',
     requestBody: JSON.stringify(
       {
         institutionId: 'inst-id',
@@ -1237,6 +1237,43 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
         success: true,
         count: 1,
         data: [{ className: 'Class V', sectionName: 'A', studentCount: 40 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        error: 'institutionId is required (or pass Teacher Bearer token)',
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'teacher-sections-list',
+    title: 'Class & Section — 2. Get Sections (by Class)',
+    method: 'GET',
+    path: '/api/teacher/sections',
+    description:
+      'Fetches distinct sections and student counts for a selected className (or all classes).',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        className: 'Class V',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        className: 'Class V',
+        count: 2,
+        data: [
+          { sectionName: 'A', studentCount: 40 },
+          { sectionName: 'B', studentCount: 38 },
+        ],
       },
       null,
       2
@@ -2353,7 +2390,8 @@ export default function ApiDocsPage() {
               { label: 'Notice Board', match: '/api/teacher/notices' },
               { label: 'Phonebook', match: '/api/teacher/phonebook' },
               { label: 'Fee Collection', match: '/api/teacher/fees-collection' },
-              { label: 'Students & Classes', match: '/api/teacher/classes|/api/teacher/students' },
+              { label: 'Class & Section', match: '/api/teacher/classes|/api/teacher/sections' },
+              { label: 'Students', match: '/api/teacher/students' },
               { label: 'Homework', match: '/api/teacher/homework' },
               { label: 'Attendance', match: '/api/teacher/attendance' },
               { label: 'Lesson Plans', match: '/api/teacher/lesson-plans' },
@@ -2393,9 +2431,10 @@ export default function ApiDocsPage() {
           if (teacherModule === 'Notice Board') return ep.path.startsWith('/api/teacher/notices')
           if (teacherModule === 'Phonebook') return ep.path.startsWith('/api/teacher/phonebook')
           if (teacherModule === 'Fee Collection') return ep.path.startsWith('/api/teacher/fees-collection')
-          if (teacherModule === 'Students & Classes') {
-            return ep.path.startsWith('/api/teacher/classes') || ep.path.startsWith('/api/teacher/students')
+          if (teacherModule === 'Class & Section') {
+            return ep.path.startsWith('/api/teacher/classes') || ep.path.startsWith('/api/teacher/sections')
           }
+          if (teacherModule === 'Students') return ep.path.startsWith('/api/teacher/students')
           if (teacherModule === 'Homework') return ep.path.startsWith('/api/teacher/homework')
           if (teacherModule === 'Attendance') return ep.path.startsWith('/api/teacher/attendance')
           if (teacherModule === 'Lesson Plans') return ep.path.startsWith('/api/teacher/lesson-plans')
