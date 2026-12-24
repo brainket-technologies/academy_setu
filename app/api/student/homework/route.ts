@@ -1,0 +1,92 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { getStudentHomeworksMerged, resolveStudentFromRequest } from '@/lib/student-homework'
+
+/**
+ * GET /api/student/homework
+ * Step 2: Subject Homework List & Subject Remarks List
+ * Query params:
+ *   - studentId (optional if Bearer token or student_session cookie is present)
+ *   - institutionId (optional)
+ *   - subject (optional, e.g. Mathematics)
+ *   - status (optional: All | Assigned | Reschedule | Completed | Complete | Not Completed | Rescheduled)
+ *   - tab (optional: homework | remarks, default homework)
+ *   - date (optional YYYY-MM-DD)
+ */
+export async function GET(req: NextRequest) {
+  try {
+    const resolved = await resolveStudentFromRequest(req)
+    if (!resolved.student) {
+      return NextResponse.json({ error: resolved.error }, { status: resolved.status || 401 })
+    }
+
+    const student = resolved.student
+    const { searchParams } = new URL(req.url)
+    const subject = searchParams.get('subject')?.trim() || ''
+    const statusParam = searchParams.get('status')?.trim() || 'All'
+    const tab = (searchParams.get('tab')?.trim() || 'homework').toLowerCase()
+    const dateParam = searchParams.get('date')?.trim() || ''
+
+    const allItems = await getStudentHomeworksMerged(student, {
+      subject: subject || undefined,
+      date: dateParam || undefined,
+    })
+
+    const dateScoped = dateParam
+      ? allItems.filter(
+          (hw) =>
+            hw.assignedDate === dateParam ||
+            hw.submissionDate === dateParam ||
+            hw.createdAt.slice(0, 10) === dateParam
+        )
+      : allItems
+
+    const baseList = tab === 'remarks' ? dateScoped.filter((hw) => hw.remarkStatus !== 'Pending') : dateScoped
+
+    const summary = {
+      all: baseList.length,
+      assigned: baseList.filter((h) => h.homeworkStatus === 'Assigned').length,
+      reschedule: baseList.filter((h) => h.homeworkStatus === 'Reschedule').length,
+      completed: baseList.filter((h) => h.homeworkStatus === 'Completed').length,
+      complete: baseList.filter((h) => h.remarkStatus === 'Complete').length,
+      notCompleted: baseList.filter((h) => h.remarkStatus === 'Not Completed').length,
+      rescheduled: baseList.filter((h) => h.remarkStatus === 'Rescheduled').length,
+    }
+
+    const normalizedFilter = statusParam.toLowerCase()
+    const filtered =
+      !statusParam || normalizedFilter === 'all'
+        ? baseList
+        : baseList.filter((h) => {
+            if (normalizedFilter === 'assigned') return h.homeworkStatus === 'Assigned'
+            if (normalizedFilter === 'reschedule') return h.homeworkStatus === 'Reschedule'
+            if (normalizedFilter === 'completed') return h.homeworkStatus === 'Completed'
+            if (normalizedFilter === 'complete') return h.remarkStatus === 'Complete'
+            if (normalizedFilter === 'not completed' || normalizedFilter === 'not_completed') {
+              return h.remarkStatus === 'Not Completed'
+            }
+            if (normalizedFilter === 'rescheduled') return h.remarkStatus === 'Rescheduled'
+            return true
+          })
+
+    return NextResponse.json({
+      success: true,
+      student: {
+        id: student.id,
+        name: student.name,
+        className: student.class_name,
+        sectionName: student.section_name,
+        rollNo: student.roll_no,
+        admissionNo: student.admission_no,
+        institutionId: student.institution_id,
+      },
+      subject: subject || 'All Subjects',
+      tab,
+      statusFilter: statusParam,
+      summary,
+      homeworks: filtered,
+    })
+  } catch (err: any) {
+    console.error('GET /api/student/homework error:', err)
+    return NextResponse.json({ error: err?.message || 'Failed to load student homework list' }, { status: 500 })
+  }
+}

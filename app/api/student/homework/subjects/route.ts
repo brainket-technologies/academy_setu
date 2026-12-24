@@ -1,0 +1,168 @@
+import { NextRequest, NextResponse } from 'next/server'
+import {
+  getDayNameFromDate,
+  getStudentHomeworksMerged,
+  getStudentTimetableSubjects,
+  resolveStudentFromRequest,
+} from '@/lib/student-homework'
+
+/**
+ * GET /api/student/homework/subjects
+ * Step 1: Select Subject (Timetable + Homework & Remark Overview for Student's Class & Section)
+ * Query params:
+ *   - studentId (optional if Bearer token or student_session cookie is present)
+ *   - institutionId (optional)
+ *   - date (optional YYYY-MM-DD, used for timetable day lookup & date-filtered counts)
+ */
+export async function GET(req: NextRequest) {
+  try {
+    const resolved = await resolveStudentFromRequest(req)
+    if (!resolved.student) {
+      return NextResponse.json({ error: resolved.error }, { status: resolved.status || 401 })
+    }
+
+    const student = resolved.student
+    const { searchParams } = new URL(req.url)
+    const dateParam = searchParams.get('date')?.trim() || ''
+    const dayOfWeek = getDayNameFromDate(dateParam || null)
+
+    const [timetableSubjects, allHomeworks] = await Promise.all([
+      getStudentTimetableSubjects(
+        student.institution_id,
+        student.class_name,
+        student.section_name,
+        dayOfWeek
+      ),
+      getStudentHomeworksMerged(student, { date: dateParam || undefined }),
+    ])
+
+    // If a specific date was provided, compute both date-matched and overall counts
+    const dateHomeworks = dateParam
+      ? allHomeworks.filter(
+          (hw) =>
+            hw.assignedDate === dateParam ||
+            hw.submissionDate === dateParam ||
+            hw.createdAt.slice(0, 10) === dateParam
+        )
+      : allHomeworks
+
+    // Merge timetable subjects + any subjects from assigned homeworks
+    const subjectRegistry = new Map<
+      string,
+      {
+        subject: string
+        teacherName: string
+        fromTimetable: boolean
+        homeworkCount: number
+        totalHomeworkCount: number
+        assignedCount: number
+        rescheduleCount: number
+        completedCount: number
+        remarkCount: number
+        completeRemarks: number
+        notCompletedRemarks: number
+        rescheduledRemarks: number
+      }
+    >()
+
+    for (const ts of timetableSubjects) {
+      const key = ts.subject.trim().toLowerCase()
+      if (!subjectRegistry.has(key)) {
+        subjectRegistry.set(key, {
+          subject: ts.subject,
+          teacherName: ts.teacherName || 'Subject Teacher',
+          fromTimetable: true,
+          homeworkCount: 0,
+          totalHomeworkCount: 0,
+          assignedCount: 0,
+          rescheduleCount: 0,
+          completedCount: 0,
+          remarkCount: 0,
+          completeRemarks: 0,
+          notCompletedRemarks: 0,
+          rescheduledRemarks: 0,
+        })
+      }
+    }
+
+    for (const hw of allHomeworks) {
+      const key = hw.subject.trim().toLowerCase()
+      if (!subjectRegistry.has(key)) {
+        subjectRegistry.set(key, {
+          subject: hw.subject,
+          teacherName: hw.teacherName || 'Subject Teacher',
+          fromTimetable: false,
+          homeworkCount: 0,
+          totalHomeworkCount: 0,
+          assignedCount: 0,
+          rescheduleCount: 0,
+          completedCount: 0,
+          remarkCount: 0,
+          completeRemarks: 0,
+          notCompletedRemarks: 0,
+          rescheduledRemarks: 0,
+        })
+      }
+
+      const entry = subjectRegistry.get(key)!
+      if (entry.teacherName === 'Subject Teacher' && hw.teacherName) {
+        entry.teacherName = hw.teacherName
+      }
+
+      entry.totalHomeworkCount += 1
+      if (!dateParam || dateHomeworks.some((d) => d.id === hw.id)) {
+        entry.homeworkCount += 1
+      }
+
+      if (hw.homeworkStatus === 'Assigned') entry.assignedCount += 1
+      else if (hw.homeworkStatus === 'Reschedule') entry.rescheduleCount += 1
+      else if (hw.homeworkStatus === 'Completed') entry.completedCount += 1
+
+      if (hw.remarkStatus !== 'Pending') {
+        entry.remarkCount += 1
+        if (hw.remarkStatus === 'Complete') entry.completeRemarks += 1
+        else if (hw.remarkStatus === 'Not Completed') entry.notCompletedRemarks += 1
+        else if (hw.remarkStatus === 'Rescheduled') entry.rescheduledRemarks += 1
+      }
+    }
+
+    const subjects = Array.from(subjectRegistry.values())
+
+    const totalTasks = subjects.reduce((acc, s) => acc + s.totalHomeworkCount, 0)
+    const todayTasks = subjects.reduce((acc, s) => acc + s.homeworkCount, 0)
+    const completeRemarks = subjects.reduce((acc, s) => acc + s.completeRemarks, 0)
+    const notCompletedRemarks = subjects.reduce((acc, s) => acc + s.notCompletedRemarks, 0)
+    const rescheduledRemarks = subjects.reduce((acc, s) => acc + s.rescheduledRemarks, 0)
+    const totalRemarks = completeRemarks + notCompletedRemarks + rescheduledRemarks
+
+    return NextResponse.json({
+      success: true,
+      student: {
+        id: student.id,
+        name: student.name,
+        className: student.class_name,
+        sectionName: student.section_name,
+        rollNo: student.roll_no,
+        admissionNo: student.admission_no,
+        institutionId: student.institution_id,
+      },
+      date: dateParam || new Date().toISOString().slice(0, 10),
+      dayOfWeek,
+      assignedSummary: {
+        totalSubjects: subjects.length,
+        totalTasks,
+        dateTasks: todayTasks,
+      },
+      remarkOverview: {
+        totalRemarks,
+        complete: completeRemarks,
+        notCompleted: notCompletedRemarks,
+        rescheduled: rescheduledRemarks,
+      },
+      subjects,
+    })
+  } catch (err: any) {
+    console.error('GET /api/student/homework/subjects error:', err)
+    return NextResponse.json({ error: err?.message || 'Failed to load student homework subjects' }, { status: 500 })
+  }
+}

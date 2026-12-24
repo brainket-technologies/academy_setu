@@ -2294,6 +2294,166 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       2
     ),
   },
+  {
+    id: 'student-homework-subjects',
+    title: 'Student Homework Step 1 — Subjects (Timetable & Remark Overview)',
+    method: 'GET',
+    path: '/api/student/homework/subjects',
+    description:
+      'Step 1 (Select Subject screen): Resolves the logged-in student (via Bearer token, student_session cookie, or studentId query param), fetches subjects & teachers from their class/section timetable (institute_timetables) merged with assigned homeworks (institute_homework_tasks & institute_homeworks), and returns both Assigned subject counts and Remark Today overview.',
+    requestBody: JSON.stringify(
+      {
+        studentId: 'student-uuid',
+        institutionId: 'inst-id',
+        date: '2026-12-24',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        student: {
+          id: 'student-uuid',
+          name: 'Abhi Kumar',
+          className: 'Class V',
+          sectionName: 'A',
+          rollNo: '01',
+          admissionNo: '1201',
+          institutionId: 'inst-id',
+        },
+        date: '2026-12-24',
+        dayOfWeek: 'Thursday',
+        assignedSummary: { totalSubjects: 6, totalTasks: 16, dateTasks: 3 },
+        remarkOverview: { totalRemarks: 16, complete: 7, notCompleted: 4, rescheduled: 5 },
+        subjects: [
+          {
+            subject: 'Mathematics',
+            teacherName: 'Ashok Kumar',
+            fromTimetable: true,
+            homeworkCount: 3,
+            totalHomeworkCount: 3,
+            assignedCount: 1,
+            rescheduleCount: 1,
+            completedCount: 1,
+            remarkCount: 3,
+            completeRemarks: 2,
+            notCompletedRemarks: 0,
+            rescheduledRemarks: 1,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-homework-list',
+    title: 'Student Homework Step 2 — Subject Homework & Remarks List',
+    method: 'GET',
+    path: '/api/student/homework',
+    description:
+      'Step 2 (Subject Homework / Subject Remarks screen): Returns homework tasks & evaluations for the student filtered by subject, tab (homework | remarks), status (All | Assigned | Reschedule | Completed | Complete | Not Completed | Rescheduled), and optional date, along with filter pill counts.',
+    requestBody: JSON.stringify(
+      {
+        studentId: 'student-uuid',
+        subject: 'Mathematics',
+        tab: 'homework',
+        status: 'All',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        subject: 'Mathematics',
+        tab: 'homework',
+        statusFilter: 'All',
+        summary: {
+          all: 3,
+          assigned: 1,
+          reschedule: 1,
+          completed: 1,
+          complete: 2,
+          notCompleted: 0,
+          rescheduled: 1,
+        },
+        homeworks: [
+          {
+            id: 'task-id',
+            source: 'web',
+            subject: 'Mathematics',
+            title: 'Chapter 4: Fractions and Decimals - Exercise 4.2',
+            description: 'Solve all word problems from Q1 to Q10 in class notebook.',
+            teacherName: 'Ashok Kumar',
+            assignedDate: '2026-10-03',
+            submissionDate: '2026-10-05',
+            rescheduledDate: null,
+            hasAttachment: true,
+            attachmentName: 'Assignment_Worksheet_Q1_Q10.pdf',
+            attachmentUrl: 'Assignment_Worksheet_Q1_Q10.pdf',
+            homeworkStatus: 'Assigned',
+            remarkStatus: 'Complete',
+            remark: 'Outstanding solution steps! Neat handwriting and accurate calculations throughout.',
+            rating: 5,
+            gradeLabel: 'A+ (Excellent)',
+            evaluatedAt: '2026-10-03T10:15:00.000Z',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student authentication required' }, null, 2),
+  },
+  {
+    id: 'student-homework-detail',
+    title: 'Student Homework Step 3 & 4 — Homework Details & Teacher Remark',
+    method: 'GET',
+    path: '/api/student/homework/[id]',
+    description:
+      'Step 3 & 4 (Homework Details & Teacher Remark Detail screens): Returns full instructions, reference documents/worksheets, assigned & submission dates, teacher info, and the student’s Teacher Remark evaluation (status, feedback, rating, evaluatedAt, rescheduledDate).',
+    requestBody: JSON.stringify(
+      {
+        id: 'task-id',
+        studentId: 'student-uuid',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        homework: {
+          id: 'task-id',
+          subject: 'Mathematics',
+          title: 'Chapter 4: Fractions and Decimals - Exercise 4.2',
+          description: 'Solve all word problems from Q1 to Q10 in class notebook.',
+          teacherName: 'Ashok Kumar',
+          assignedDate: '2026-10-03',
+          submissionDate: '2026-10-05',
+          rescheduledDate: null,
+          hasAttachment: true,
+          attachmentName: 'Assignment_Worksheet_Q1_Q10.pdf',
+          attachmentUrl: 'Assignment_Worksheet_Q1_Q10.pdf',
+          submissionInstruction: 'Complete work in your notebook and submit to teacher.',
+          homeworkStatus: 'Completed',
+          remarkStatus: 'Complete',
+          remark: 'Outstanding solution steps! Neat handwriting and accurate calculations throughout.',
+          rating: 5,
+          maxRating: 5,
+          gradeLabel: 'A+ (Excellent)',
+          verified: true,
+          evaluatedAt: '2026-10-03T10:15:00.000Z',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Homework not found for this student class/section' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
