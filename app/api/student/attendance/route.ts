@@ -15,6 +15,11 @@ export async function GET(req: NextRequest) {
   try {
     await pool.query(`
       ALTER TABLE institute_attendance ADD COLUMN IF NOT EXISTS student_id VARCHAR(255) DEFAULT '';
+      ALTER TABLE institute_attendance ADD COLUMN IF NOT EXISTS class_name VARCHAR(100) DEFAULT '';
+      ALTER TABLE institute_attendance ADD COLUMN IF NOT EXISTS section_name VARCHAR(50) DEFAULT '';
+      ALTER TABLE institute_attendance ADD COLUMN IF NOT EXISTS admission_no VARCHAR(100) DEFAULT '';
+      ALTER TABLE institute_attendance ADD COLUMN IF NOT EXISTS source_mode VARCHAR(50) DEFAULT '';
+      ALTER TABLE institute_attendance ADD COLUMN IF NOT EXISTS marked_by VARCHAR(255) DEFAULT '';
       ALTER TABLE institute_attendance ADD COLUMN IF NOT EXISTS in_time VARCHAR(50) DEFAULT '';
       ALTER TABLE institute_attendance ADD COLUMN IF NOT EXISTS out_time VARCHAR(50) DEFAULT '';
       ALTER TABLE institute_attendance ADD COLUMN IF NOT EXISTS remarks TEXT DEFAULT '';

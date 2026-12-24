@@ -14,6 +14,19 @@ export async function GET(req: NextRequest) {
     await pool.query(`
       ALTER TABLE institutions ADD COLUMN IF NOT EXISTS phone_no VARCHAR(50) DEFAULT '';
       ALTER TABLE institutions ADD COLUMN IF NOT EXISTS whatsapp_no VARCHAR(50) DEFAULT '';
+      ALTER TABLE institutions ADD COLUMN IF NOT EXISTS affiliated_to VARCHAR(100) DEFAULT '';
+      ALTER TABLE institutions ADD COLUMN IF NOT EXISTS affiliation_code VARCHAR(100) DEFAULT '';
+      ALTER TABLE institutions ADD COLUMN IF NOT EXISTS contact_person VARCHAR(255) DEFAULT '';
+      ALTER TABLE institutions ADD COLUMN IF NOT EXISTS email_id VARCHAR(255) DEFAULT '';
+      ALTER TABLE institutions ADD COLUMN IF NOT EXISTS mobile_no VARCHAR(50) DEFAULT '';
+      ALTER TABLE institutions ADD COLUMN IF NOT EXISTS address TEXT DEFAULT '';
+      ALTER TABLE institutions ADD COLUMN IF NOT EXISTS pincode VARCHAR(20) DEFAULT '';
+      ALTER TABLE institutions ADD COLUMN IF NOT EXISTS district VARCHAR(100) DEFAULT '';
+      ALTER TABLE institutions ADD COLUMN IF NOT EXISTS state VARCHAR(100) DEFAULT '';
+      ALTER TABLE institutions ADD COLUMN IF NOT EXISTS principal_name VARCHAR(255) DEFAULT '';
+      ALTER TABLE institutions ADD COLUMN IF NOT EXISTS director_name VARCHAR(255) DEFAULT '';
+      ALTER TABLE institutions ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'Active';
+      ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS gender VARCHAR(50) DEFAULT '';
       ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS student_type VARCHAR(50) DEFAULT 'Old';
       ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS category VARCHAR(50) DEFAULT '';
       ALTER TABLE institute_students ADD COLUMN IF NOT EXISTS rte_student VARCHAR(20) DEFAULT 'NO';
