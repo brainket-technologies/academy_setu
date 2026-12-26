@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
         institution_id as "institutionId",
         admission_no as "admissionNo",
         roll_no as "rollNo",
-        COALESCE(NULLIF(name, ''), TRIM(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, '')))) as name,
+        COALESCE(name, '') as name,
         COALESCE(class_name, '') as "className",
         COALESCE(section_name, '') as "sectionName",
         COALESCE(contact, '') as contact,
