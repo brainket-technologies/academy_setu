@@ -3604,7 +3604,6 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       {
         success: true,
         session: '2026-27',
-        sessions: ['2025-26', '2026-27', '2027-28'],
         student: {
           id: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
           studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',

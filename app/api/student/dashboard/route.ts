@@ -20,23 +20,7 @@ export async function GET(req: NextRequest) {
     const todayIso = new Date().toISOString().slice(0, 10)
     const nowYear = new Date().getFullYear()
     const defaultSession = `${nowYear}-${String((nowYear + 1) % 100).padStart(2, '0')}`
-    const requestedSession = searchParams.get('session')?.trim() || ''
-
-    let sessions: string[] = [
-      `${nowYear - 1}-${String(nowYear % 100).padStart(2, '0')}`,
-      defaultSession,
-      `${nowYear + 1}-${String((nowYear + 2) % 100).padStart(2, '0')}`,
-    ]
-    try {
-      const sesRes = await pool.query(`SELECT name FROM income_sessions ORDER BY name DESC LIMIT 10`)
-      const dbSessions = sesRes.rows.map((r: any) => String(r.name || '').trim()).filter(Boolean)
-      if (dbSessions.length > 0) {
-        sessions = Array.from(new Set([...dbSessions, ...sessions]))
-      }
-    } catch {
-      // ignore
-    }
-    const currentSession = requestedSession || defaultSession
+    const currentSession = searchParams.get('session')?.trim() || defaultSession
 
     // 1. Fee Summary
     let totalFee = 0
@@ -136,7 +120,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       success: true,
       session: currentSession,
-      sessions,
       student: {
         id: student.id,
         studentId: student.id,
