@@ -580,3 +580,53 @@ export async function getStudentHomeworksMerged(
 
   return items
 }
+
+export function formatAssignedHomework(item: StudentHomeworkItem) {
+  return {
+    id: item.id,
+    homeworkId: item.homeworkId,
+    source: item.source,
+    studentId: item.studentId,
+    classId: item.classId,
+    sectionId: item.sectionId,
+    subjectId: item.subjectId,
+    subject: item.subject,
+    title: item.title,
+    description: item.description,
+    teacherName: item.teacherName,
+    assignedDate: item.assignedDate,
+    submissionDate: item.submissionDate,
+    rescheduledDate: item.rescheduledDate,
+    hasAttachment: item.hasAttachment,
+    attachmentName: item.attachmentName,
+    attachmentUrl: item.attachmentUrl,
+    submissionInstruction: 'Complete work in your notebook and submit to teacher.',
+    homeworkStatus: item.homeworkStatus,
+    status: item.status,
+    isCompleted: item.isCompleted,
+    isPending: item.isPending,
+    isRescheduled: item.isRescheduled,
+    createdAt: item.createdAt,
+  }
+}
+
+export function formatTeacherRemark(item: StudentHomeworkItem) {
+  return {
+    homeworkId: item.homeworkId,
+    studentId: item.studentId,
+    classId: item.classId,
+    sectionId: item.sectionId,
+    subjectId: item.subjectId,
+    subject: item.subject,
+    teacherName: item.teacherName,
+    hasRemark: item.hasRemark,
+    remarkStatus: item.remarkStatus,
+    remark: item.remark,
+    rating: item.rating,
+    maxRating: 5.0,
+    gradeLabel: item.gradeLabel,
+    verified: item.remarkStatus !== 'Pending',
+    rescheduledDate: item.rescheduledDate,
+    evaluatedAt: item.evaluatedAt,
+  }
+}

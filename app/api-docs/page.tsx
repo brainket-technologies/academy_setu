@@ -2686,11 +2686,11 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     id: 'student-homework-detail',
-    title: 'Student Homework Step 3 & 4 — Homework Details & Teacher Remark',
+    title: 'Student Homework Step 3 — Homework Details',
     method: 'GET',
     path: '/api/student/homework/[id]',
     description:
-      'Step 3 & 4 (Homework Details & Teacher Remark Detail screens): Returns full instructions, reference documents/worksheets, assigned & submission dates, teacher info, status flags (status, isCompleted, isPending, isRescheduled, hasRemark), and the student’s Teacher Remark evaluation (remark, rating, evaluatedAt, rescheduledDate).',
+      'Step 3 (Homework Details screen): Returns only assigned homework details — instructions, reference documents/worksheets with full attachmentUrl, assigned & submission dates, teacher info, and status flags.',
     requestBody: JSON.stringify(
       {
         id: 'aman-hw-math-3',
@@ -2733,6 +2733,37 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
           isCompleted: true,
           isPending: false,
           isRescheduled: false,
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Homework not found for this student class/section' }, null, 2),
+  },
+  {
+    id: 'student-homework-remark',
+    title: 'Student Homework Step 4 — Teacher Remark',
+    method: 'GET',
+    path: '/api/student/homework/[id]/remark',
+    description:
+      'Step 4 (Teacher Remark Detail screen): Separate endpoint returning only the student’s Teacher Remark evaluation (remarkStatus, remark, rating, gradeLabel, verified, evaluatedAt, rescheduledDate).',
+    requestBody: JSON.stringify(
+      {
+        id: 'aman-hw-math-3',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        student: {
+          id: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+          studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+          name: 'Aman Yadav',
+          classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+          sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
         },
         teacherRemark: {
           homeworkId: 'aman-hw-math-3',
