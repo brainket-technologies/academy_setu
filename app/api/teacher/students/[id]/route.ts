@@ -28,6 +28,8 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params
+    const qStudentId = req.nextUrl.searchParams.get('studentId')?.trim() || ''
+    const targetStudentId = id && id !== 'student-uuid' ? id : (qStudentId || id)
     const institutionId = await resolveInstitutionId(req)
 
     if (!institutionId) {
@@ -39,23 +41,33 @@ export async function GET(
 
     const res = await pool.query(
       `SELECT
-        id,
-        institution_id as "institutionId",
-        COALESCE(NULLIF(name, ''), TRIM(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, '')))) as name,
-        roll_no as "rollNo",
-        admission_no as "admissionNo",
-        COALESCE(class_name, '') as "className",
-        COALESCE(section_name, '') as "sectionName",
-        COALESCE(gender, '') as gender,
-        COALESCE(contact, '') as contact,
-        COALESCE(email, '') as email,
-        avatar,
-        status,
-        created_at as "createdAt"
-       FROM institute_students
-       WHERE id::text = $1 AND institution_id::text = $2
+        s.id,
+        s.id::text as "studentId",
+        s.institution_id as "institutionId",
+        COALESCE(s.name, '') as name,
+        s.roll_no as "rollNo",
+        s.admission_no as "admissionNo",
+        c.id::text as "classId",
+        sec.id::text as "sectionId",
+        COALESCE(s.class_name, '') as "className",
+        COALESCE(s.section_name, '') as "sectionName",
+        COALESCE(s.gender, '') as gender,
+        COALESCE(s.contact, '') as contact,
+        COALESCE(s.email, '') as email,
+        s.avatar,
+        s.status,
+        s.created_at as "createdAt"
+       FROM institute_students s
+       LEFT JOIN institute_classes c
+         ON c.institution_id = s.institution_id::text
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = s.institution_id::text
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
+       WHERE s.id::text = $1 AND s.institution_id::text = $2
        LIMIT 1`,
-      [id, institutionId]
+      [targetStudentId, institutionId]
     )
 
     if (res.rows.length === 0) {
@@ -72,7 +84,10 @@ export async function GET(
       success: true,
       data: {
         id: s.id,
+        studentId: s.studentId,
         institutionId: s.institutionId,
+        classId: s.classId || null,
+        sectionId: s.sectionId || null,
         name: s.name,
         rollNo: s.rollNo,
         avatar: s.avatar || null,
