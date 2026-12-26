@@ -128,9 +128,25 @@ export async function getStudentOnlineTestsList(
     params
   )
 
+  const todayIso = new Date().toISOString().slice(0, 10)
+
   return res.rows.map((row) => {
     const hasResult = Boolean(row.result_id)
-    const status = hasResult ? 'Completed' : (row.quiz_status || 'Pending')
+    const rawQuizStatus = (row.quiz_status || '').trim().toLowerCase()
+    const quizDate = row.quiz_date || ''
+
+    let examStatus: 'Completed' | 'Ongoing' | 'Upcoming' | 'Closed'
+    if (hasResult) {
+      examStatus = 'Completed'
+    } else if (rawQuizStatus === 'closed' || rawQuizStatus === 'expired' || rawQuizStatus === 'cancelled') {
+      examStatus = 'Closed'
+    } else if (quizDate && quizDate > todayIso) {
+      examStatus = 'Upcoming'
+    } else if (quizDate && quizDate < todayIso) {
+      examStatus = 'Closed'
+    } else {
+      examStatus = 'Ongoing'
+    }
 
     return {
       id: row.id,
@@ -139,7 +155,7 @@ export async function getStudentOnlineTestsList(
       className: row.class_name,
       sectionName: row.section_name,
       testType: row.test_type === 'practice' ? 'practice' : 'online',
-      quizDate: row.quiz_date || '',
+      quizDate,
       startTime: row.start_time || '',
       duration: row.duration || '30 mins',
       passingMarks: Number(row.passing_marks ?? 40),
@@ -147,7 +163,10 @@ export async function getStudentOnlineTestsList(
       totalQuestions: Number(row.total_questions ?? 0),
       instructions: row.instructions || '',
       evaluatorName: row.evaluator_name || '',
-      status,
+      status: examStatus,
+      examStatus,
+      canStart: examStatus === 'Ongoing',
+      canViewResult: hasResult,
       hasResult,
       marksObtained: hasResult ? Number(row.marks_obtained) : null,
       percentage: hasResult ? Number(row.percentage) : null,

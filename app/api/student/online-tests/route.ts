@@ -32,6 +32,7 @@ export async function GET(req: NextRequest) {
     const student = resolved.student
     const { searchParams } = new URL(req.url)
     const testType = (searchParams.get('testType')?.trim() || 'all').toLowerCase()
+    const statusParam = (searchParams.get('status')?.trim() || 'all').toLowerCase()
     const subjectIdParam = searchParams.get('subjectId')?.trim() || ''
     const subjectParam = searchParams.get('subject')?.trim() || ''
     const search = searchParams.get('search')?.trim() || ''
@@ -56,6 +57,9 @@ export async function GET(req: NextRequest) {
     let scopedTests = baseTests
     if (testType !== 'all') {
       scopedTests = scopedTests.filter((t) => t.testType === testType)
+    }
+    if (statusParam !== 'all') {
+      scopedTests = scopedTests.filter((t) => t.examStatus.toLowerCase() === statusParam)
     }
     if (filterMeta.resolvedSubjectId) {
       scopedTests = scopedTests.filter(
