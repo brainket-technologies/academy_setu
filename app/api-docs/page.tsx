@@ -77,7 +77,7 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
         message: 'OTP sent successfully',
         phone: '9876543210',
         expiresInMinutes: 10,
-        otp: '4821',
+        otp: '1234',
       },
       null,
       2
@@ -101,7 +101,7 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     requestBody: JSON.stringify(
       {
         phone: '9876543210',
-        otp: '4821',
+        otp: '1234',
       },
       null,
       2
@@ -753,7 +753,7 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
         message: 'OTP sent to parent mobile number',
         parentsMobile: '9999999999',
         expiresInMinutes: 10,
-        otp: '4821',
+        otp: '1234',
       },
       null,
       2
@@ -778,7 +778,7 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       {
         institutionId: 'inst-id',
         parentsMobile: '9999999999',
-        otp: '4821',
+        otp: '1234',
       },
       null,
       2
