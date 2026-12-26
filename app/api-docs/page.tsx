@@ -3724,13 +3724,14 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'GET',
     path: '/api/student/attendance',
     description:
-      'Returns the logged-in student’s attendance from institute_attendance for the requested month/date, including summary counts (present, absent, halfDay, late, leave, holiday, weekOff, attendancePercentage), calendarDays (every date in the month), selectedDateRecord (inTime, outTime, remarks), and list.',
+      'Returns the logged-in student’s attendance from institute_attendance for the requested session, month, and date, including summary counts, calendarDays, selectedDateRecord, and list.',
     requestBody: JSON.stringify(
       {
-        studentId: 'student-uuid',
-        institutionId: 'inst-id',
-        month: '2026-11',
-        date: '2026-11-02',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        session: '2026-27',
+        month: '2026-12',
+        date: '2026-12-26',
       },
       null,
       2
@@ -3738,7 +3739,10 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     successResponse: JSON.stringify(
       {
         success: true,
-        month: '2026-11',
+        session: '2026-27',
+        sessions: ['2026-27'],
+        sessionRange: { startDate: '2026-04-01', endDate: '2027-03-31' },
+        month: '2026-12',
         monthLabel: 'Nov 2026',
         selectedDate: '2026-11-02',
         selectedDateLabel: 'Monday, November 2, 2026',

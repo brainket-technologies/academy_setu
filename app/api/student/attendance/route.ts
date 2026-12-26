@@ -8,6 +8,7 @@ import { resolveStudentFromRequest } from '@/lib/student-homework'
  * Query params:
  *   - studentId (optional if Bearer token or student_session cookie is present)
  *   - institutionId (optional)
+ *   - session (optional e.g. 2026-27, defaults to current session)
  *   - month (optional YYYY-MM, defaults to current month)
  *   - date (optional YYYY-MM-DD, defaults to today)
  */
@@ -34,9 +35,20 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
     const now = new Date()
     const todayIso = now.toISOString().slice(0, 10)
+    const nowYear = now.getFullYear()
+    const defaultSession = `${nowYear}-${String((nowYear + 1) % 100).padStart(2, '0')}`
+    const sessionParam = searchParams.get('session')?.trim() || defaultSession
 
+    // Parse session range (e.g. 2026-27 -> 2026-04-01 to 2027-03-31)
+    const sessionMatch = /^(\d{4})-(\d{2,4})$/.exec(sessionParam)
+    const sessionStartYear = sessionMatch ? Number(sessionMatch[1]) : nowYear
+    const sessionStart = `${sessionStartYear}-04-01`
+    const sessionEnd = `${sessionStartYear + 1}-03-31`
+
+    const explicitMonth = searchParams.get('month')?.trim() || ''
     const selectedDateParam = searchParams.get('date')?.trim() || todayIso
-    const rawMonth = searchParams.get('month')?.trim() || selectedDateParam.slice(0, 7)
+    const inSessionDate = selectedDateParam >= sessionStart && selectedDateParam <= sessionEnd
+    const rawMonth = explicitMonth || (inSessionDate ? selectedDateParam.slice(0, 7) : `${sessionStartYear}-04`)
     const month = /^\d{4}-\d{2}$/.test(rawMonth)
       ? rawMonth
       : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
@@ -46,40 +58,46 @@ export async function GET(req: NextRequest) {
     const lastDayNum = new Date(yearNum, monthNum, 0).getDate()
     const monthEnd = `${month}-${String(lastDayNum).padStart(2, '0')}`
 
-    const attRes = await pool.query(
-      `SELECT
-         id::text AS id,
-         TO_CHAR(attendance_date, 'YYYY-MM-DD') AS attendance_date,
-         COALESCE(status, '') AS status,
-         COALESCE(in_time, '') AS in_time,
-         COALESCE(out_time, '') AS out_time,
-         COALESCE(remarks, '') AS remarks,
-         COALESCE(source_mode, '') AS source_mode,
-         COALESCE(marked_by, '') AS marked_by,
-         created_at
-       FROM institute_attendance
-       WHERE institution_id::text = $1
-         AND attendance_date >= $2::date
-         AND attendance_date <= $3::date
-         AND (
-           student_id::text = $4
-           OR ($5 <> '' AND admission_no = $5)
-           OR (
-             LOWER(TRIM(student_name)) = LOWER(TRIM($6))
-             AND (COALESCE(class_name, '') = '' OR LOWER(TRIM(class_name)) = LOWER(TRIM($7)))
-           )
-         )
-       ORDER BY attendance_date DESC, created_at DESC`,
-      [
-        student.institution_id,
-        monthStart,
-        monthEnd,
-        student.id,
-        student.admission_no || '',
-        student.name,
-        student.class_name,
-      ]
-    )
+    const effectiveStart = monthStart < sessionStart ? sessionStart : monthStart
+    const effectiveEnd = monthEnd > sessionEnd ? sessionEnd : monthEnd
+
+    const attRes =
+      effectiveStart <= effectiveEnd
+        ? await pool.query(
+            `SELECT
+               id::text AS id,
+               TO_CHAR(attendance_date, 'YYYY-MM-DD') AS attendance_date,
+               COALESCE(status, '') AS status,
+               COALESCE(in_time, '') AS in_time,
+               COALESCE(out_time, '') AS out_time,
+               COALESCE(remarks, '') AS remarks,
+               COALESCE(source_mode, '') AS source_mode,
+               COALESCE(marked_by, '') AS marked_by,
+               created_at
+             FROM institute_attendance
+             WHERE institution_id::text = $1
+               AND attendance_date >= $2::date
+               AND attendance_date <= $3::date
+               AND (
+                 student_id::text = $4
+                 OR ($5 <> '' AND admission_no = $5)
+                 OR (
+                   LOWER(TRIM(student_name)) = LOWER(TRIM($6))
+                   AND (COALESCE(class_name, '') = '' OR LOWER(TRIM(class_name)) = LOWER(TRIM($7)))
+                 )
+               )
+             ORDER BY attendance_date DESC, created_at DESC`,
+            [
+              student.institution_id,
+              effectiveStart,
+              effectiveEnd,
+              student.id,
+              student.admission_no || '',
+              student.name,
+              student.class_name,
+            ]
+          )
+        : { rows: [] }
 
     const recordByDate = new Map<string, any>()
     for (const row of attRes.rows) {
@@ -179,6 +197,9 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      session: sessionParam,
+      sessions: [defaultSession],
+      sessionRange: { startDate: sessionStart, endDate: sessionEnd },
       student: {
         id: student.id,
         studentId: student.id,
@@ -188,6 +209,7 @@ export async function GET(req: NextRequest) {
         rollNo: student.roll_no,
         admissionNo: student.admission_no,
         institutionId: student.institution_id,
+        session: sessionParam,
       },
       month,
       monthLabel: monthDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }),
