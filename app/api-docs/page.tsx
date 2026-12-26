@@ -2450,6 +2450,66 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ success: false, error: 'Invalid or expired reset token' }, null, 2),
   },
   {
+    id: 'student-forgot-username-send-otp',
+    title: 'Student Forgot Username Step 1 — Send OTP',
+    method: 'POST',
+    path: '/api/student/auth/forgot-username/send-otp',
+    description:
+      'Step 1: Verifies mobile number and Other Details (detailType: admissionNo | registrationNo | dob, detailValue), and sends default OTP 1234 valid for 10 minutes.',
+    requestBody: JSON.stringify(
+      {
+        phone: '9876543210',
+        detailType: 'admissionNo',
+        detailValue: 'ADM-1796490156676',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'OTP sent successfully',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        maskedPhone: '******3210',
+        otp: '1234',
+        expiresInMinutes: 10,
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'No student found matching mobile number and details' }, null, 2),
+  },
+  {
+    id: 'student-forgot-username-verify-otp',
+    title: 'Student Forgot Username Step 2 & 3 — Verify OTP & Show Username',
+    method: 'POST',
+    path: '/api/student/auth/forgot-username/verify-otp',
+    description:
+      'Step 2 & 3: Verifies OTP (1234) and returns the student’s username (email, admissionNo, registrationNo, name).',
+    requestBody: JSON.stringify(
+      {
+        phone: '9876543210',
+        otp: '1234',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'OTP verified successfully',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        name: 'Aman Yadav',
+        username: 'amanyadav@gmail.com',
+        email: 'amanyadav@gmail.com',
+        admissionNo: 'ADM-1796490156676',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Invalid or expired OTP' }, null, 2),
+  },
+  {
     id: 'student-homework-subjects',
     title: 'Student Homework Step 1 — Subjects (Timetable & Remark Overview)',
     method: 'GET',
