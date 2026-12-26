@@ -768,6 +768,44 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
   },
   {
+    id: 'teacher-gate-pass-verify-otp',
+    title: 'Teacher Gate Pass — Verify Parent OTP',
+    method: 'POST',
+    path: '/api/teacher/gate-pass/verify-otp',
+    description:
+      'Verifies the 4-digit OTP sent to the parent mobile number for One-Time Gate Pass authorization.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        parentsMobile: '9999999999',
+        otp: '4821',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        verified: true,
+        message: 'Parent OTP verified successfully',
+        institutionId: 'inst-id',
+        parentsMobile: '9999999999',
+        verifiedAt: '2026-12-26T11:50:00.000Z',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      {
+        success: false,
+        verified: false,
+        error: 'Invalid or expired OTP',
+      },
+      null,
+      2
+    ),
+  },
+  {
     id: 'teacher-academic-calendar',
     title: 'Teacher Academic Calendar — Full Month Date-Wise & Classes',
     method: 'GET',
