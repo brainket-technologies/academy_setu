@@ -3145,11 +3145,14 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'GET',
     path: '/api/student/offline-tests',
     description:
-      'Step 1 (Offline Tests screen): Returns summary (taken, avgScore, scheduled, completedCount, scheduledCount) and tests filtered by tab (all | completed | scheduled), subject, and search, including marks, percentage, grade, rank, highestMarks, classAverage, and syllabus.',
+      'Step 1 (Offline Tests screen): Returns summary, filter options (timePeriods: all | this_week | this_month | custom, subjects with subjectId), and tests filtered by tab (all | completed | scheduled), timePeriod, date/startDate/endDate, subjectId/subject, and search.',
     requestBody: JSON.stringify(
       {
-        studentId: 'student-uuid',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
         tab: 'completed',
+        timePeriod: 'all',
+        date: '',
+        subjectId: '',
         subject: '',
         search: '',
       },
@@ -3160,10 +3163,32 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       {
         success: true,
         tab: 'completed',
+        appliedFilters: {
+          timePeriod: 'all',
+          date: null,
+          startDate: null,
+          endDate: null,
+          subjectId: null,
+          subject: 'All',
+          search: '',
+        },
+        filters: {
+          timePeriods: [
+            { key: 'all', label: 'All' },
+            { key: 'this_week', label: 'This Week' },
+            { key: 'this_month', label: 'This Month' },
+            { key: 'custom', label: 'Custom Date' },
+          ],
+          subjects: [
+            { subjectId: null, subject: 'All' },
+            { subjectId: '508aef3f-8dbe-4fba-a8f4-3d1001e3fc1c', subject: 'Mathematics' },
+          ],
+        },
         summary: { taken: 6, avgScore: 90.3, scheduled: 4, completedCount: 6, scheduledCount: 4, total: 10 },
         tests: [
           {
             id: 'test-uuid',
+            subjectId: '508aef3f-8dbe-4fba-a8f4-3d1001e3fc1c',
             title: 'Mathematics Unit Test 1',
             subject: 'Mathematics',
             testDate: '2026-09-15',
@@ -3231,11 +3256,14 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'GET',
     path: '/api/student/online-tests',
     description:
-      'Step 1 (Online Test / Practice Test tabs): Returns tests for the student’s class & section filtered by testType (all | online | practice), subject, and search, including passingMarks, totalMarks, totalQuestions, status (Completed | Pending), and hasResult.',
+      'Step 1 (Online Test / Practice Test tabs): Returns filter options (timePeriods, subjects with subjectId) and tests filtered by testType (all | online | practice), timePeriod (all | this_week | this_month | custom), date/startDate/endDate, subjectId/subject, and search.',
     requestBody: JSON.stringify(
       {
-        studentId: 'student-uuid',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
         testType: 'online',
+        timePeriod: 'all',
+        date: '',
+        subjectId: '',
         subject: '',
         search: '',
       },
@@ -3246,12 +3274,34 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       {
         success: true,
         testType: 'online',
+        appliedFilters: {
+          timePeriod: 'all',
+          date: null,
+          startDate: null,
+          endDate: null,
+          subjectId: null,
+          subject: 'All',
+          search: '',
+        },
+        filters: {
+          timePeriods: [
+            { key: 'all', label: 'All' },
+            { key: 'this_week', label: 'This Week' },
+            { key: 'this_month', label: 'This Month' },
+            { key: 'custom', label: 'Custom Date' },
+          ],
+          subjects: [
+            { subjectId: null, subject: 'All' },
+            { subjectId: '508aef3f-8dbe-4fba-a8f4-3d1001e3fc1c', subject: 'Mathematics' },
+          ],
+        },
         totalTests: 2,
         onlineCount: 2,
         practiceCount: 0,
         tests: [
           {
             id: 'quiz-uuid',
+            subjectId: '508aef3f-8dbe-4fba-a8f4-3d1001e3fc1c',
             title: 'MTH-TEST',
             subject: 'Maths',
             testType: 'online',
