@@ -1,6 +1,60 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
-import { ensureStudentHomeworkTables, getStudentHomeworksMerged, resolveStudentFromRequest } from '@/lib/student-homework'
+import {
+  ensureStudentHomeworkTables,
+  getStudentHomeworksMerged,
+  resolveStudentFromRequest,
+  type StudentHomeworkItem,
+} from '@/lib/student-homework'
+
+function splitHomeworkDetail(item: StudentHomeworkItem) {
+  return {
+    assignedHomework: {
+      id: item.id,
+      homeworkId: item.homeworkId,
+      source: item.source,
+      studentId: item.studentId,
+      classId: item.classId,
+      sectionId: item.sectionId,
+      subjectId: item.subjectId,
+      subject: item.subject,
+      title: item.title,
+      description: item.description,
+      teacherName: item.teacherName,
+      assignedDate: item.assignedDate,
+      submissionDate: item.submissionDate,
+      rescheduledDate: item.rescheduledDate,
+      hasAttachment: item.hasAttachment,
+      attachmentName: item.attachmentName,
+      attachmentUrl: item.attachmentUrl,
+      submissionInstruction: 'Complete work in your notebook and submit to teacher.',
+      homeworkStatus: item.homeworkStatus,
+      status: item.status,
+      isCompleted: item.isCompleted,
+      isPending: item.isPending,
+      isRescheduled: item.isRescheduled,
+      createdAt: item.createdAt,
+    },
+    teacherRemark: {
+      homeworkId: item.homeworkId,
+      studentId: item.studentId,
+      classId: item.classId,
+      sectionId: item.sectionId,
+      subjectId: item.subjectId,
+      subject: item.subject,
+      teacherName: item.teacherName,
+      hasRemark: item.hasRemark,
+      remarkStatus: item.remarkStatus,
+      remark: item.remark,
+      rating: item.rating,
+      maxRating: 5.0,
+      gradeLabel: item.gradeLabel,
+      verified: item.remarkStatus !== 'Pending',
+      rescheduledDate: item.rescheduledDate,
+      evaluatedAt: item.evaluatedAt,
+    },
+  }
+}
 
 /**
  * GET /api/student/homework/[id]
@@ -35,6 +89,8 @@ export async function GET(
       return NextResponse.json({ error: 'Homework not found for this student class/section' }, { status: 404 })
     }
 
+    const { assignedHomework, teacherRemark } = splitHomeworkDetail(item)
+
     return NextResponse.json({
       success: true,
       student: {
@@ -47,12 +103,8 @@ export async function GET(
         admissionNo: student.admission_no,
         institutionId: student.institution_id,
       },
-      homework: {
-        ...item,
-        submissionInstruction: 'Complete work in your notebook and submit to teacher.',
-        maxRating: 5.0,
-        verified: item.remarkStatus !== 'Pending',
-      },
+      assignedHomework,
+      teacherRemark,
     })
   } catch (err: any) {
     console.error('GET /api/student/homework/[id] error:', err)
@@ -155,6 +207,7 @@ async function handleUpdateHomeworkStatus(
 
     const updatedItems = await getStudentHomeworksMerged(student, { origin: reqUrl.origin })
     const updatedItem = updatedItems.find((hw) => hw.id === targetId)
+    const split = updatedItem ? splitHomeworkDetail(updatedItem) : { assignedHomework: null, teacherRemark: null }
 
     return NextResponse.json({
       success: true,
@@ -166,7 +219,8 @@ async function handleUpdateHomeworkStatus(
         classId: student.class_id,
         sectionId: student.section_id,
       },
-      homework: updatedItem,
+      assignedHomework: split.assignedHomework,
+      teacherRemark: split.teacherRemark,
     })
   } catch (err: any) {
     console.error('PATCH /api/student/homework/[id] error:', err)
