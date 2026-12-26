@@ -3595,6 +3595,7 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       {
         studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
         institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        session: '2026-27',
       },
       null,
       2
@@ -3602,12 +3603,15 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     successResponse: JSON.stringify(
       {
         success: true,
+        session: '2026-27',
+        sessions: ['2025-26', '2026-27', '2027-28'],
         student: {
           id: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
           studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
           name: 'Aman Yadav',
           classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
           sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+          session: '2026-27',
         },
         fees: { currentDue: 12000, totalDue: 24000, totalPaid: 12000, totalFee: 36000 },
         attendanceToday: { date: '2026-12-25', status: 'Present', isPresent: true, label: 'Aman Yadav Present Today' },
