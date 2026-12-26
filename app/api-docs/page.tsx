@@ -2370,12 +2370,11 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'POST',
     path: '/api/student/auth/forgot-password/send-otp',
     description:
-      'Step 1 (Request OTP screen): Matches student by username (or mobile) and optional Other Details (detailType: admissionNo | registrationNo | dob, detailValue), and generates default OTP 1234 valid for 10 minutes.',
+      'Step 1 (Request OTP screen): Matches student by email or phone number and generates default OTP 1234 valid for 10 minutes.',
     requestBody: JSON.stringify(
       {
-        username: 'amanyadav@gmail.com',
-        detailType: 'admissionNo',
-        detailValue: 'ADM-1796490156676',
+        email: 'amanyadav@gmail.com',
+        phone: '',
       },
       null,
       2
@@ -2401,10 +2400,11 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'POST',
     path: '/api/student/auth/forgot-password/verify-otp',
     description:
-      'Step 2 (Enter OTP screen): Verifies OTP (1234) for the username/mobile and issues a one-time resetToken for Step 3.',
+      'Step 2 (Enter OTP screen): Verifies OTP (1234) for the email or phone number and issues a one-time resetToken for Step 3.',
     requestBody: JSON.stringify(
       {
-        username: 'amanyadav@gmail.com',
+        email: 'amanyadav@gmail.com',
+        phone: '',
         otp: '1234',
       },
       null,
