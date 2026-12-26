@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getStudentHomeworksMerged, resolveStudentFromRequest } from '@/lib/student-homework'
+import { resolveSubjectByIdOrName } from '@/lib/class-section-resolver'
 
 /**
  * GET /api/student/homework
@@ -20,15 +21,27 @@ export async function GET(req: NextRequest) {
     }
 
     const student = resolved.student
-    const { searchParams } = new URL(req.url)
-    const subject = searchParams.get('subject')?.trim() || ''
+    const reqUrl = new URL(req.url)
+    const { searchParams } = reqUrl
+    const subjectIdParam = searchParams.get('subjectId')?.trim() || ''
+    const subjectParam = searchParams.get('subject')?.trim() || ''
     const statusParam = searchParams.get('status')?.trim() || 'All'
     const tab = (searchParams.get('tab')?.trim() || 'homework').toLowerCase()
     const dateParam = searchParams.get('date')?.trim() || ''
 
+    const resolvedSubject =
+      subjectIdParam || subjectParam
+        ? await resolveSubjectByIdOrName(student.institution_id, {
+            subjectId: subjectIdParam || undefined,
+            subject: subjectParam || undefined,
+          })
+        : null
+
     const allItems = await getStudentHomeworksMerged(student, {
-      subject: subject || undefined,
+      subjectId: resolvedSubject?.subjectId || subjectIdParam || undefined,
+      subject: resolvedSubject?.subjectName || subjectParam || undefined,
       date: dateParam || undefined,
+      origin: reqUrl.origin,
     })
 
     const dateScoped = dateParam
@@ -83,7 +96,8 @@ export async function GET(req: NextRequest) {
         admissionNo: student.admission_no,
         institutionId: student.institution_id,
       },
-      subject: subject || 'All Subjects',
+      subjectId: resolvedSubject?.subjectId || subjectIdParam || null,
+      subject: resolvedSubject?.subjectName || subjectParam || 'All Subjects',
       tab,
       statusFilter: statusParam,
       summary,

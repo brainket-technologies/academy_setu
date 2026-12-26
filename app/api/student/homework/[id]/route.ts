@@ -20,6 +20,7 @@ export async function GET(
     }
 
     const student = resolved.student
+    const reqUrl = new URL(req.url)
     const { id } = await context.params
     const targetId = (id || '').trim()
 
@@ -27,7 +28,7 @@ export async function GET(
       return NextResponse.json({ error: 'Homework ID is required' }, { status: 400 })
     }
 
-    const items = await getStudentHomeworksMerged(student)
+    const items = await getStudentHomeworksMerged(student, { origin: reqUrl.origin })
     const item = items.find((hw) => hw.id === targetId)
 
     if (!item) {
@@ -87,7 +88,7 @@ async function handleUpdateHomeworkStatus(
       return NextResponse.json({ error: 'Homework ID is required' }, { status: 400 })
     }
 
-    const items = await getStudentHomeworksMerged(student)
+    const items = await getStudentHomeworksMerged(student, { origin: reqUrl.origin })
     const item = items.find((hw) => hw.id === targetId)
     if (!item) {
       return NextResponse.json({ error: 'Homework not found for this student class/section' }, { status: 404 })
@@ -152,7 +153,7 @@ async function handleUpdateHomeworkStatus(
       )
     }
 
-    const updatedItems = await getStudentHomeworksMerged(student)
+    const updatedItems = await getStudentHomeworksMerged(student, { origin: reqUrl.origin })
     const updatedItem = updatedItems.find((hw) => hw.id === targetId)
 
     return NextResponse.json({

@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
       `SELECT
         s.id,
         s.id::text as "studentId",
-        COALESCE(NULLIF(s.name, ''), TRIM(CONCAT(COALESCE(s.first_name, ''), ' ', COALESCE(s.last_name, '')))) as name,
+        COALESCE(s.name, '') as name,
         COALESCE(s.gender, '') as gender,
         s.roll_no as "rollNo",
         s.admission_no as "admissionNo",

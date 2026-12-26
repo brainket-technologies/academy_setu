@@ -1,7 +1,7 @@
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
 import { NextRequest } from 'next/server'
-import { resolveClassAndSection } from '@/lib/class-section-resolver'
+import { getSubjectMap, resolveClassAndSection, resolveSubjectByIdOrName } from '@/lib/class-section-resolver'
 
 export interface ResolvedStudent {
   id: string
@@ -236,9 +236,23 @@ export function getRatingGradeLabel(rating: number | null, remarkStatus: string)
   return 'C (Needs Improvement)'
 }
 
+export function buildFullAttachmentUrl(rawPath?: string | null, origin?: string): string | null {
+  const clean = (rawPath || '').trim()
+  if (!clean) return null
+  if (/^https?:\/\//i.test(clean)) return clean
+  const base = (origin || process.env.NEXT_PUBLIC_APP_URL || 'https://academy-setu.vercel.app').replace(/\/+$/, '')
+  if (clean.startsWith('/')) return `${base}${clean}`
+  return `${base}/uploads/homework/${encodeURIComponent(clean)}`
+}
+
 export interface StudentHomeworkItem {
   id: string
+  homeworkId: string
   source: 'web' | 'mobile'
+  studentId: string
+  classId: string
+  sectionId: string
+  subjectId: string
   subject: string
   title: string
   description: string
@@ -370,12 +384,17 @@ export async function getStudentTimetableSubjects(
 
 export async function getStudentHomeworksMerged(
   student: ResolvedStudent,
-  filters?: { subject?: string; date?: string }
+  filters?: { subjectId?: string; subject?: string; date?: string; origin?: string }
 ): Promise<StudentHomeworkItem[]> {
   await ensureStudentHomeworkTables()
 
   const items: StudentHomeworkItem[] = []
-  const subjectFilter = filters?.subject?.trim() || ''
+  let subjectFilter = filters?.subject?.trim() || ''
+  if (filters?.subjectId && !subjectFilter) {
+    const resolvedSub = await resolveSubjectByIdOrName(student.institution_id, { subjectId: filters.subjectId })
+    if (resolvedSub.subjectName) subjectFilter = resolvedSub.subjectName
+  }
+  const subjectMap = await getSubjectMap(student.institution_id)
 
   // 1. Primary website tables: institute_homework_tasks + institute_homework_submissions
   const classAliases = getClassAliases(student.class_name)
@@ -436,9 +455,16 @@ export async function getStudentHomeworksMerged(
         ? 'Rescheduled'
         : 'Pending'
 
+    const subMeta = subjectMap.get((row.subject || '').trim().toLowerCase())
+
     items.push({
       id: row.id,
+      homeworkId: row.id,
       source: 'web',
+      studentId: student.id,
+      classId: student.class_id,
+      sectionId: student.section_id,
+      subjectId: subMeta?.id || '',
       subject: row.subject,
       title: row.title,
       description: row.description,
@@ -448,7 +474,7 @@ export async function getStudentHomeworksMerged(
       rescheduledDate: row.rescheduled_date || null,
       hasAttachment: Boolean(row.has_attachment || row.attachment_name),
       attachmentName: row.attachment_name || null,
-      attachmentUrl: row.attachment_name || null,
+      attachmentUrl: buildFullAttachmentUrl(row.attachment_name, filters?.origin),
       homeworkStatus: normalized.homeworkStatus,
       remarkStatus: normalized.remarkStatus,
       status: unifiedStatus,
@@ -516,9 +542,16 @@ export async function getStudentHomeworksMerged(
         ? 'Rescheduled'
         : 'Pending'
 
+    const subMeta = subjectMap.get((row.subject || '').trim().toLowerCase())
+
     items.push({
       id: row.id,
+      homeworkId: row.id,
       source: 'mobile',
+      studentId: student.id,
+      classId: student.class_id,
+      sectionId: student.section_id,
+      subjectId: subMeta?.id || '',
       subject: row.subject,
       title: row.title,
       description: row.description,
@@ -528,7 +561,7 @@ export async function getStudentHomeworksMerged(
       rescheduledDate: null,
       hasAttachment: Boolean(row.attachment_url),
       attachmentName: row.attachment_url ? row.attachment_url.split('/').pop() || row.attachment_url : null,
-      attachmentUrl: row.attachment_url || null,
+      attachmentUrl: buildFullAttachmentUrl(row.attachment_url, filters?.origin),
       homeworkStatus: normalized.homeworkStatus,
       remarkStatus: normalized.remarkStatus,
       status: unifiedStatus,

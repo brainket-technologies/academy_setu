@@ -5,6 +5,7 @@ import {
   getStudentTimetableSubjects,
   resolveStudentFromRequest,
 } from '@/lib/student-homework'
+import { getSubjectMap } from '@/lib/class-section-resolver'
 
 /**
  * GET /api/student/homework/subjects
@@ -22,18 +23,20 @@ export async function GET(req: NextRequest) {
     }
 
     const student = resolved.student
-    const { searchParams } = new URL(req.url)
+    const reqUrl = new URL(req.url)
+    const { searchParams } = reqUrl
     const dateParam = searchParams.get('date')?.trim() || ''
     const dayOfWeek = getDayNameFromDate(dateParam || null)
 
-    const [timetableSubjects, allHomeworks] = await Promise.all([
+    const [timetableSubjects, allHomeworks, subjectMap] = await Promise.all([
       getStudentTimetableSubjects(
         student.institution_id,
         student.class_name,
         student.section_name,
         dayOfWeek
       ),
-      getStudentHomeworksMerged(student, { date: dateParam || undefined }),
+      getStudentHomeworksMerged(student, { date: dateParam || undefined, origin: reqUrl.origin }),
+      getSubjectMap(student.institution_id),
     ])
 
     // If a specific date was provided, compute both date-matched and overall counts
@@ -50,7 +53,11 @@ export async function GET(req: NextRequest) {
     const subjectRegistry = new Map<
       string,
       {
+        subjectId: string | null
         subject: string
+        studentId: string
+        classId: string | null
+        sectionId: string | null
         teacherName: string
         fromTimetable: boolean
         homeworkCount: number
@@ -70,7 +77,11 @@ export async function GET(req: NextRequest) {
       const key = ts.subject.trim().toLowerCase()
       if (!subjectRegistry.has(key)) {
         subjectRegistry.set(key, {
+          subjectId: subjectMap.get(key)?.id || null,
           subject: ts.subject,
+          studentId: student.id,
+          classId: student.class_id,
+          sectionId: student.section_id,
           teacherName: ts.teacherName || 'Subject Teacher',
           fromTimetable: true,
           homeworkCount: 0,
@@ -91,7 +102,11 @@ export async function GET(req: NextRequest) {
       const key = hw.subject.trim().toLowerCase()
       if (!subjectRegistry.has(key)) {
         subjectRegistry.set(key, {
+          subjectId: hw.subjectId || subjectMap.get(key)?.id || null,
           subject: hw.subject,
+          studentId: student.id,
+          classId: student.class_id,
+          sectionId: student.section_id,
           teacherName: hw.teacherName || 'Subject Teacher',
           fromTimetable: false,
           homeworkCount: 0,
@@ -108,6 +123,9 @@ export async function GET(req: NextRequest) {
       }
 
       const entry = subjectRegistry.get(key)!
+      if (!entry.subjectId) {
+        entry.subjectId = hw.subjectId || subjectMap.get(key)?.id || null
+      }
       if (entry.teacherName === 'Subject Teacher' && hw.teacherName) {
         entry.teacherName = hw.teacherName
       }
@@ -131,6 +149,8 @@ export async function GET(req: NextRequest) {
     }
 
     const subjects = Array.from(subjectRegistry.values())
+    const assignedSubjects = subjects.filter((s) => s.totalHomeworkCount > 0 || s.fromTimetable)
+    const remarkSubjects = subjects.filter((s) => s.remarkCount > 0)
 
     const totalTasks = subjects.reduce((acc, s) => acc + s.totalHomeworkCount, 0)
     const todayTasks = subjects.reduce((acc, s) => acc + s.homeworkCount, 0)
@@ -154,16 +174,19 @@ export async function GET(req: NextRequest) {
       date: dateParam || new Date().toISOString().slice(0, 10),
       dayOfWeek,
       assignedSummary: {
-        totalSubjects: subjects.length,
+        totalSubjects: assignedSubjects.length,
         totalTasks,
         dateTasks: todayTasks,
       },
       remarkOverview: {
         totalRemarks,
+        totalSubjects: remarkSubjects.length,
         complete: completeRemarks,
         notCompleted: notCompletedRemarks,
         rescheduled: rescheduledRemarks,
       },
+      assignedSubjects,
+      remarkSubjects,
       subjects,
     })
   } catch (err: any) {

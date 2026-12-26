@@ -141,3 +141,89 @@ export async function resolveClassAndSection(
 
   return { classId, className, sectionId, sectionName }
 }
+
+export async function ensureSubjectMasterTable(institutionId: string) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS institute_subjects (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      institution_id VARCHAR(255) NOT NULL,
+      name VARCHAR(150) NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      UNIQUE (institution_id, name)
+    );
+  `)
+
+  if (!institutionId) return
+
+  await pool.query(
+    `INSERT INTO institute_subjects (institution_id, name)
+     SELECT DISTINCT $1, TRIM(subject)
+     FROM (
+       SELECT subject FROM institute_homework_tasks WHERE institution_id::text = $1 AND COALESCE(TRIM(subject), '') <> ''
+       UNION
+       SELECT subject FROM institute_homeworks WHERE institution_id::text = $1 AND COALESCE(TRIM(subject), '') <> ''
+       UNION
+       SELECT subject FROM institute_timetable WHERE institution_id::text = $1 AND COALESCE(TRIM(subject), '') <> '' AND LOWER(TRIM(subject)) NOT LIKE '%lunch%'
+     ) sub
+     ON CONFLICT (institution_id, name) DO NOTHING`,
+    [institutionId]
+  )
+}
+
+export async function getSubjectMap(institutionId: string): Promise<Map<string, { id: string; name: string }>> {
+  const map = new Map<string, { id: string; name: string }>()
+  if (!institutionId) return map
+  try {
+    await ensureSubjectMasterTable(institutionId)
+    const res = await pool.query(
+      `SELECT id::text AS id, name FROM institute_subjects WHERE institution_id = $1`,
+      [institutionId]
+    )
+    for (const r of res.rows) {
+      map.set(r.name.trim().toLowerCase(), { id: r.id, name: r.name.trim() })
+    }
+  } catch {
+    // ignore if dependent tables don't exist yet
+  }
+  return map
+}
+
+export async function resolveSubjectByIdOrName(
+  institutionId: string,
+  input: { subjectId?: string | null; subject?: string | null }
+): Promise<{ subjectId: string; subjectName: string }> {
+  const subjectId = (input.subjectId || '').trim()
+  const subject = (input.subject || '').trim()
+  if (!institutionId) return { subjectId, subjectName: subject }
+
+  await ensureSubjectMasterTable(institutionId)
+
+  if (subjectId) {
+    const res = await pool.query(
+      `SELECT id::text AS id, name FROM institute_subjects WHERE id::text = $1 AND institution_id = $2 LIMIT 1`,
+      [subjectId, institutionId]
+    )
+    if (res.rows.length > 0) {
+      return { subjectId: res.rows[0].id, subjectName: res.rows[0].name }
+    }
+  }
+
+  if (subject) {
+    const res = await pool.query(
+      `SELECT id::text AS id, name FROM institute_subjects WHERE institution_id = $1 AND LOWER(TRIM(name)) = LOWER(TRIM($2)) LIMIT 1`,
+      [institutionId, subject]
+    )
+    if (res.rows.length > 0) {
+      return { subjectId: res.rows[0].id, subjectName: res.rows[0].name }
+    }
+    const ins = await pool.query(
+      `INSERT INTO institute_subjects (institution_id, name) VALUES ($1, $2)
+       ON CONFLICT (institution_id, name) DO UPDATE SET name = EXCLUDED.name
+       RETURNING id::text AS id, name`,
+      [institutionId, subject]
+    )
+    return { subjectId: ins.rows[0].id, subjectName: ins.rows[0].name }
+  }
+
+  return { subjectId: '', subjectName: '' }
+}
