@@ -3,7 +3,8 @@ import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
 import { ensureClassSectionMasterTables } from '@/lib/class-section-resolver'
 
-async function resolveInstitutionId(req: NextRequest): Promise<string> {
+async function resolveInstitutionId(req: NextRequest, bodyObj?: any): Promise<string> {
+  if (bodyObj?.institutionId) return String(bodyObj.institutionId).trim()
   const qInst = req.nextUrl.searchParams.get('institutionId')
   if (qInst) return qInst
 
@@ -25,7 +26,10 @@ async function resolveInstitutionId(req: NextRequest): Promise<string> {
 
 export async function GET(req: NextRequest) {
   try {
-    const institutionId = await resolveInstitutionId(req)
+    const rawBody = req.headers.get('content-type')?.includes('application/json')
+      ? await req.json().catch(() => ({}))
+      : {}
+    const institutionId = await resolveInstitutionId(req, rawBody)
     if (!institutionId) {
       return NextResponse.json(
         { success: false, error: 'institutionId is required (or pass Teacher Bearer token)' },
@@ -33,7 +37,7 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const search = (req.nextUrl.searchParams.get('search') || '').trim()
+    const search = (req.nextUrl.searchParams.get('search') || rawBody?.search || '').trim()
     await ensureClassSectionMasterTables(institutionId)
 
     const params: any[] = [institutionId]

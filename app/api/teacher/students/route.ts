@@ -3,7 +3,8 @@ import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
 import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
-async function resolveInstitutionId(req: NextRequest): Promise<string> {
+async function resolveInstitutionId(req: NextRequest, bodyObj?: any): Promise<string> {
+  if (bodyObj?.institutionId) return String(bodyObj.institutionId).trim()
   const qInst = req.nextUrl.searchParams.get('institutionId')
   if (qInst) return qInst
 
@@ -25,7 +26,10 @@ async function resolveInstitutionId(req: NextRequest): Promise<string> {
 
 export async function GET(req: NextRequest) {
   try {
-    const institutionId = await resolveInstitutionId(req)
+    const rawBody = req.headers.get('content-type')?.includes('application/json')
+      ? await req.json().catch(() => ({}))
+      : {}
+    const institutionId = await resolveInstitutionId(req, rawBody)
     if (!institutionId) {
       return NextResponse.json(
         { success: false, error: 'institutionId is required (or pass Teacher Bearer token)' },
@@ -34,14 +38,14 @@ export async function GET(req: NextRequest) {
     }
 
     const resolvedCS = await resolveClassAndSection(institutionId, {
-      classId: req.nextUrl.searchParams.get('classId'),
-      sectionId: req.nextUrl.searchParams.get('sectionId'),
-      className: req.nextUrl.searchParams.get('className'),
-      sectionName: req.nextUrl.searchParams.get('sectionName'),
+      classId: req.nextUrl.searchParams.get('classId') || rawBody?.classId,
+      sectionId: req.nextUrl.searchParams.get('sectionId') || rawBody?.sectionId,
+      className: req.nextUrl.searchParams.get('className') || rawBody?.className,
+      sectionName: req.nextUrl.searchParams.get('sectionName') || rawBody?.sectionName,
     })
     const className = resolvedCS.className
     const sectionName = resolvedCS.sectionName
-    const search = (req.nextUrl.searchParams.get('search') || '').trim()
+    const search = (req.nextUrl.searchParams.get('search') || rawBody?.search || '').trim()
 
     const params: any[] = [institutionId]
     const conditions: string[] = ['s.institution_id::text = $1']

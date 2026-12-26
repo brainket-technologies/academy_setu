@@ -4026,7 +4026,21 @@ export default function ApiDocsPage() {
         }).map(ep => {
           const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
           const fullUrl = `${origin}${ep.path}`
-          const curlCmd = `curl -X ${ep.method} "${fullUrl}" -H "Content-Type: application/json" -d '${tryBodies[ep.id].replace(/\s+/g, ' ')}'`
+          let curlCmd = `curl -X ${ep.method} "${fullUrl}" -H "Content-Type: application/json" -d '${tryBodies[ep.id].replace(/\s+/g, ' ')}'`
+          if (ep.method === 'GET') {
+            try {
+              const parsed = JSON.parse(tryBodies[ep.id] || '{}')
+              const qs = new URLSearchParams()
+              Object.entries(parsed).forEach(([k, v]) => {
+                if (v !== '' && v !== null && v !== undefined) qs.set(k, String(v))
+              })
+              const baseUrl = fullUrl.split('?')[0]
+              const target = qs.toString() ? `${baseUrl}?${qs.toString()}` : baseUrl
+              curlCmd = `curl -X GET "${target}"`
+            } catch {
+              curlCmd = `curl -X GET "${fullUrl}"`
+            }
+          }
 
           return (
             <div
