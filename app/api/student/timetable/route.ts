@@ -57,8 +57,9 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
     const dateParam = searchParams.get('date')?.trim() || new Date().toISOString().slice(0, 10)
     const dayOfWeek = (searchParams.get('dayOfWeek')?.trim() || getDayNameFromDate(dateParam)).trim()
+    const dayShort = dayOfWeek.slice(0, 3)
 
-    let isWeeklyOff = false
+    let isWeeklyOff = dayOfWeek.toLowerCase() === 'sunday'
     const periods: TimetablePeriod[] = []
 
     // 1. Check institute_timetables (JSONB periods + is_weekly_off)
@@ -69,9 +70,9 @@ export async function GET(req: NextRequest) {
          WHERE institution_id::text = $1
            AND LOWER(TRIM(class_name)) = LOWER(TRIM($2))
            AND (LOWER(TRIM(COALESCE(section, ''))) = LOWER(TRIM($3)) OR LOWER(TRIM(COALESCE(section, ''))) IN ('all', 'all sections', ''))
-           AND LOWER(TRIM(day_of_week)) = LOWER(TRIM($4))
+           AND (LOWER(TRIM(day_of_week)) = LOWER(TRIM($4)) OR LOWER(LEFT(TRIM(day_of_week), 3)) = LOWER($5))
          LIMIT 1`,
-        [student.institution_id, student.class_name, student.section_name, dayOfWeek]
+        [student.institution_id, student.class_name, student.section_name, dayOfWeek, dayShort]
       )
       if (ttJsonRes.rows.length > 0) {
         const row = ttJsonRes.rows[0]
@@ -104,9 +105,9 @@ export async function GET(req: NextRequest) {
            WHERE institution_id::text = $1
              AND LOWER(TRIM(class_name)) = LOWER(TRIM($2))
              AND (LOWER(TRIM(COALESCE(section, ''))) = LOWER(TRIM($3)) OR LOWER(TRIM(COALESCE(section, ''))) IN ('all', 'all sections', ''))
-             AND LOWER(TRIM(COALESCE(day, ''))) = LOWER(TRIM($4))
+             AND (LOWER(TRIM(COALESCE(day, ''))) = LOWER(TRIM($4)) OR LOWER(LEFT(TRIM(COALESCE(day, '')), 3)) = LOWER($5))
            ORDER BY start_time ASC NULLS LAST, created_at ASC`,
-          [student.institution_id, student.class_name, student.section_name, dayOfWeek]
+          [student.institution_id, student.class_name, student.section_name, dayOfWeek, dayShort]
         )
         for (const row of ttFlatRes.rows) {
           const subject = (row.subject || '').trim()
