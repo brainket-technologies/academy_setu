@@ -54,7 +54,11 @@ export async function GET(req: NextRequest) {
     })
 
     let scopedTests = baseTests
-    if (filterMeta.resolvedSubjectName && filterMeta.resolvedSubjectName !== 'All') {
+    if (filterMeta.resolvedSubjectId) {
+      scopedTests = scopedTests.filter(
+        (t) => filterMeta.subjectMap.get((t.subject || '').trim().toLowerCase())?.id === filterMeta.resolvedSubjectId
+      )
+    } else if (filterMeta.resolvedSubjectName && filterMeta.resolvedSubjectName !== 'All') {
       const targetSub = filterMeta.resolvedSubjectName.toLowerCase()
       scopedTests = scopedTests.filter((t) => (t.subject || '').trim().toLowerCase() === targetSub)
     }
