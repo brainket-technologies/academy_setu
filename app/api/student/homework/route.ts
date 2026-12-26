@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getStudentHomeworksMerged, resolveStudentFromRequest } from '@/lib/student-homework'
+import {
+  formatAssignedHomework,
+  formatTeacherRemark,
+  getStudentHomeworksMerged,
+  resolveStudentFromRequest,
+} from '@/lib/student-homework'
 import { resolveSubjectByIdOrName } from '@/lib/class-section-resolver'
 
 /**
@@ -53,19 +58,24 @@ export async function GET(req: NextRequest) {
         )
       : allItems
 
-    const baseList = tab === 'remarks' ? dateScoped.filter((hw) => hw.remarkStatus !== 'Pending') : dateScoped
+    const isRemarksTab = tab === 'remarks'
+    const baseList = isRemarksTab ? dateScoped.filter((hw) => hw.remarkStatus !== 'Pending') : dateScoped
 
-    const summary = {
-      all: baseList.length,
-      pending: baseList.filter((h) => h.isPending).length,
-      assigned: baseList.filter((h) => h.homeworkStatus === 'Assigned').length,
-      reschedule: baseList.filter((h) => h.homeworkStatus === 'Reschedule').length,
-      completed: baseList.filter((h) => h.homeworkStatus === 'Completed').length,
-      complete: baseList.filter((h) => h.remarkStatus === 'Complete').length,
-      notCompleted: baseList.filter((h) => h.remarkStatus === 'Not Completed').length,
-      rescheduled: baseList.filter((h) => h.remarkStatus === 'Rescheduled').length,
-      withRemark: baseList.filter((h) => h.hasRemark).length,
-    }
+    const summary = isRemarksTab
+      ? {
+          all: baseList.length,
+          complete: baseList.filter((h) => h.remarkStatus === 'Complete').length,
+          notCompleted: baseList.filter((h) => h.remarkStatus === 'Not Completed').length,
+          rescheduled: baseList.filter((h) => h.remarkStatus === 'Rescheduled').length,
+          withRemark: baseList.filter((h) => h.hasRemark).length,
+        }
+      : {
+          all: baseList.length,
+          assigned: baseList.filter((h) => h.homeworkStatus === 'Assigned').length,
+          reschedule: baseList.filter((h) => h.homeworkStatus === 'Reschedule').length,
+          completed: baseList.filter((h) => h.homeworkStatus === 'Completed').length,
+          pending: baseList.filter((h) => h.isPending).length,
+        }
 
     const normalizedFilter = statusParam.toLowerCase()
     const filtered =
@@ -101,7 +111,7 @@ export async function GET(req: NextRequest) {
       tab,
       statusFilter: statusParam,
       summary,
-      homeworks: filtered,
+      homeworks: isRemarksTab ? filtered.map(formatTeacherRemark) : filtered.map(formatAssignedHomework),
     })
   } catch (err: any) {
     console.error('GET /api/student/homework error:', err)

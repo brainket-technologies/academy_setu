@@ -149,8 +149,37 @@ export async function GET(req: NextRequest) {
     }
 
     const subjects = Array.from(subjectRegistry.values())
-    const assignedSubjects = subjects.filter((s) => s.totalHomeworkCount > 0 || s.fromTimetable)
-    const remarkSubjects = subjects.filter((s) => s.remarkCount > 0)
+    const assignedSubjects = subjects
+      .filter((s) => s.totalHomeworkCount > 0 || s.fromTimetable)
+      .map((s) => ({
+        subjectId: s.subjectId,
+        subject: s.subject,
+        studentId: s.studentId,
+        classId: s.classId,
+        sectionId: s.sectionId,
+        teacherName: s.teacherName,
+        fromTimetable: s.fromTimetable,
+        homeworkCount: s.homeworkCount,
+        totalHomeworkCount: s.totalHomeworkCount,
+        pendingCount: s.pendingCount,
+        assignedCount: s.assignedCount,
+        rescheduleCount: s.rescheduleCount,
+        completedCount: s.completedCount,
+      }))
+    const remarkSubjects = subjects
+      .filter((s) => s.remarkCount > 0)
+      .map((s) => ({
+        subjectId: s.subjectId,
+        subject: s.subject,
+        studentId: s.studentId,
+        classId: s.classId,
+        sectionId: s.sectionId,
+        teacherName: s.teacherName,
+        remarkCount: s.remarkCount,
+        completeRemarks: s.completeRemarks,
+        notCompletedRemarks: s.notCompletedRemarks,
+        rescheduledRemarks: s.rescheduledRemarks,
+      }))
 
     const totalTasks = subjects.reduce((acc, s) => acc + s.totalHomeworkCount, 0)
     const todayTasks = subjects.reduce((acc, s) => acc + s.homeworkCount, 0)
