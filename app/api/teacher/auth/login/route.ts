@@ -6,6 +6,11 @@ import { createSession, encrypt } from '@/lib/session'
 async function ensureTeacherAuthColumns() {
   await pool.query(`
     ALTER TABLE institute_teachers ADD COLUMN IF NOT EXISTS password_hash TEXT;
+    ALTER TABLE institute_teachers ADD COLUMN IF NOT EXISTS username VARCHAR(255) DEFAULT '';
+    ALTER TABLE institute_teachers ADD COLUMN IF NOT EXISTS email VARCHAR(255) DEFAULT '';
+    ALTER TABLE institute_teachers ADD COLUMN IF NOT EXISTS contact VARCHAR(50) DEFAULT '';
+    ALTER TABLE institute_teachers ADD COLUMN IF NOT EXISTS avatar TEXT;
+    ALTER TABLE institute_teachers ADD COLUMN IF NOT EXISTS details JSONB DEFAULT '{}'::jsonb;
   `)
 }
 
