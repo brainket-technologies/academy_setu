@@ -2741,8 +2741,109 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ error: 'Homework not found for this student class/section' }, null, 2),
   },
   {
+    id: 'student-homework-remark-subjects',
+    title: 'Student Homework Remark Step 1 — Remark Subjects Overview',
+    method: 'GET',
+    path: '/api/student/homework/remarks/subjects',
+    description:
+      'Remark Step 1 (Select Subject — Remark Today tab): Returns Today’s Remarks Overview (totalRemarks, complete, notCompleted, rescheduled) and subject-wise remark counts with subjectId.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        date: '2026-12-26',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        student: {
+          id: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+          studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+          name: 'Aman Yadav',
+          classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+          sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        },
+        date: '2026-12-26',
+        dayOfWeek: 'Saturday',
+        remarkOverview: { totalRemarks: 4, totalSubjects: 2, complete: 3, notCompleted: 1, rescheduled: 0 },
+        subjects: [
+          {
+            subjectId: '508aef3f-8dbe-4fba-a8f4-3d1001e3fc1c',
+            subject: 'Mathematics',
+            studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+            classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+            sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+            teacherName: 'Ashok Kumar',
+            remarkCount: 2,
+            completeRemarks: 2,
+            notCompletedRemarks: 0,
+            rescheduledRemarks: 0,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-homework-remark-list',
+    title: 'Student Homework Remark Step 2 — Subject Remarks List',
+    method: 'GET',
+    path: '/api/student/homework/remarks',
+    description:
+      'Remark Step 2 (Subject Remarks screen): Returns evaluated remarks filtered by subjectId, status (All | Complete | Not Completed | Rescheduled), and optional date.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        subjectId: '508aef3f-8dbe-4fba-a8f4-3d1001e3fc1c',
+        status: 'All',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        subjectId: '508aef3f-8dbe-4fba-a8f4-3d1001e3fc1c',
+        subject: 'Mathematics',
+        statusFilter: 'All',
+        summary: { all: 2, complete: 2, notCompleted: 0, rescheduled: 0 },
+        remarks: [
+          {
+            homeworkId: 'aman-hw-math-3',
+            studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+            classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+            sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+            subjectId: '508aef3f-8dbe-4fba-a8f4-3d1001e3fc1c',
+            subject: 'Mathematics',
+            title: 'Chapter 2: Integers & Properties of Addition',
+            teacherName: 'Ashok Kumar',
+            checkedBy: 'Ashok Kumar',
+            assignedDate: '2026-12-20',
+            submissionDate: '2026-12-22',
+            rescheduledDate: null,
+            hasRemark: true,
+            remarkStatus: 'Complete',
+            remark: 'Outstanding solution steps! Neat handwriting and accurate calculations throughout.',
+            rating: 5,
+            maxRating: 5,
+            gradeLabel: 'A+ (Excellent)',
+            verified: true,
+            evaluatedAt: '2026-12-24T19:01:13.244Z',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student authentication required' }, null, 2),
+  },
+  {
     id: 'student-homework-remark',
-    title: 'Student Homework Step 4 — Teacher Remark',
+    title: 'Student Homework Remark Step 3 — Teacher Remark Detail',
     method: 'GET',
     path: '/api/student/homework/[id]/remark',
     description:

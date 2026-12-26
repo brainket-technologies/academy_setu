@@ -618,7 +618,12 @@ export function formatTeacherRemark(item: StudentHomeworkItem) {
     sectionId: item.sectionId,
     subjectId: item.subjectId,
     subject: item.subject,
+    title: item.title,
     teacherName: item.teacherName,
+    checkedBy: item.teacherName,
+    assignedDate: item.assignedDate,
+    submissionDate: item.submissionDate,
+    rescheduledDate: item.rescheduledDate,
     hasRemark: item.hasRemark,
     remarkStatus: item.remarkStatus,
     remark: item.remark,
@@ -626,7 +631,6 @@ export function formatTeacherRemark(item: StudentHomeworkItem) {
     maxRating: 5.0,
     gradeLabel: item.gradeLabel,
     verified: item.remarkStatus !== 'Pending',
-    rescheduledDate: item.rescheduledDate,
     evaluatedAt: item.evaluatedAt,
   }
 }
