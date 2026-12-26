@@ -34,6 +34,7 @@ export async function GET(req: NextRequest) {
       category,
       categories,
       totalFound: notices.length,
+      data: notices,
       notices,
     })
   } catch (err: any) {

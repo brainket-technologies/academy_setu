@@ -40,6 +40,7 @@ export async function GET(
         sectionId: student.section_id,
         institutionId: student.institution_id,
       },
+      data: notice,
       notice,
     })
   } catch (err: any) {
