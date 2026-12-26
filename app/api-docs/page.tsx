@@ -3342,12 +3342,39 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ error: 'Online test not found' }, null, 2),
   },
   {
+    id: 'student-online-test-start',
+    title: 'Student Online Tests Step 3 — Start Test Attempt',
+    method: 'POST',
+    path: '/api/student/online-tests/[id]/start',
+    description:
+      'Step 3 (Start Test): Initializes an attempt record for the student and returns attemptId, startedAt, test metadata, and questions.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Test started',
+        attempt: { attemptId: 'attempt-uuid', startedAt: '2026-12-26T16:55:00.000Z', status: 'In Progress' },
+        test: { id: 'quiz-uuid', title: 'Fractions & Decimals Online Quiz', duration: '20 mins' },
+        questions: [{ id: 'q-uuid', questionNumber: 1, questionText: 'What is 1/2 + 1/2?', options: ['1', '2', '1/4', '0'], marks: 10 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Online test not found for this student class/section' }, null, 2),
+  },
+  {
     id: 'student-online-test-submit',
-    title: 'Student Online Tests Step 3 — Submit Answers & Auto-Grade',
+    title: 'Student Online Tests Step 4 — Submit Answers & Auto-Grade',
     method: 'POST',
     path: '/api/student/online-tests/[id]/submit',
     description:
-      'Step 3: Submits student answers, auto-grades against quiz questions, computes marks, correct/incorrect/skipped counts, accuracy, percentage, takenTime, and stores the result in institute_online_quiz_results.',
+      'Step 4: Submits student answers, auto-grades against quiz questions, computes marks, correct/incorrect/skipped counts, accuracy, percentage, takenTime, and stores the result in institute_online_quiz_results.',
     requestBody: JSON.stringify(
       {
         studentId: 'student-uuid',
@@ -3380,12 +3407,12 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     id: 'student-online-test-result',
-    title: 'Student Online Tests Step 4 — View Result, Rank & Answer Key',
+    title: 'Student Online Tests Step 5 — View Result & Rank',
     method: 'GET',
     path: '/api/student/online-tests/[id]/result',
     description:
-      'Step 4 (View Result screen): Returns marks, computed class rank, correct/incorrect/skipped counts, accuracy, percentage, takenTime, Overview chart data, and full Answer Key with solutions/explanations.',
-    requestBody: JSON.stringify({ id: 'quiz-uuid', studentId: 'student-uuid' }, null, 2),
+      'Step 5 (View Result screen): Returns marks, computed class rank, correct/incorrect/skipped counts, accuracy, percentage, takenTime, and Overview chart data.',
+    requestBody: JSON.stringify({ id: 'quiz-uuid', studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d' }, null, 2),
     successResponse: JSON.stringify(
       {
         success: true,
@@ -3403,22 +3430,65 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
           passed: true,
         },
         overview: { totalQuestions: 10, correct: 8, incorrect: 1, skipped: 1 },
-        answerKey: [
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Result not found for this student yet' }, null, 2),
+  },
+  {
+    id: 'student-online-test-answer-key',
+    title: 'Student Online Tests Step 6 — Answer Key & Solutions',
+    method: 'GET',
+    path: '/api/student/online-tests/[id]/answer-key',
+    description:
+      'Step 6 (Answer Key screen after submit): Returns overview (totalQuestions, maxMarks, marksObtained, attempted, takenTime, percentage), filter counts (all | correct | incorrect | skipped), and question-by-question options, selectedOption, correctOption, and solution.',
+    requestBody: JSON.stringify(
+      {
+        id: 'quiz-uuid',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        filter: 'all',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        overview: {
+          totalQuestions: 3,
+          maxMarks: 30,
+          marksObtained: 30,
+          attempted: 3,
+          takenTime: '03:05',
+          percentage: 100,
+          correctCount: 3,
+          incorrectCount: 0,
+          skippedCount: 0,
+        },
+        filter: 'all',
+        counts: { all: 3, correct: 3, incorrect: 0, skipped: 0 },
+        questions: [
           {
             questionNumber: 1,
-            questionText: 'What is 2 + 2?',
-            selectedOption: '4',
-            correctOption: '4',
-            isCorrect: true,
-            isSkipped: false,
-            explanation: 'Basic addition',
+            questionText: 'What is 1/2 + 1/2?',
+            labeledOptions: [
+              { label: 'A', value: '1', isCorrect: true, isSelected: true },
+              { label: 'B', value: '2', isCorrect: false, isSelected: false },
+            ],
+            selectedOption: '1',
+            correctOption: '1',
+            correctOptionLabel: 'A',
+            status: 'correct',
+            marks: 10,
+            solution: 'Two halves make one whole.',
           },
         ],
       },
       null,
       2
     ),
-    errorResponse: JSON.stringify({ error: 'Result not found for this student yet' }, null, 2),
+    errorResponse: JSON.stringify({ error: 'Test not submitted yet. Submit the test to view Answer Key.' }, null, 2),
   },
   {
     id: 'student-transport-van-details',
