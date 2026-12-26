@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
         COALESCE(class_name, '') as "className",
         COALESCE(section_name, '') as "sectionName",
         COALESCE(contact, '') as contact,
-        COALESCE(fees_status, 'Pending') as "feesStatus",
+        CASE WHEN COALESCE(fee, 0) > 0 THEN 'Paid' ELSE 'Pending' END as "feesStatus",
         COALESCE(fee, 0) as fee,
         avatar
        FROM institute_students
