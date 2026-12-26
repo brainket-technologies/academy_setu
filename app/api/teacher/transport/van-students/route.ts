@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
+import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 async function resolveInstitutionId(req: NextRequest): Promise<string> {
   const qInst = req.nextUrl.searchParams.get('institutionId')
@@ -33,44 +34,60 @@ export async function GET(req: NextRequest) {
     }
 
     const vehicleNo = (req.nextUrl.searchParams.get('vehicleNo') || '').trim()
-    const className = (req.nextUrl.searchParams.get('className') || '').trim()
-    const sectionName = (req.nextUrl.searchParams.get('sectionName') || '').trim()
+    const resolvedCS = await resolveClassAndSection(institutionId, {
+      classId: req.nextUrl.searchParams.get('classId'),
+      sectionId: req.nextUrl.searchParams.get('sectionId'),
+      className: req.nextUrl.searchParams.get('className'),
+      sectionName: req.nextUrl.searchParams.get('sectionName'),
+    })
+    const className = resolvedCS.className
+    const sectionName = resolvedCS.sectionName
     const search = (req.nextUrl.searchParams.get('search') || '').trim()
 
     const params: any[] = [institutionId]
-    const conditions: string[] = ['institution_id::text = $1']
+    const conditions: string[] = ['s.institution_id::text = $1']
 
     if (className && className.toLowerCase() !== 'all classes') {
       params.push(className)
-      conditions.push(`LOWER(COALESCE(class_name, '')) = LOWER($${params.length})`)
+      conditions.push(`LOWER(COALESCE(s.class_name, '')) = LOWER($${params.length})`)
     }
     if (sectionName && sectionName.toLowerCase() !== 'all sections') {
       params.push(sectionName)
-      conditions.push(`LOWER(COALESCE(section_name, '')) = LOWER($${params.length})`)
+      conditions.push(`LOWER(COALESCE(s.section_name, '')) = LOWER($${params.length})`)
     }
     if (search) {
       params.push(`%${search}%`)
       const idx = params.length
       conditions.push(
-        `(COALESCE(name, '') ILIKE $${idx} OR COALESCE(roll_no::text, '') ILIKE $${idx} OR COALESCE(admission_no, '') ILIKE $${idx})`
+        `(COALESCE(s.name, '') ILIKE $${idx} OR COALESCE(s.roll_no::text, '') ILIKE $${idx} OR COALESCE(s.admission_no, '') ILIKE $${idx})`
       )
     }
 
     const res = await pool.query(
       `SELECT
-        id,
-        COALESCE(NULLIF(name, ''), TRIM(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, '')))) as name,
-        COALESCE(gender, '') as gender,
-        roll_no as "rollNo",
-        admission_no as "admissionNo",
-        COALESCE(class_name, '') as "className",
-        COALESCE(section_name, 'A') as "sectionName",
-        '' as "pickupStop",
+        s.id,
+        s.id::text as "studentId",
+        COALESCE(s.name, '') as name,
+        COALESCE(s.gender, '') as gender,
+        s.roll_no as "rollNo",
+        s.admission_no as "admissionNo",
+        c.id::text as "classId",
+        sec.id::text as "sectionId",
+        COALESCE(s.class_name, '') as "className",
+        COALESCE(s.section_name, 'A') as "sectionName",
+        COALESCE(s.pickup_stop, '') as "pickupStop",
         '' as "pickupTime",
-        COALESCE(contact, '') as contact
-       FROM institute_students
+        COALESCE(s.contact, '') as contact
+       FROM institute_students s
+       LEFT JOIN institute_classes c
+         ON c.institution_id = s.institution_id::text
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = s.institution_id::text
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
        WHERE ${conditions.join(' AND ')}
-       ORDER BY roll_no ASC, name ASC`,
+       ORDER BY s.roll_no ASC, name ASC`,
       params
     )
 
