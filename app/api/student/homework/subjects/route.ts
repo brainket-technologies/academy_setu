@@ -149,7 +149,6 @@ export async function GET(req: NextRequest) {
     }
 
     const subjects = Array.from(subjectRegistry.values())
-    const assignedSubjects = subjects
       .filter((s) => s.totalHomeworkCount > 0 || s.fromTimetable)
       .map((s) => ({
         subjectId: s.subjectId,
@@ -166,27 +165,9 @@ export async function GET(req: NextRequest) {
         rescheduleCount: s.rescheduleCount,
         completedCount: s.completedCount,
       }))
-    const remarkSubjects = subjects
-      .filter((s) => s.remarkCount > 0)
-      .map((s) => ({
-        subjectId: s.subjectId,
-        subject: s.subject,
-        studentId: s.studentId,
-        classId: s.classId,
-        sectionId: s.sectionId,
-        teacherName: s.teacherName,
-        remarkCount: s.remarkCount,
-        completeRemarks: s.completeRemarks,
-        notCompletedRemarks: s.notCompletedRemarks,
-        rescheduledRemarks: s.rescheduledRemarks,
-      }))
 
     const totalTasks = subjects.reduce((acc, s) => acc + s.totalHomeworkCount, 0)
     const todayTasks = subjects.reduce((acc, s) => acc + s.homeworkCount, 0)
-    const completeRemarks = subjects.reduce((acc, s) => acc + s.completeRemarks, 0)
-    const notCompletedRemarks = subjects.reduce((acc, s) => acc + s.notCompletedRemarks, 0)
-    const rescheduledRemarks = subjects.reduce((acc, s) => acc + s.rescheduledRemarks, 0)
-    const totalRemarks = completeRemarks + notCompletedRemarks + rescheduledRemarks
 
     return NextResponse.json({
       success: true,
@@ -203,19 +184,11 @@ export async function GET(req: NextRequest) {
       date: dateParam || new Date().toISOString().slice(0, 10),
       dayOfWeek,
       assignedSummary: {
-        totalSubjects: assignedSubjects.length,
+        totalSubjects: subjects.length,
         totalTasks,
         dateTasks: todayTasks,
       },
-      remarkOverview: {
-        totalRemarks,
-        totalSubjects: remarkSubjects.length,
-        complete: completeRemarks,
-        notCompleted: notCompletedRemarks,
-        rescheduled: rescheduledRemarks,
-      },
-      assignedSubjects,
-      remarkSubjects,
+      assignedSubjects: subjects,
       subjects,
     })
   } catch (err: any) {

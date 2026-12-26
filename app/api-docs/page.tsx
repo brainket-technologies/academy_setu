@@ -2541,7 +2541,6 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
         date: '2026-12-25',
         dayOfWeek: 'Friday',
         assignedSummary: { totalSubjects: 3, totalTasks: 6, dateTasks: 4 },
-        remarkOverview: { totalRemarks: 4, totalSubjects: 2, complete: 2, notCompleted: 1, rescheduled: 1 },
         assignedSubjects: [
           {
             subjectId: '7f8b2d10-1234-4a5b-9c0d-111111111111',
@@ -2557,24 +2556,6 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
             assignedCount: 1,
             rescheduleCount: 1,
             completedCount: 1,
-            remarkCount: 2,
-            completeRemarks: 1,
-            notCompletedRemarks: 0,
-            rescheduledRemarks: 1,
-          },
-        ],
-        remarkSubjects: [
-          {
-            subjectId: '7f8b2d10-1234-4a5b-9c0d-111111111111',
-            subject: 'Mathematics',
-            studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
-            classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
-            sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
-            teacherName: 'Ashok Kumar',
-            remarkCount: 2,
-            completeRemarks: 1,
-            notCompletedRemarks: 0,
-            rescheduledRemarks: 1,
           },
         ],
         subjects: [
@@ -2592,10 +2573,6 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
             assignedCount: 1,
             rescheduleCount: 1,
             completedCount: 1,
-            remarkCount: 2,
-            completeRemarks: 1,
-            notCompletedRemarks: 0,
-            rescheduledRemarks: 1,
           },
         ],
       },
