@@ -4309,7 +4309,7 @@ export default function ApiDocsPage() {
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            Student API ({API_ENDPOINTS.filter(e => e.path.startsWith('/api/student')).length})
+            Student API ({API_ENDPOINTS.filter(e => e.path.startsWith('/api/student') || e.path.startsWith('/api/file')).length})
           </button>
         </div>
 
@@ -4373,6 +4373,7 @@ export default function ApiDocsPage() {
               { label: 'My School', match: '/api/student/school' },
               { label: 'Dashboard', match: '/api/student/dashboard' },
               { label: 'Notifications', match: '/api/student/notifications' },
+              { label: 'File Upload', match: '/api/student/file' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -4394,7 +4395,7 @@ export default function ApiDocsPage() {
           if (statusFilter === 'completed' && !completedApis[ep.id]) return false
           if (statusFilter === 'pending' && completedApis[ep.id]) return false
           if (activeTab === 'student') {
-            if (!ep.path.startsWith('/api/student')) return false
+            if (!ep.path.startsWith('/api/student') && !ep.path.startsWith('/api/file')) return false
             if (studentModule === 'All') return true
             if (studentModule === 'Auth') return ep.path.startsWith('/api/student/auth')
             if (studentModule === 'Homework') return ep.path.startsWith('/api/student/homework')
@@ -4411,6 +4412,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'My School') return ep.path.startsWith('/api/student/school')
             if (studentModule === 'Dashboard') return ep.path.startsWith('/api/student/dashboard')
             if (studentModule === 'Notifications') return ep.path.startsWith('/api/student/notifications')
+            if (studentModule === 'File Upload') return ep.path.startsWith('/api/student/file') || ep.path.startsWith('/api/file')
             return true
           }
           if (!ep.path.startsWith('/api/teacher')) return false
