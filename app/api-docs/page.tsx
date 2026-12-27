@@ -4430,7 +4430,7 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
         success: true,
         summary: { total: 1, openCount: 1, inProgressCount: 0, closedCount: 0 },
         count: 1,
-        data: [{ id: 'cmp-uuid', complaintCode: 'CMP-2026-101', subject: 'Classroom Fan Issue', status: 'Open' }],
+        data: [{ id: 'cmp-uuid', complaintCode: 'CMP-2026-101', subject: 'Classroom Fan Issue', date: '2026-12-27', createdDate: '2026-12-27', status: 'Open' }],
       },
       null,
       2

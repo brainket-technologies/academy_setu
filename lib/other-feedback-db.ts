@@ -34,6 +34,7 @@ export function mapOtherFeedbackRow(row: any) {
     status: row.status || 'In Review',
     replyCount: Number(row.reply_count ?? replies.length ?? 0),
     replies,
+    date: row.created_date || '',
     createdDate: row.created_date || '',
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,

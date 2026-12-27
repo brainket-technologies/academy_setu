@@ -85,6 +85,7 @@ export async function GET(req: NextRequest) {
 
     const allRows = res.rows.map((r) => ({
       ...r,
+      date: r.createdDate,
       attachmentUrl: r.attachmentUrl ? buildFullAttachmentUrl(r.attachmentUrl, origin) : '',
     }))
     const filteredRows =
