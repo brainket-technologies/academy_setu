@@ -2006,6 +2006,37 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ success: false, error: 'Failed to logout' }, null, 2),
   },
   {
+    id: 'student-change-password',
+    title: 'Student Change Password',
+    method: 'POST',
+    path: '/api/student/auth/change-password',
+    description:
+      'Updates the logged-in student’s password (New Password + Confirm New Password). Supports Bearer token, student_session cookie, or studentId.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        newPassword: 'Aman@123',
+        confirmPassword: 'Aman@123',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Password updated successfully',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      { success: false, error: 'New password and confirm password do not match' },
+      null,
+      2
+    ),
+  },
+  {
     id: 'teacher-complaints-list',
     title: 'Teacher Complaints — List & Filter Complaints',
     method: 'GET',
@@ -2401,6 +2432,37 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       2
     ),
     errorResponse: JSON.stringify({ success: false, error: 'Failed to logout' }, null, 2),
+  },
+  {
+    id: 'student-change-password',
+    title: 'Student Change Password',
+    method: 'POST',
+    path: '/api/student/auth/change-password',
+    description:
+      'Updates the logged-in student’s password (New Password + Confirm New Password). Supports Bearer token, student_session cookie, or studentId.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        newPassword: 'Aman@123',
+        confirmPassword: 'Aman@123',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Password updated successfully',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      { success: false, error: 'New password and confirm password do not match' },
+      null,
+      2
+    ),
   },
   {
     id: 'student-forgot-password-send-otp',
