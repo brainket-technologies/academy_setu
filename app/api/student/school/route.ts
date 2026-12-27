@@ -85,6 +85,27 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'School / Institution not found' }, { status: 404 })
     }
 
+    const schoolInfo = {
+      id: inst.id,
+      name: inst.name,
+      affiliatedTo: inst.affiliated_to,
+      schoolCode: inst.code,
+      affiliationCode: inst.affiliation_code,
+      contactPerson: inst.contact_person,
+      email: inst.email_id,
+      phoneNo: inst.phone_no || inst.mobile_no,
+      mobileNo: inst.mobile_no,
+      whatsappNo: inst.whatsapp_no || inst.mobile_no,
+      address: inst.address,
+      pincode: inst.pincode,
+      city: inst.district,
+      state: inst.state,
+      country: 'India',
+      principalName: inst.principal_name,
+      directorName: inst.director_name,
+      status: inst.status,
+    }
+
     return NextResponse.json({
       success: true,
       student: {
@@ -95,31 +116,16 @@ export async function GET(req: NextRequest) {
         admissionNo: student.admission_no || '',
         classId: student.class_id,
         sectionId: student.section_id,
+        className: student.class_name || '',
+        sectionName: student.section_name || '',
         avatar: stExtra.avatar || null,
         studentType: stExtra.student_type || 'Old',
         gender: stExtra.gender || '',
         category: stExtra.category || '',
         rteStudent: stExtra.rte_student || 'NO',
       },
-      school: {
-        id: inst.id,
-        name: inst.name,
-        affiliatedTo: inst.affiliated_to,
-        schoolCode: inst.code,
-        affiliationCode: inst.affiliation_code,
-        contactPerson: inst.contact_person,
-        email: inst.email_id,
-        phoneNo: inst.phone_no || inst.mobile_no,
-        mobileNo: inst.mobile_no,
-        whatsappNo: inst.whatsapp_no || inst.mobile_no,
-        address: inst.address,
-        pincode: inst.pincode,
-        city: inst.district,
-        state: inst.state,
-        principalName: inst.principal_name,
-        directorName: inst.director_name,
-        status: inst.status,
-      },
+      data: schoolInfo,
+      school: schoolInfo,
     })
   } catch (err: any) {
     console.error('GET /api/student/school error:', err)
