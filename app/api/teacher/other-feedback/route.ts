@@ -45,8 +45,8 @@ export async function GET(req: NextRequest) {
 
     const status = (req.nextUrl.searchParams.get('status') || '').trim().toLowerCase()
     const date = (req.nextUrl.searchParams.get('date') || '').trim()
-    const fromDate = (req.nextUrl.searchParams.get('fromDate') || '').trim()
-    const toDate = (req.nextUrl.searchParams.get('toDate') || '').trim()
+    const fromDate = (req.nextUrl.searchParams.get('fromDate') || req.nextUrl.searchParams.get('startDate') || '').trim()
+    const toDate = (req.nextUrl.searchParams.get('toDate') || req.nextUrl.searchParams.get('endDate') || '').trim()
     const search = (req.nextUrl.searchParams.get('search') || '').trim()
 
     const params: any[] = [institutionId]

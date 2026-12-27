@@ -27,8 +27,9 @@ export async function GET(req: NextRequest) {
     const origin = new URL(req.url).origin
     const status = (req.nextUrl.searchParams.get('status') || '').trim().toLowerCase()
     const complaintAbout = (req.nextUrl.searchParams.get('complaintAbout') || '').trim().toLowerCase()
-    const fromDate = (req.nextUrl.searchParams.get('fromDate') || '').trim()
-    const toDate = (req.nextUrl.searchParams.get('toDate') || '').trim()
+    const singleDate = (req.nextUrl.searchParams.get('date') || '').trim()
+    const fromDate = (req.nextUrl.searchParams.get('fromDate') || req.nextUrl.searchParams.get('startDate') || singleDate).trim()
+    const toDate = (req.nextUrl.searchParams.get('toDate') || req.nextUrl.searchParams.get('endDate') || singleDate).trim()
     const search = (req.nextUrl.searchParams.get('search') || '').trim()
 
     const params: any[] = [student.institution_id, student.id, student.name]
