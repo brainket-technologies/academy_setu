@@ -4658,6 +4658,41 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ success: false, error: 'title/subject is required' }, null, 2),
   },
+  {
+    id: 'student-id-card',
+    title: 'Student ID Card — View, Download & Share',
+    method: 'GET',
+    path: '/api/student/id-card',
+    description:
+      'Returns the student’s digital ID Card details (cardNumber, session, validTill, studentName, rollNo, admissionNo, classId, sectionId, dob, bloodGroup, fatherName, schoolName, qrCodeData, viewUrl, downloadUrl, shareText). Pass ?format=svg to render or ?format=svg&download=1 to download.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        idCard: {
+          cardNumber: 'ID-ADM-1796490156676',
+          session: '2026-27',
+          validTill: '31 Mar 2027',
+          studentName: 'Aman Yadav',
+          rollNo: '01',
+          className: 'Class 1',
+          sectionName: 'A',
+          schoolName: 'Delhi Public School',
+          viewUrl: 'https://academy-setu.vercel.app/api/student/id-card?studentId=5cf9430c-78b6-4412-b467-1063cb2a9b1d&format=svg',
+          downloadUrl: 'https://academy-setu.vercel.app/api/student/id-card?studentId=5cf9430c-78b6-4412-b467-1063cb2a9b1d&format=svg&download=1',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -4878,6 +4913,7 @@ export default function ApiDocsPage() {
               { label: 'Fee Structure', match: '/api/student/fee-structure' },
               { label: 'Transport Fee', match: '/api/student/transport-fee' },
               { label: 'Profile', match: '/api/student/profile' },
+              { label: 'ID Card', match: '/api/student/id-card' },
               { label: 'Support', match: '/api/student/support' },
               { label: 'Complaints', match: '/api/student/complaints' },
               { label: 'Feedback', match: '/api/student/feedback' },
@@ -4925,6 +4961,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Fee Structure') return ep.path.startsWith('/api/student/fee-structure')
             if (studentModule === 'Transport Fee') return ep.path.startsWith('/api/student/transport-fee')
             if (studentModule === 'Profile') return ep.path.startsWith('/api/student/profile')
+            if (studentModule === 'ID Card') return ep.path.startsWith('/api/student/id-card')
             if (studentModule === 'Support') return ep.path.startsWith('/api/student/support')
             if (studentModule === 'Complaints') return ep.path.startsWith('/api/student/complaints')
             if (studentModule === 'Feedback') return ep.path.startsWith('/api/student/feedback')
