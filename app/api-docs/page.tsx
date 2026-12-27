@@ -4405,6 +4405,138 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ success: false, error: 'feeIds array is required' }, null, 2),
   },
+  {
+    id: 'student-complaints-list',
+    title: 'Student Complaints — List & Filter',
+    method: 'GET',
+    path: '/api/student/complaints',
+    description:
+      'Fetches complaints submitted by the logged-in student with summary counts (total, openCount, inProgressCount, closedCount) and filters (status, complaintAbout, fromDate, toDate, search).',
+    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'all' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { total: 1, openCount: 1, inProgressCount: 0, closedCount: 0 },
+        count: 1,
+        data: [{ id: 'cmp-uuid', complaintCode: 'CMP-2026-101', subject: 'Classroom Fan Issue', status: 'Open' }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-complaints-create',
+    title: 'Student Complaints — Submit Complaint',
+    method: 'POST',
+    path: '/api/student/complaints',
+    description: 'Submits a new complaint for the logged-in student. Also supports GET/PATCH/DELETE at /api/student/complaints/[id].',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        complaintAbout: 'Staff / Facility',
+        departmentRole: 'Maintenance',
+        subject: 'Classroom Fan Not Working',
+        details: 'Ceiling fan in Class 1-A is making noise.',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Complaint submitted successfully', data: { id: 'cmp-uuid', complaintCode: 'CMP-2026-101', status: 'Open' } },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'subject and details are required' }, null, 2),
+  },
+  {
+    id: 'student-feedback-list',
+    title: 'Student Feedback — List & Filter',
+    method: 'GET',
+    path: '/api/student/feedback',
+    description:
+      'Fetches feedback submitted by the logged-in student with summary counts (total, openCount, reviewedCount, closedCount) and filters (status, feedbackAbout, fromDate, toDate, search).',
+    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'all' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { total: 1, openCount: 1, reviewedCount: 0, closedCount: 0 },
+        count: 1,
+        data: [{ id: 'fb-uuid', feedbackCode: 'FB-2026-201', subject: 'Great Maths Classes', rating: 5, status: 'Open' }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-feedback-create',
+    title: 'Student Feedback — Submit Feedback',
+    method: 'POST',
+    path: '/api/student/feedback',
+    description: 'Submits new feedback with rating (1-5) for the logged-in student. Also supports GET/PATCH/DELETE at /api/student/feedback/[id].',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        feedbackAbout: 'Staff Member',
+        staffName: 'Ashok Kumar',
+        subject: 'Excellent Teaching Style',
+        details: 'Fractions were explained very clearly with examples.',
+        rating: 5,
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Feedback submitted successfully', data: { id: 'fb-uuid', feedbackCode: 'FB-2026-201', rating: 5, status: 'Open' } },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'subject and details are required' }, null, 2),
+  },
+  {
+    id: 'student-suggestions-list',
+    title: 'Student Suggestions — List & Filter',
+    method: 'GET',
+    path: '/api/student/suggestions',
+    description:
+      'Fetches suggestions submitted by the logged-in student with summary counts (total, openCount, reviewedCount, implementedCount) and filters (status, category, fromDate, toDate, search).',
+    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'all' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { total: 1, openCount: 1, reviewedCount: 0, implementedCount: 0 },
+        count: 1,
+        data: [{ id: 'sug-uuid', suggestionCode: 'SUG-2026-301', title: 'Add More Story Books', status: 'Open' }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-suggestions-create',
+    title: 'Student Suggestions — Submit Suggestion',
+    method: 'POST',
+    path: '/api/student/suggestions',
+    description: 'Submits a new suggestion for the logged-in student. Also supports GET/PATCH/DELETE at /api/student/suggestions/[id].',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        category: 'Library & Sports',
+        title: 'More Picture Books in Library',
+        details: 'Please add illustrated science story books for Class 1.',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Suggestion submitted successfully', data: { id: 'sug-uuid', suggestionCode: 'SUG-2026-301', status: 'Open' } },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'title and details are required' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -4624,6 +4756,9 @@ export default function ApiDocsPage() {
               { label: 'Transport Fee', match: '/api/student/transport-fee' },
               { label: 'Profile', match: '/api/student/profile' },
               { label: 'Support', match: '/api/student/support' },
+              { label: 'Complaints', match: '/api/student/complaints' },
+              { label: 'Feedback', match: '/api/student/feedback' },
+              { label: 'Suggestions', match: '/api/student/suggestions' },
               { label: 'File Upload', match: '/api/student/file' },
             ].map(mod => (
               <button
@@ -4667,6 +4802,9 @@ export default function ApiDocsPage() {
             if (studentModule === 'Transport Fee') return ep.path.startsWith('/api/student/transport-fee')
             if (studentModule === 'Profile') return ep.path.startsWith('/api/student/profile')
             if (studentModule === 'Support') return ep.path.startsWith('/api/student/support')
+            if (studentModule === 'Complaints') return ep.path.startsWith('/api/student/complaints')
+            if (studentModule === 'Feedback') return ep.path.startsWith('/api/student/feedback')
+            if (studentModule === 'Suggestions') return ep.path.startsWith('/api/student/suggestions')
             if (studentModule === 'File Upload') return ep.path.startsWith('/api/student/file') || ep.path.startsWith('/api/file')
             return true
           }
