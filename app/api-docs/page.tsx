@@ -4694,6 +4694,48 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
   },
+  {
+    id: 'student-admit-card',
+    title: 'Student Admit Card — List, View, Download & Share',
+    method: 'GET',
+    path: '/api/student/admit-card',
+    description:
+      'Returns student Admit Cards filtered by session and exam, with exam schedule (subjects), viewUrl, downloadUrl, and shareText. Pass ?admitCardId=...&format=svg to render or &download=1 to download.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        session: '2026-27',
+        exam: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        session: '2026-27',
+        exams: [
+          { id: 'all', name: 'All Exams' },
+          { id: 'card-uuid-1', name: 'Half Yearly Exam 2026' },
+        ],
+        count: 2,
+        admitCards: [
+          {
+            id: 'card-uuid-1',
+            admitCardNo: 'ADM-HY-ADM-1796490156676',
+            examName: 'Half Yearly Exam 2026',
+            examStartDate: '2026-10-12',
+            examEndDate: '2026-10-16',
+            viewUrl: 'https://academy-setu.vercel.app/api/student/admit-card?studentId=5cf9430c-78b6-4412-b467-1063cb2a9b1d&format=svg',
+            downloadUrl: 'https://academy-setu.vercel.app/api/student/admit-card?studentId=5cf9430c-78b6-4412-b467-1063cb2a9b1d&format=svg&download=1',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -4915,6 +4957,7 @@ export default function ApiDocsPage() {
               { label: 'Transport Fee', match: '/api/student/transport-fee' },
               { label: 'Profile', match: '/api/student/profile' },
               { label: 'ID Card', match: '/api/student/id-card' },
+              { label: 'Admit Card', match: '/api/student/admit-card' },
               { label: 'Support', match: '/api/student/support' },
               { label: 'Complaints', match: '/api/student/complaints' },
               { label: 'Feedback', match: '/api/student/feedback' },
@@ -4963,6 +5006,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Transport Fee') return ep.path.startsWith('/api/student/transport-fee')
             if (studentModule === 'Profile') return ep.path.startsWith('/api/student/profile')
             if (studentModule === 'ID Card') return ep.path.startsWith('/api/student/id-card')
+            if (studentModule === 'Admit Card') return ep.path.startsWith('/api/student/admit-card')
             if (studentModule === 'Support') return ep.path.startsWith('/api/student/support')
             if (studentModule === 'Complaints') return ep.path.startsWith('/api/student/complaints')
             if (studentModule === 'Feedback') return ep.path.startsWith('/api/student/feedback')
