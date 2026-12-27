@@ -54,7 +54,8 @@ async function seedDefaultTransportFees(institutionId: string, studentId: string
 
 async function buildTransportFeePayload(
   student: NonNullable<Awaited<ReturnType<typeof resolveStudentFromRequest>>['student']>,
-  session: string
+  session: string,
+  monthFilter?: string
 ) {
   let routeName = 'Bus Transport Service'
   let regNo = student.admission_no || ''
@@ -90,7 +91,7 @@ async function buildTransportFeePayload(
     [student.institution_id, student.id, session]
   )
 
-  const paidFees = res.rows
+  const allPaidFees = res.rows
     .filter((r) => r.status === 'PAID')
     .map((r) => ({
       id: r.id,
@@ -106,7 +107,7 @@ async function buildTransportFeePayload(
       paidAt: r.paid_at || '',
     }))
 
-  const dueFees = res.rows
+  const allDueFees = res.rows
     .filter((r) => r.status !== 'PAID')
     .map((r) => ({
       id: r.id,
@@ -118,9 +119,26 @@ async function buildTransportFeePayload(
       status: 'DUE',
     }))
 
+  const normMonth = (monthFilter || '').trim().toLowerCase()
+  const matchMonth = (item: { month: string; monthLabel: string }) =>
+    !normMonth ||
+    normMonth === 'all' ||
+    item.month.toLowerCase() === normMonth ||
+    item.monthLabel.toLowerCase() === normMonth
+
+  const paidFees = allPaidFees.filter(matchMonth)
+  const dueFees = allDueFees.filter(matchMonth)
+  const availableMonths = res.rows.map((r) => ({
+    month: r.month,
+    label: r.month_label,
+    status: r.status === 'PAID' ? 'PAID' : 'DUE',
+  }))
+
   return {
     success: true,
     session,
+    selectedMonth: monthFilter && normMonth !== 'all' ? monthFilter : 'all',
+    availableMonths,
     student: {
       id: student.id,
       studentId: student.id,
@@ -133,9 +151,9 @@ async function buildTransportFeePayload(
     service: {
       serviceName: 'Bus Transport Service',
       routeName,
-      paidMonths: paidFees.length,
-      dueMonths: dueFees.length,
-      pendingCount: dueFees.length,
+      paidMonths: allPaidFees.length,
+      dueMonths: allDueFees.length,
+      pendingCount: allDueFees.length,
     },
     paidFees,
     dueFees,
@@ -160,9 +178,10 @@ export async function GET(req: NextRequest) {
     const nowYear = new Date().getFullYear()
     const defaultSession = `${nowYear}-${String((nowYear + 1) % 100).padStart(2, '0')}`
     const session = searchParams.get('session')?.trim() || defaultSession
+    const month = searchParams.get('month')?.trim() || ''
 
     await seedDefaultTransportFees(student.institution_id, student.id, session)
-    const payload = await buildTransportFeePayload(student, session)
+    const payload = await buildTransportFeePayload(student, session, month)
 
     return NextResponse.json(payload)
   } catch (err: any) {

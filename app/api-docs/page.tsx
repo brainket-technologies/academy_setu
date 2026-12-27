@@ -4334,11 +4334,12 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'GET',
     path: '/api/student/transport-fee',
     description:
-      'Returns Bus Transport Service summary (paidMonths, dueMonths), paid transport fee receipts, and selectable due transport fee months.',
+      'Returns Bus Transport Service summary (paidMonths, dueMonths), availableMonths, paid transport fee receipts, and selectable due transport fee months. Supports optional month filter (e.g. 2026-06 or Jun 2026 or all).',
     requestBody: JSON.stringify(
       {
         studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
         session: '2026-27',
+        month: 'all',
       },
       null,
       2
