@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { resolveStudentFromRequest } from '@/lib/student-homework'
+import { getSubjectMap, resolveSubjectByIdOrName } from '@/lib/class-section-resolver'
 
 function escapeXml(str?: string | null): string {
   return String(str || '')
@@ -90,14 +91,16 @@ export async function GET(req: NextRequest) {
     const nowYear = new Date().getFullYear()
     const defaultSession = `${nowYear}-${String((nowYear + 1) % 100).padStart(2, '0')}`
     const session = reqUrl.searchParams.get('session')?.trim() || defaultSession
-    const examParam = reqUrl.searchParams.get('exam')?.trim() || reqUrl.searchParams.get('examName')?.trim() || ''
+    const examParam = reqUrl.searchParams.get('exam')?.trim() || reqUrl.searchParams.get('examId')?.trim() || reqUrl.searchParams.get('examName')?.trim() || ''
+    const subjectIdParam = reqUrl.searchParams.get('subjectId')?.trim() || ''
+    const subjectParam = reqUrl.searchParams.get('subject')?.trim() || ''
     const admitCardId = reqUrl.searchParams.get('admitCardId')?.trim() || ''
     const format = (reqUrl.searchParams.get('format') || '').trim().toLowerCase()
     const isDownload = reqUrl.searchParams.get('download') === '1'
 
     await seedDefaultAdmitCards(student.institution_id, student.id, session, student.admission_no || '')
 
-    const [cardsRes, instRes] = await Promise.all([
+    const [cardsRes, instRes, subjectMap] = await Promise.all([
       pool.query(
         `SELECT *
          FROM student_admit_cards
@@ -112,7 +115,16 @@ export async function GET(req: NextRequest) {
          LIMIT 1`,
         [student.institution_id]
       ),
+      getSubjectMap(student.institution_id),
     ])
+
+    const resolvedSubject =
+      subjectIdParam || subjectParam
+        ? await resolveSubjectByIdOrName(student.institution_id, {
+            subjectId: subjectIdParam || undefined,
+            subject: subjectParam || undefined,
+          })
+        : null
 
     const inst = instRes.rows[0] || {}
     const schoolName = inst.name || 'Academy Setu School'
@@ -120,6 +132,16 @@ export async function GET(req: NextRequest) {
     const allCards = cardsRes.rows.map((r) => {
       const viewUrl = `${origin}/api/student/admit-card?studentId=${encodeURIComponent(student.id)}&session=${encodeURIComponent(session)}&admitCardId=${encodeURIComponent(r.id)}&format=svg`
       const downloadUrl = `${viewUrl}&download=1`
+      const rawSubs = Array.isArray(r.subjects) ? r.subjects : []
+      let subjects = rawSubs.map((s: any) => ({
+        ...s,
+        subjectId: subjectMap.get(String(s.subject || '').trim().toLowerCase())?.id || null,
+      }))
+      if (resolvedSubject?.subjectId) {
+        subjects = subjects.filter((s: any) => s.subjectId === resolvedSubject.subjectId)
+      } else if (subjectParam && subjectParam.toLowerCase() !== 'all') {
+        subjects = subjects.filter((s: any) => String(s.subject || '').toLowerCase() === subjectParam.toLowerCase())
+      }
       return {
         id: r.id,
         admitCardId: r.id,
@@ -140,7 +162,7 @@ export async function GET(req: NextRequest) {
         className: student.class_name || '',
         sectionName: student.section_name || '',
         schoolName,
-        subjects: Array.isArray(r.subjects) ? r.subjects : [],
+        subjects,
         viewUrl,
         downloadUrl,
         shareText: `${schoolName} - Admit Card (${r.exam_name})\nStudent: ${student.name}\nClass: ${student.class_name} - ${student.section_name} | Roll No: ${student.roll_no}\nView: ${viewUrl}`,
@@ -199,6 +221,12 @@ export async function GET(req: NextRequest) {
       session,
       sessions: [defaultSession],
       exams: [{ id: 'all', name: 'All Exams' }, ...allCards.map((c) => ({ id: c.id, name: c.examName }))],
+      appliedFilters: {
+        session,
+        exam: examParam || 'all',
+        subjectId: resolvedSubject?.subjectId || subjectIdParam || null,
+        subject: resolvedSubject?.subjectName || subjectParam || 'All',
+      },
       student: {
         id: student.id,
         studentId: student.id,

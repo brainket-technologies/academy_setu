@@ -4700,12 +4700,13 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'GET',
     path: '/api/student/admit-card',
     description:
-      'Returns student Admit Cards filtered by session and exam, with exam schedule (subjects), viewUrl, downloadUrl, and shareText. Pass ?admitCardId=...&format=svg to render or &download=1 to download.',
+      'Returns student Admit Cards filtered by session, exam, and optional subjectId/subject, with exam schedule (subjects), viewUrl, downloadUrl, and shareText. Pass ?admitCardId=...&format=svg to render or &download=1 to download.',
     requestBody: JSON.stringify(
       {
         studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
         session: '2026-27',
         exam: '',
+        subjectId: '',
       },
       null,
       2
