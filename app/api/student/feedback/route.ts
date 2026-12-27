@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { ensureFeedbackTable } from '@/lib/feedback-db'
 import { buildFullAttachmentUrl, resolveStudentFromRequest } from '@/lib/student-homework'
+import { ensureUploadedFilesTable } from '@/lib/file-storage'
 
 async function resolveStudentForBody(req: NextRequest, body?: any) {
   const reqUrl = new URL(req.url)
@@ -129,7 +130,37 @@ export async function POST(req: NextRequest) {
     await ensureFeedbackTable()
     await pool.query(`ALTER TABLE institute_feedbacks ADD COLUMN IF NOT EXISTS submitted_by_id VARCHAR(255) DEFAULT ''`)
 
-    const body = await req.json().catch(() => ({}))
+    const contentType = req.headers.get('content-type') || ''
+    const origin = new URL(req.url).origin
+    let body: Record<string, any> = {}
+    let uploadedAttachmentName = ''
+    let uploadedAttachmentUrl = ''
+
+    if (contentType.includes('multipart/form-data')) {
+      const formData = await req.formData()
+      for (const [k, v] of formData.entries()) {
+        if (!(v instanceof File)) {
+          body[k] = String(v)
+        }
+      }
+      const fileEntry = formData.get('file') || formData.get('attachment') || formData.get('document') || formData.get('image')
+      if (fileEntry instanceof File && fileEntry.size > 0) {
+        await ensureUploadedFilesTable()
+        const safeName = (fileEntry.name || 'feedback_attachment').replace(/[^a-zA-Z0-9._-]/g, '_')
+        const buf = Buffer.from(await fileEntry.arrayBuffer())
+        const insFile = await pool.query(
+          `INSERT INTO uploaded_files (file_name, mime_type, file_size, folder, uploaded_by, data)
+           VALUES ($1, $2, $3, 'feedback', $4, $5)
+           RETURNING id::text AS id`,
+          [safeName, fileEntry.type || 'application/octet-stream', buf.length, String(body.studentId || ''), buf]
+        )
+        uploadedAttachmentName = safeName
+        uploadedAttachmentUrl = `${origin}/api/file/${insFile.rows[0].id}`
+      }
+    } else {
+      body = await req.json().catch(() => ({}))
+    }
+
     const resolved = await resolveStudentForBody(req, body)
     if (!resolved.student) {
       return NextResponse.json({ success: false, error: resolved.error }, { status: resolved.status || 401 })
@@ -192,18 +223,21 @@ export async function POST(req: NextRequest) {
         subject,
         details,
         rating,
-        String(body.attachmentName || ''),
-        String(body.attachmentUrl || ''),
+        String(body.attachmentName || uploadedAttachmentName || ''),
+        String(body.attachmentUrl || uploadedAttachmentUrl || ''),
         student.name,
         student.id,
       ]
     )
 
+    const created = res.rows[0]
+    created.attachmentUrl = created.attachmentUrl ? buildFullAttachmentUrl(created.attachmentUrl, origin) : ''
+
     return NextResponse.json(
       {
         success: true,
         message: 'Feedback submitted successfully',
-        data: res.rows[0],
+        data: created,
       },
       { status: 201 }
     )

@@ -4475,7 +4475,7 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     title: 'Student Feedback — Submit Feedback',
     method: 'POST',
     path: '/api/student/feedback',
-    description: 'Submits new feedback with rating (1-5) for the logged-in student. Also supports GET/PATCH/DELETE at /api/student/feedback/[id].',
+    description: 'Submits new feedback with rating (1-5) and optional attachment (multipart file or attachmentName/attachmentUrl) for the logged-in student. Also supports GET/PATCH/DELETE at /api/student/feedback/[id].',
     requestBody: JSON.stringify(
       {
         studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
@@ -4484,12 +4484,25 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
         subject: 'Excellent Teaching Style',
         details: 'Fractions were explained very clearly with examples.',
         rating: 5,
+        attachmentName: 'feedback_photo.png',
+        attachmentUrl: 'https://academy-setu.vercel.app/api/file/file-uuid',
       },
       null,
       2
     ),
     successResponse: JSON.stringify(
-      { success: true, message: 'Feedback submitted successfully', data: { id: 'fb-uuid', feedbackCode: 'FB-2026-201', rating: 5, status: 'Open' } },
+      {
+        success: true,
+        message: 'Feedback submitted successfully',
+        data: {
+          id: 'fb-uuid',
+          feedbackCode: 'FB-2026-201',
+          rating: 5,
+          attachmentName: 'feedback_photo.png',
+          attachmentUrl: 'https://academy-setu.vercel.app/api/file/file-uuid',
+          status: 'Open',
+        },
+      },
       null,
       2
     ),
