@@ -4736,6 +4736,49 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
   },
+  {
+    id: 'student-marksheet',
+    title: 'Student Marksheet — List, View, Download & Share',
+    method: 'GET',
+    path: '/api/student/marksheet',
+    description:
+      'Returns student Marksheets / Progress Cards filtered by session, exam, and optional subjectId/subject, with subject-wise Scholastic marks, overall summary (overallMarks, maxMarks, percentage, rank, grade, performance), viewUrl, downloadUrl, and shareText.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        session: '2026-27',
+        exam: '',
+        subjectId: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        session: '2026-27',
+        exams: [
+          { id: 'all', name: 'All Exams' },
+          { id: 'ms-uuid-1', name: 'Half Yearly Exam 2026' },
+          { id: 'ms-uuid-2', name: 'Annual Exam 2026' },
+        ],
+        count: 2,
+        marksheets: [
+          {
+            id: 'ms-uuid-2',
+            marksheetNo: 'MS-AN-ADM-1796490156676',
+            examName: 'Annual Exam 2026',
+            summary: { overallMarks: 724, maxMarks: 800, percentage: 90.5, rank: 1, grade: 'A1', performance: 'Excellent' },
+            viewUrl: 'https://academy-setu.vercel.app/api/student/marksheet?studentId=5cf9430c-78b6-4412-b467-1063cb2a9b1d&format=svg',
+            downloadUrl: 'https://academy-setu.vercel.app/api/student/marksheet?studentId=5cf9430c-78b6-4412-b467-1063cb2a9b1d&format=svg&download=1',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -4958,6 +5001,7 @@ export default function ApiDocsPage() {
               { label: 'Profile', match: '/api/student/profile' },
               { label: 'ID Card', match: '/api/student/id-card' },
               { label: 'Admit Card', match: '/api/student/admit-card' },
+              { label: 'Marksheet', match: '/api/student/marksheet' },
               { label: 'Support', match: '/api/student/support' },
               { label: 'Complaints', match: '/api/student/complaints' },
               { label: 'Feedback', match: '/api/student/feedback' },
@@ -5007,6 +5051,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Profile') return ep.path.startsWith('/api/student/profile')
             if (studentModule === 'ID Card') return ep.path.startsWith('/api/student/id-card')
             if (studentModule === 'Admit Card') return ep.path.startsWith('/api/student/admit-card')
+            if (studentModule === 'Marksheet') return ep.path.startsWith('/api/student/marksheet')
             if (studentModule === 'Support') return ep.path.startsWith('/api/student/support')
             if (studentModule === 'Complaints') return ep.path.startsWith('/api/student/complaints')
             if (studentModule === 'Feedback') return ep.path.startsWith('/api/student/feedback')
