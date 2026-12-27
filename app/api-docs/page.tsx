@@ -4322,6 +4322,43 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
   },
+  {
+    id: 'student-contact-support',
+    title: 'Student Help & Support — Contact Support',
+    method: 'GET',
+    path: '/api/student/support',
+    description:
+      'Returns the student’s profile badges and Contact Support details (contactPerson, email, phoneNo, mobileNo, whatsappNo, website, address, pincode, city, state).',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        support: {
+          institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+          schoolName: 'Delhi Public School',
+          contactPerson: 'Rahul',
+          email: 'info@dpslucknow.edu.in',
+          phoneNo: '9999999991',
+          mobileNo: '9999999991',
+          whatsappNo: '9999999991',
+          website: 'academysetu.com',
+          address: 'Gomti Nagar Extension, Sector 4, Lucknow',
+          pincode: '226010',
+          city: 'Lucknow',
+          state: 'Uttar Pradesh',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Institution support details not found' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -4539,6 +4576,7 @@ export default function ApiDocsPage() {
               { label: 'Notifications', match: '/api/student/notifications' },
               { label: 'Fee Structure', match: '/api/student/fee-structure' },
               { label: 'Profile', match: '/api/student/profile' },
+              { label: 'Support', match: '/api/student/support' },
               { label: 'File Upload', match: '/api/student/file' },
             ].map(mod => (
               <button
@@ -4580,6 +4618,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Notifications') return ep.path.startsWith('/api/student/notifications')
             if (studentModule === 'Fee Structure') return ep.path.startsWith('/api/student/fee-structure')
             if (studentModule === 'Profile') return ep.path.startsWith('/api/student/profile')
+            if (studentModule === 'Support') return ep.path.startsWith('/api/student/support')
             if (studentModule === 'File Upload') return ep.path.startsWith('/api/student/file') || ep.path.startsWith('/api/file')
             return true
           }
