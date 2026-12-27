@@ -4572,6 +4572,92 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       2
     ),
   },
+  {
+    id: 'teacher-other-feedback-list',
+    title: 'Teacher Other Feedback — List & Filter by Date',
+    method: 'GET',
+    path: '/api/teacher/other-feedback',
+    description:
+      'Lists teacher Other Feedback items (status: In Review | Resolved, replyCount, replies) with date, fromDate, toDate, status, and search filters.',
+    requestBody: JSON.stringify({ institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455', status: 'all' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { total: 1, inReviewCount: 1, resolvedCount: 0 },
+        count: 1,
+        data: [{ id: 'of-uuid', title: 'Staff Room AC Maintenance', description: 'Needs servicing before summer.', status: 'In Review', replyCount: 0 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-other-feedback-create',
+    title: 'Teacher Other Feedback — Add Feedback',
+    method: 'POST',
+    path: '/api/teacher/other-feedback',
+    description:
+      'Submits a new Other Feedback item (title required, description optional). Also supports GET/PATCH/DELETE at /api/teacher/other-feedback/[id].',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        title: 'Staff Room AC Maintenance',
+        description: 'Needs servicing before summer.',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Other feedback submitted successfully', data: { id: 'of-uuid', title: 'Staff Room AC Maintenance', status: 'In Review' } },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId and title/subject are required' }, null, 2),
+  },
+  {
+    id: 'student-other-feedback-list',
+    title: 'Student Other Feedback — List & Filter by Date',
+    method: 'GET',
+    path: '/api/student/other-feedback',
+    description:
+      'Lists student Other Feedback items (status: In Review | Resolved, replyCount, replies) with date, fromDate, toDate, status, and search filters.',
+    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'all' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { total: 1, inReviewCount: 1, resolvedCount: 0 },
+        count: 1,
+        data: [{ id: 'of-uuid', title: 'Drinking Water Cooler', description: 'Please check water filter on 2nd floor.', status: 'In Review', replyCount: 0 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-other-feedback-create',
+    title: 'Student Other Feedback — Add Feedback',
+    method: 'POST',
+    path: '/api/student/other-feedback',
+    description:
+      'Submits a new Other Feedback item (title required, description optional). Also supports GET/PATCH/DELETE at /api/student/other-feedback/[id].',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        title: 'Drinking Water Cooler',
+        description: 'Please check water filter on 2nd floor.',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Other feedback submitted successfully', data: { id: 'of-uuid', title: 'Drinking Water Cooler', status: 'In Review' } },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'title/subject is required' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -4748,6 +4834,7 @@ export default function ApiDocsPage() {
               { label: 'Student Leave', match: '/api/teacher/student-leave' },
               { label: 'Complaints', match: '/api/teacher/complaints' },
               { label: 'Feedback', match: '/api/teacher/feedback' },
+              { label: 'Other Feedback', match: '/api/teacher/other-feedback' },
               { label: 'Suggestions', match: '/api/teacher/suggestions' },
               { label: 'Profile', match: '/api/teacher/profile' },
               { label: 'Payment Verification', match: '/api/teacher/payment-verification' },
@@ -4794,6 +4881,7 @@ export default function ApiDocsPage() {
               { label: 'Support', match: '/api/student/support' },
               { label: 'Complaints', match: '/api/student/complaints' },
               { label: 'Feedback', match: '/api/student/feedback' },
+              { label: 'Other Feedback', match: '/api/student/other-feedback' },
               { label: 'Suggestions', match: '/api/student/suggestions' },
               { label: 'File Upload', match: '/api/student/file' },
             ].map(mod => (
@@ -4840,6 +4928,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Support') return ep.path.startsWith('/api/student/support')
             if (studentModule === 'Complaints') return ep.path.startsWith('/api/student/complaints')
             if (studentModule === 'Feedback') return ep.path.startsWith('/api/student/feedback')
+            if (studentModule === 'Other Feedback') return ep.path.startsWith('/api/student/other-feedback')
             if (studentModule === 'Suggestions') return ep.path.startsWith('/api/student/suggestions')
             if (studentModule === 'File Upload') return ep.path.startsWith('/api/student/file') || ep.path.startsWith('/api/file')
             return true
@@ -4865,6 +4954,7 @@ export default function ApiDocsPage() {
           if (teacherModule === 'Student Leave') return ep.path.startsWith('/api/teacher/student-leave')
           if (teacherModule === 'Complaints') return ep.path.startsWith('/api/teacher/complaints')
           if (teacherModule === 'Feedback') return ep.path.startsWith('/api/teacher/feedback')
+          if (teacherModule === 'Other Feedback') return ep.path.startsWith('/api/teacher/other-feedback')
           if (teacherModule === 'Suggestions') return ep.path.startsWith('/api/teacher/suggestions')
           if (teacherModule === 'Profile') return ep.path.startsWith('/api/teacher/profile')
           if (teacherModule === 'Payment Verification') return ep.path.startsWith('/api/teacher/payment-verification')
