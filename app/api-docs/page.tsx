@@ -1012,11 +1012,14 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'GET',
     path: '/api/teacher/notices',
     description:
-      'Fetches student notice board items with stats (totalNotices, pinnedCount, urgentCount). Supports category, className, date, and search query params.',
+      'Fetches student notice board items with stats (totalNotices, pinnedCount, urgentCount, scheduledCount). Supports category, classId, sectionId, studentId, className, date, isScheduled, and search query params.',
     requestBody: JSON.stringify(
       {
         category: 'All',
-        className: 'All Classes',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        studentId: '',
+        isScheduled: '',
         search: '',
       },
       null,
@@ -1025,7 +1028,7 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     successResponse: JSON.stringify(
       {
         success: true,
-        stats: { totalNotices: 5, pinnedCount: 2, urgentCount: 1 },
+        stats: { totalNotices: 5, pinnedCount: 2, urgentCount: 1, scheduledCount: 1 },
         data: [
           {
             id: 'notice-uuid',
@@ -1034,6 +1037,12 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
             message: 'Mid-term theory examinations will commence from Monday...',
             isPinned: true,
             recipientsType: 'Selected Class',
+            classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+            sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+            studentIds: ['5cf9430c-78b6-4412-b467-1063cb2a9b1d'],
+            isScheduled: true,
+            scheduleDate: '2026-12-28',
+            scheduleTime: '09:30 AM',
             fileName: 'MidTerm_Datesheet_Oct2025.pdf',
           },
         ],
@@ -1056,17 +1065,23 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'POST',
     path: '/api/teacher/notices',
     description:
-      'Publishes or schedules a new notice with category, attachment, pin toggle, and target audience.',
+      'Publishes or schedules a new notice with category, attachment, pin toggle, classId/sectionId, multiple studentIds, and scheduleDate/scheduleTime (required when isScheduled is true).',
     requestBody: JSON.stringify(
       {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
         title: 'Parent-Teacher Meeting (PTM) for Term-1 Evaluation',
         category: 'Academic',
         message: 'Dear Parents & Students, PTM is scheduled for this Saturday...',
         isPinned: true,
-        recipientsType: 'All Students',
+        recipientsType: 'Selected Students',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        studentIds: ['5cf9430c-78b6-4412-b467-1063cb2a9b1d'],
         fileName: 'PTM_Schedule.pdf',
         fileUrl: '',
-        isScheduled: false,
+        isScheduled: true,
+        scheduleDate: '2026-12-28',
+        scheduleTime: '10:30 AM',
       },
       null,
       2
@@ -1074,12 +1089,19 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     successResponse: JSON.stringify(
       {
         success: true,
-        message: 'Notice published successfully',
+        message: 'Notice scheduled successfully',
         data: {
           id: 'notice-uuid',
           title: 'Parent-Teacher Meeting (PTM) for Term-1 Evaluation',
           category: 'Academic',
           isPinned: true,
+          classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+          sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+          studentIds: ['5cf9430c-78b6-4412-b467-1063cb2a9b1d'],
+          isScheduled: true,
+          scheduleDate: '2026-12-28',
+          scheduleTime: '10:30 AM',
+          scheduleAt: '2026-12-28 10:30 AM',
         },
       },
       null,
