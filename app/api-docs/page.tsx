@@ -4537,6 +4537,41 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ success: false, error: 'title and details are required' }, null, 2),
   },
+  {
+    id: 'teacher-file-upload',
+    title: 'Teacher File Upload — Upload Image / Document (Multipart)',
+    method: 'POST',
+    path: '/api/teacher/file/upload',
+    description:
+      'Multipart/form-data image/file upload endpoint for Teacher App (field: file, optional: folder, teacherId). Also accepts JSON base64. Returns relative path (/api/file/[id]) and full url.',
+    requestBody: JSON.stringify(
+      {
+        _contentType: 'multipart/form-data',
+        file: '<binary image or pdf file>',
+        folder: 'gate-pass',
+        teacherId: 'teacher-uuid',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'File uploaded successfully',
+        path: '/api/file/file-uuid',
+        url: 'https://academy-setu.vercel.app/api/file/file-uuid',
+        fileUrl: 'https://academy-setu.vercel.app/api/file/file-uuid',
+        fileName: 'visitor_photo.jpg',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      { success: false, error: 'A non-empty file is required in multipart form-data (field: file)' },
+      null,
+      2
+    ),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -4716,6 +4751,7 @@ export default function ApiDocsPage() {
               { label: 'Suggestions', match: '/api/teacher/suggestions' },
               { label: 'Profile', match: '/api/teacher/profile' },
               { label: 'Payment Verification', match: '/api/teacher/payment-verification' },
+              { label: 'File Upload', match: '/api/teacher/file' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -4832,6 +4868,7 @@ export default function ApiDocsPage() {
           if (teacherModule === 'Suggestions') return ep.path.startsWith('/api/teacher/suggestions')
           if (teacherModule === 'Profile') return ep.path.startsWith('/api/teacher/profile')
           if (teacherModule === 'Payment Verification') return ep.path.startsWith('/api/teacher/payment-verification')
+          if (teacherModule === 'File Upload') return ep.path.startsWith('/api/teacher/file')
           return true
         }).map(ep => {
           const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'

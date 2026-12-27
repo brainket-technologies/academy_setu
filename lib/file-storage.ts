@@ -39,7 +39,7 @@ export async function handleFileUpload(req: NextRequest) {
     if (contentType.includes('multipart/form-data')) {
       const formData = await req.formData()
       folder = String(formData.get('folder') || 'general').trim() || 'general'
-      uploadedBy = String(formData.get('studentId') || formData.get('uploadedBy') || '').trim()
+      uploadedBy = String(formData.get('teacherId') || formData.get('studentId') || formData.get('uploadedBy') || '').trim()
 
       const candidateKeys = ['file', 'document', 'attachment', 'image', 'photo']
       let uploaded: File | null = null
@@ -79,7 +79,7 @@ export async function handleFileUpload(req: NextRequest) {
     } else {
       const body = await req.json().catch(() => ({}))
       folder = String(body.folder || 'general').trim() || 'general'
-      uploadedBy = String(body.studentId || body.uploadedBy || '').trim()
+      uploadedBy = String(body.teacherId || body.studentId || body.uploadedBy || '').trim()
       const rawData = String(body.base64 || body.dataUrl || body.fileData || '').trim()
 
       if (!rawData) {
