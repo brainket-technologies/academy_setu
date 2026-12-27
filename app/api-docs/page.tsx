@@ -4219,6 +4219,47 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
   },
+  {
+    id: 'student-profile-details',
+    title: 'Student Profile — Full Profile Details',
+    method: 'GET',
+    path: '/api/student/profile',
+    description:
+      'Returns complete Student Profile Details: header badges (rollNo, classId, sectionId, studentType, gender, category, rteStudent), attendanceDetails, admissionDetails, studentDetails, parentsDetails, addressDetails, and documents.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        profile: {
+          id: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+          studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+          classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+          sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+          name: 'Aman Yadav',
+          rollNo: '01',
+          studentType: 'Old',
+          gender: 'Male',
+          category: 'OBC',
+          rteStudent: 'NO',
+          attendanceDetails: { percentage: 98.5, presentCount: 104, absentCount: 2, badgeLabel: 'Excellent Student' },
+          admissionDetails: { academicYear: '2026-27', admissionNo: 'ADM-1796490156676', medium: 'English', stream: 'Science', house: 'Blue' },
+          studentDetails: { mobileNo: '9876543210', dob: '2010-10-30', bloodGroup: 'AB+', nationality: 'Indian', religion: 'Hindu', category: 'OBC' },
+          parentsDetails: { fatherName: 'Rajesh Yadav', fatherMobile: '9876543210', motherName: 'Sunita Yadav', motherMobile: '9876543211' },
+          addressDetails: { country: 'India', state: 'Uttar Pradesh', district: 'Lucknow', pincode: '226010', address: '123, Gomti Nagar' },
+          documents: [{ id: 'doc-1', title: 'Transfer Certificate', fileName: 'Transfer_Certificate.pdf', fileUrl: 'https://academy-setu.vercel.app/uploads/docs/Transfer_Certificate.pdf' }],
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -4435,6 +4476,7 @@ export default function ApiDocsPage() {
               { label: 'Dashboard', match: '/api/student/dashboard' },
               { label: 'Notifications', match: '/api/student/notifications' },
               { label: 'Fee Structure', match: '/api/student/fee-structure' },
+              { label: 'Profile', match: '/api/student/profile' },
               { label: 'File Upload', match: '/api/student/file' },
             ].map(mod => (
               <button
@@ -4475,6 +4517,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Dashboard') return ep.path.startsWith('/api/student/dashboard')
             if (studentModule === 'Notifications') return ep.path.startsWith('/api/student/notifications')
             if (studentModule === 'Fee Structure') return ep.path.startsWith('/api/student/fee-structure')
+            if (studentModule === 'Profile') return ep.path.startsWith('/api/student/profile')
             if (studentModule === 'File Upload') return ep.path.startsWith('/api/student/file') || ep.path.startsWith('/api/file')
             return true
           }
