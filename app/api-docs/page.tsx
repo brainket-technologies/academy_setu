@@ -4359,6 +4359,83 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Institution support details not found' }, null, 2),
   },
+  {
+    id: 'student-transport-fee-get',
+    title: 'Student Transport Fee — Paid & Due Months',
+    method: 'GET',
+    path: '/api/student/transport-fee',
+    description:
+      'Returns Bus Transport Service summary (paidMonths, dueMonths), paid transport fee receipts, and selectable due transport fee months.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        session: '2026-27',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        session: '2026-27',
+        service: { serviceName: 'Bus Transport Service', routeName: 'Route 04 - Sector 15 Express', paidMonths: 1, dueMonths: 6 },
+        paidFees: [
+          {
+            id: 'fee-uuid-1',
+            month: '2026-06',
+            monthLabel: 'Jun 2026',
+            title: 'Jun 2026 Transport Fee',
+            status: 'PAID',
+            amountPaid: 1000,
+            transactionId: '123456789',
+            paymentMode: 'Offline',
+          },
+        ],
+        dueFees: [
+          {
+            id: 'fee-uuid-2',
+            month: '2026-05',
+            monthLabel: 'May 2026',
+            dueDate: '31-May-2026',
+            amount: 1000,
+            status: 'DUE',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-transport-fee-pay',
+    title: 'Student Transport Fee — Proceed To Pay',
+    method: 'POST',
+    path: '/api/student/transport-fee',
+    description:
+      'Marks selected due transport fee IDs as PAID and returns updated paidFees and dueFees.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        session: '2026-27',
+        feeIds: ['fee-uuid-2'],
+        paymentMode: 'Online',
+        transactionId: 'TXN-987654',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Transport fee payment recorded successfully',
+        transactionId: 'TXN-987654',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'feeIds array is required' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -4575,6 +4652,7 @@ export default function ApiDocsPage() {
               { label: 'Dashboard', match: '/api/student/dashboard' },
               { label: 'Notifications', match: '/api/student/notifications' },
               { label: 'Fee Structure', match: '/api/student/fee-structure' },
+              { label: 'Transport Fee', match: '/api/student/transport-fee' },
               { label: 'Profile', match: '/api/student/profile' },
               { label: 'Support', match: '/api/student/support' },
               { label: 'File Upload', match: '/api/student/file' },
@@ -4617,6 +4695,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Dashboard') return ep.path.startsWith('/api/student/dashboard')
             if (studentModule === 'Notifications') return ep.path.startsWith('/api/student/notifications')
             if (studentModule === 'Fee Structure') return ep.path.startsWith('/api/student/fee-structure')
+            if (studentModule === 'Transport Fee') return ep.path.startsWith('/api/student/transport-fee')
             if (studentModule === 'Profile') return ep.path.startsWith('/api/student/profile')
             if (studentModule === 'Support') return ep.path.startsWith('/api/student/support')
             if (studentModule === 'File Upload') return ep.path.startsWith('/api/student/file') || ep.path.startsWith('/api/file')
