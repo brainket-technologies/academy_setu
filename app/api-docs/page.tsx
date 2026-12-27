@@ -4158,6 +4158,67 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       2
     ),
   },
+  {
+    id: 'student-fee-structure',
+    title: 'Student Fee Structure — Overview, Annual & Monthly Components',
+    method: 'GET',
+    path: '/api/student/fee-structure',
+    description:
+      'Returns the student’s session-wise Fee Structure: Fee Overview (netPayableAmount, balanceDue, grossFee, discount, totalPaid, totalDue, clearedPercentage), Annual & One-Time Fees, and Monthly Fee Structure (selected month summary + fee components).',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        session: '2026-27',
+        month: '2026-12',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        session: '2026-27',
+        overview: {
+          session: '2026-27',
+          netPayableAmount: 85750,
+          balanceDue: 35250,
+          grossFee: 94000,
+          discount: 8250,
+          totalPaid: 50500,
+          totalDue: 35250,
+          clearedPercentage: 59,
+        },
+        annualAndOneTime: {
+          summary: { totalItems: 5, totalFee: 22000, discount: 2250, netPayable: 19750, paid: 17500, due: 2250 },
+          items: [
+            {
+              title: 'Admission Fee',
+              frequency: 'One-Time',
+              dueDate: '15 Apr 2026',
+              status: 'PAID',
+              baseFee: 10000,
+              discount: 1500,
+              netPayable: 8500,
+              paid: 8500,
+              dueBalance: 0,
+              receiptNo: 'REC-ADM-2026-081',
+            },
+          ],
+        },
+        monthly: {
+          selectedMonth: '2026-12',
+          selectedMonthLabel: 'Dec 2026',
+          summary: { dueDate: '10 Dec 2026', status: 'PENDING', baseFee: 6000, discount: 500, netPayable: 5500, dueBalance: 5500 },
+          components: [
+            { title: 'Tuition Fee', status: 'DUE', baseFee: 3500, discount: 350, netPayable: 3150, dueBalance: 3150, concessionReason: '10% Academic Scholarship' },
+          ],
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -4373,6 +4434,7 @@ export default function ApiDocsPage() {
               { label: 'My School', match: '/api/student/school' },
               { label: 'Dashboard', match: '/api/student/dashboard' },
               { label: 'Notifications', match: '/api/student/notifications' },
+              { label: 'Fee Structure', match: '/api/student/fee-structure' },
               { label: 'File Upload', match: '/api/student/file' },
             ].map(mod => (
               <button
@@ -4412,6 +4474,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'My School') return ep.path.startsWith('/api/student/school')
             if (studentModule === 'Dashboard') return ep.path.startsWith('/api/student/dashboard')
             if (studentModule === 'Notifications') return ep.path.startsWith('/api/student/notifications')
+            if (studentModule === 'Fee Structure') return ep.path.startsWith('/api/student/fee-structure')
             if (studentModule === 'File Upload') return ep.path.startsWith('/api/student/file') || ep.path.startsWith('/api/file')
             return true
           }
