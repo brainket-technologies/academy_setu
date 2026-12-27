@@ -4412,8 +4412,19 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'GET',
     path: '/api/student/complaints',
     description:
-      'Fetches complaints submitted by the logged-in student with summary counts (total, openCount, inProgressCount, closedCount) and filters (status, complaintAbout, fromDate, toDate, search).',
-    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'all' }, null, 2),
+      'Fetches complaints submitted by the logged-in student with summary counts (total, openCount, inProgressCount, closedCount) and filters (status, complaintAbout, date, fromDate, toDate, search).',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        status: 'all',
+        fromDate: '2026-12-01',
+        toDate: '2026-12-31',
+        date: '',
+        search: '',
+      },
+      null,
+      2
+    ),
     successResponse: JSON.stringify(
       {
         success: true,

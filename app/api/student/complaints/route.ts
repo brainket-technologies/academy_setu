@@ -98,6 +98,13 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      appliedFilters: {
+        status: status || 'all',
+        complaintAbout: complaintAbout || 'all',
+        fromDate: fromDate || null,
+        toDate: toDate || null,
+        search,
+      },
       student: {
         id: student.id,
         studentId: student.id,
