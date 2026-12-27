@@ -4780,6 +4780,77 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
   },
+  {
+    id: 'student-settings-get',
+    title: 'Student Settings — Get Notification & Update Preferences',
+    method: 'GET',
+    path: '/api/student/settings',
+    description: 'Returns notificationsEnabled and appUpdateAlertEnabled for the student.',
+    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        settings: { notificationsEnabled: true, appUpdateAlertEnabled: true },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-settings-update',
+    title: 'Student Settings — Update Preferences',
+    method: 'PATCH',
+    path: '/api/student/settings',
+    description: 'Updates notificationsEnabled and appUpdateAlertEnabled for the student.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        notificationsEnabled: true,
+        appUpdateAlertEnabled: true,
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Settings updated successfully',
+        settings: { notificationsEnabled: true, appUpdateAlertEnabled: true },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Student not found' }, null, 2),
+  },
+  {
+    id: 'student-app-version',
+    title: 'Student App Version — Check for Updates',
+    method: 'GET',
+    path: '/api/student/app-version',
+    description: 'Checks latestVersion, minVersion, forceUpdate, updateAvailable, releaseNotes, and storeUrl for android or ios.',
+    requestBody: JSON.stringify(
+      { platform: 'android', currentVersion: '1.0.0', buildNumber: '1' },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        appVersion: {
+          latestVersion: '1.0.1',
+          minVersion: '1.0.0',
+          forceUpdate: false,
+          updateAvailable: true,
+          releaseNotes: 'Bug fixes and performance improvements.',
+          storeUrl: 'https://play.google.com/store/apps/details?id=com.academysetu.student',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Invalid request' }, null, 2),
+  },
 ]
 
 export default function ApiDocsPage() {
@@ -5003,6 +5074,7 @@ export default function ApiDocsPage() {
               { label: 'ID Card', match: '/api/student/id-card' },
               { label: 'Admit Card', match: '/api/student/admit-card' },
               { label: 'Marksheet', match: '/api/student/marksheet' },
+              { label: 'Settings', match: '/api/student/settings|/api/student/app-version' },
               { label: 'Support', match: '/api/student/support' },
               { label: 'Complaints', match: '/api/student/complaints' },
               { label: 'Feedback', match: '/api/student/feedback' },
@@ -5053,6 +5125,9 @@ export default function ApiDocsPage() {
             if (studentModule === 'ID Card') return ep.path.startsWith('/api/student/id-card')
             if (studentModule === 'Admit Card') return ep.path.startsWith('/api/student/admit-card')
             if (studentModule === 'Marksheet') return ep.path.startsWith('/api/student/marksheet')
+            if (studentModule === 'Settings') {
+              return ep.path.startsWith('/api/student/settings') || ep.path.startsWith('/api/student/app-version')
+            }
             if (studentModule === 'Support') return ep.path.startsWith('/api/student/support')
             if (studentModule === 'Complaints') return ep.path.startsWith('/api/student/complaints')
             if (studentModule === 'Feedback') return ep.path.startsWith('/api/student/feedback')
