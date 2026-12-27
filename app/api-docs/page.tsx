@@ -4468,13 +4468,13 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/api/student/feedback',
     description:
       'Fetches feedback submitted by the logged-in student with summary counts (total, openCount, reviewedCount, closedCount) and filters (status, feedbackAbout, fromDate, toDate, search).',
-    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'all' }, null, 2),
+    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'all', date: '2026-12-27', fromDate: '2026-12-01', toDate: '2026-12-31' }, null, 2),
     successResponse: JSON.stringify(
       {
         success: true,
         summary: { total: 1, openCount: 1, reviewedCount: 0, closedCount: 0 },
         count: 1,
-        data: [{ id: 'fb-uuid', feedbackCode: 'FB-2026-201', subject: 'Great Maths Classes', rating: 5, status: 'Open' }],
+        data: [{ id: 'fb-uuid', feedbackCode: 'FB-2026-201', subject: 'Great Maths Classes', rating: 5, status: 'Open', date: '2026-12-27', createdDate: '2026-12-27' }],
       },
       null,
       2
@@ -4526,13 +4526,13 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/api/student/suggestions',
     description:
       'Fetches suggestions submitted by the logged-in student with summary counts (total, openCount, reviewedCount, implementedCount) and filters (status, category, fromDate, toDate, search).',
-    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'all' }, null, 2),
+    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'all', date: '2026-12-27', fromDate: '2026-12-01', toDate: '2026-12-31' }, null, 2),
     successResponse: JSON.stringify(
       {
         success: true,
         summary: { total: 1, openCount: 1, reviewedCount: 0, implementedCount: 0 },
         count: 1,
-        data: [{ id: 'sug-uuid', suggestionCode: 'SUG-2026-301', title: 'Add More Story Books', status: 'Open' }],
+        data: [{ id: 'sug-uuid', suggestionCode: 'SUG-2026-301', title: 'Add More Story Books', status: 'Open', date: '2026-12-27', createdDate: '2026-12-27' }],
       },
       null,
       2
@@ -4604,13 +4604,13 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/api/teacher/other-feedback',
     description:
       'Lists teacher Other Feedback items (status: In Review | Resolved, replyCount, replies) with date, fromDate, toDate, status, and search filters.',
-    requestBody: JSON.stringify({ institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455', status: 'all' }, null, 2),
+    requestBody: JSON.stringify({ institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455', status: 'all', date: '2026-12-27', fromDate: '2026-12-01', toDate: '2026-12-31' }, null, 2),
     successResponse: JSON.stringify(
       {
         success: true,
         summary: { total: 1, inReviewCount: 1, resolvedCount: 0 },
         count: 1,
-        data: [{ id: 'of-uuid', title: 'Staff Room AC Maintenance', description: 'Needs servicing before summer.', status: 'In Review', replyCount: 0 }],
+        data: [{ id: 'of-uuid', title: 'Staff Room AC Maintenance', description: 'Needs servicing before summer.', status: 'In Review', replyCount: 0, date: '2026-12-27', createdDate: '2026-12-27' }],
       },
       null,
       2
@@ -4647,13 +4647,13 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/api/student/other-feedback',
     description:
       'Lists student Other Feedback items (status: In Review | Resolved, replyCount, replies) with date, fromDate, toDate, status, and search filters.',
-    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'all' }, null, 2),
+    requestBody: JSON.stringify({ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'all', date: '2026-12-27', fromDate: '2026-12-01', toDate: '2026-12-31' }, null, 2),
     successResponse: JSON.stringify(
       {
         success: true,
         summary: { total: 1, inReviewCount: 1, resolvedCount: 0 },
         count: 1,
-        data: [{ id: 'of-uuid', title: 'Drinking Water Cooler', description: 'Please check water filter on 2nd floor.', status: 'In Review', replyCount: 0 }],
+        data: [{ id: 'of-uuid', title: 'Drinking Water Cooler', description: 'Please check water filter on 2nd floor.', status: 'In Review', replyCount: 0, date: '2026-12-27', createdDate: '2026-12-27' }],
       },
       null,
       2
