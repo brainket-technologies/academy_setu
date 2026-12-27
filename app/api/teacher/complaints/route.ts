@@ -92,6 +92,7 @@ export async function GET(req: NextRequest) {
         status,
         resolution_notes as "resolutionNotes",
         reported_by as "reportedBy",
+        TO_CHAR(created_at, 'YYYY-MM-DD') as "date",
         TO_CHAR(created_at, 'YYYY-MM-DD') as "createdDate",
         created_at as "createdAt",
         updated_at as "updatedAt"
@@ -181,6 +182,7 @@ export async function POST(req: NextRequest) {
         attachment_url as "attachmentUrl",
         status,
         reported_by as "reportedBy",
+        TO_CHAR(created_at, 'YYYY-MM-DD') as "date",
         TO_CHAR(created_at, 'YYYY-MM-DD') as "createdDate",
         created_at as "createdAt"`,
       [
