@@ -4079,6 +4079,85 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
     errorResponse: JSON.stringify({ error: 'Student not found' }, null, 2),
   },
+  {
+    id: 'student-file-upload',
+    title: 'Student File Upload — Upload Document / Image',
+    method: 'POST',
+    path: '/api/student/file/upload',
+    description:
+      'Multipart/form-data file/image upload endpoint for Student App (field: file, optional: folder, studentId). Also accepts JSON base64. Returns both relative path (/api/file/[id]) and full url.',
+    requestBody: JSON.stringify(
+      {
+        _contentType: 'multipart/form-data',
+        file: '<binary image or pdf file>',
+        folder: 'leave',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'File uploaded successfully',
+        path: '/api/file/file-uuid',
+        url: 'https://academy-setu.vercel.app/api/file/file-uuid',
+        fileUrl: 'https://academy-setu.vercel.app/api/file/file-uuid',
+        fileName: 'medical_certificate.jpg',
+        file: {
+          id: 'file-uuid',
+          fileId: 'file-uuid',
+          fileName: 'medical_certificate.jpg',
+          mimeType: 'image/jpeg',
+          fileSize: 18432,
+          folder: 'leave',
+          path: '/api/file/file-uuid',
+          url: 'https://academy-setu.vercel.app/api/file/file-uuid',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      { success: false, error: 'A non-empty file is required in multipart form-data (field: file)' },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'common-file-upload',
+    title: 'Common File Upload — /api/file/upload',
+    method: 'POST',
+    path: '/api/file/upload',
+    description:
+      'Universal multipart/form-data image/file upload endpoint (field: file, optional: folder). Also accepts JSON base64. Returns both relative path (/api/file/[id]) and full url.',
+    requestBody: JSON.stringify(
+      {
+        _contentType: 'multipart/form-data',
+        file: '<binary image or pdf file>',
+        folder: 'general',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'File uploaded successfully',
+        path: '/api/file/file-uuid',
+        url: 'https://academy-setu.vercel.app/api/file/file-uuid',
+        fileUrl: 'https://academy-setu.vercel.app/api/file/file-uuid',
+        fileName: 'attachment.png',
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      { success: false, error: 'File size exceeds 10 MB limit' },
+      null,
+      2
+    ),
+  },
 ]
 
 export default function ApiDocsPage() {
