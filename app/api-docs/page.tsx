@@ -4345,43 +4345,6 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
   },
   {
-    id: 'student-pay-fee-history',
-    title: 'Student Pay Fee — Online Manual Payment History & Status',
-    method: 'GET',
-    path: '/api/student/pay-fee/history',
-    description:
-      'Lists all online manual fee payments submitted by the student along with live verification status (Pending Verification / Verified & Deposited / Rejected).',
-    requestBody: JSON.stringify(
-      {
-        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
-        status: 'all',
-      },
-      null,
-      2
-    ),
-    successResponse: JSON.stringify(
-      {
-        success: true,
-        summary: { totalSubmitted: 1, pendingCount: 1, verifiedCount: 0, rejectedCount: 0, totalPaidAmount: 24000 },
-        count: 1,
-        data: [
-          {
-            id: 'payment-uuid',
-            receiptNo: 'MAN-2026-123456',
-            paymentChannel: 'UPI',
-            totalDueAmount: 24000,
-            paidAmount: 24000,
-            remainingDue: 0,
-            status: 'Pending',
-          },
-        ],
-      },
-      null,
-      2
-    ),
-    errorResponse: JSON.stringify({ success: false, error: 'Unauthorized' }, null, 2),
-  },
-  {
     id: 'student-fee-structure',
     title: 'Student Fee Structure — Overview, Annual & Monthly Components',
     method: 'GET',
