@@ -4282,6 +4282,71 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ success: false, error: 'Unauthorized' }, null, 2),
   },
   {
+    id: 'student-pay-fee-payment-options-get',
+    title: 'Student Pay Fee — Get Payment Button Options (Gateway / Online Manual)',
+    method: 'GET',
+    path: '/api/student/pay-fee/payment-options',
+    description:
+      'Returns whether Pay via Payment Gateway (Instant) and Online Manual Payment / QR buttons are enabled for the student app.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        paymentOptions: {
+          paymentGatewayEnabled: true,
+          onlineManualEnabled: true,
+          gatewayProvider: 'TEST_GATEWAY',
+          gatewayTestMode: true,
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId or studentId (or Student Bearer token) is required' }, null, 2),
+  },
+  {
+    id: 'student-pay-fee-payment-options-update',
+    title: 'Student Pay Fee — Enable / Disable Payment Gateway & Online Manual Buttons',
+    method: 'PATCH',
+    path: '/api/student/pay-fee/payment-options',
+    description:
+      'Toggles paymentGatewayEnabled and onlineManualEnabled for the student app (supports PATCH or POST).',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        paymentGatewayEnabled: true,
+        onlineManualEnabled: true,
+        gatewayProvider: 'TEST_GATEWAY',
+        gatewayTestMode: true,
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Payment options updated successfully',
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        paymentOptions: {
+          paymentGatewayEnabled: true,
+          onlineManualEnabled: true,
+          gatewayProvider: 'TEST_GATEWAY',
+          gatewayTestMode: true,
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId or studentId (or Student Bearer token) is required' }, null, 2),
+  },
+  {
     id: 'student-pay-fee-manual-details',
     title: 'Student Pay Fee — Online Manual Details (QR, Bank Account, UPI)',
     method: 'GET',

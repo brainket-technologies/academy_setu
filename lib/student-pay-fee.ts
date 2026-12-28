@@ -71,7 +71,65 @@ export async function ensureStudentPayFeeTables() {
       paid_at TIMESTAMPTZ
     );
     CREATE INDEX IF NOT EXISTS idx_sgo_student ON student_gateway_orders(institution_id, student_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS student_payment_options (
+      institution_id VARCHAR(255) PRIMARY KEY,
+      payment_gateway_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      online_manual_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      gateway_provider VARCHAR(50) NOT NULL DEFAULT 'TEST_GATEWAY',
+      gateway_test_mode BOOLEAN NOT NULL DEFAULT TRUE,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
   `)
+}
+
+export async function getStudentPaymentOptions(institutionId: string) {
+  await ensureStudentPayFeeTables()
+  const res = await pool.query(
+    `SELECT
+       payment_gateway_enabled AS "paymentGatewayEnabled",
+       online_manual_enabled AS "onlineManualEnabled",
+       gateway_provider AS "gatewayProvider",
+       gateway_test_mode AS "gatewayTestMode",
+       updated_at AS "updatedAt"
+     FROM student_payment_options
+     WHERE institution_id = $1
+     LIMIT 1`,
+    [institutionId]
+  )
+
+  if (res.rows.length > 0) {
+    return res.rows[0]
+  }
+
+  // Fallback to institute_online_manual_settings if present
+  let onlineManualEnabled = true
+  try {
+    const mRes = await pool.query(
+      `SELECT enabled, show_to_students FROM institute_online_manual_settings WHERE institution_id::text = $1 LIMIT 1`,
+      [institutionId]
+    )
+    if (mRes.rows.length > 0) {
+      onlineManualEnabled = Boolean(mRes.rows[0].enabled) && Boolean(mRes.rows[0].show_to_students ?? true)
+    }
+  } catch {
+    // ignore
+  }
+
+  await pool.query(
+    `INSERT INTO student_payment_options (institution_id, payment_gateway_enabled, online_manual_enabled)
+     VALUES ($1, TRUE, $2)
+     ON CONFLICT (institution_id) DO NOTHING`,
+    [institutionId, onlineManualEnabled]
+  )
+
+  return {
+    paymentGatewayEnabled: true,
+    onlineManualEnabled,
+    gatewayProvider: 'TEST_GATEWAY',
+    gatewayTestMode: true,
+    updatedAt: new Date().toISOString(),
+  }
 }
 
 export async function getInstituteManualBankAccounts(institutionId: string) {

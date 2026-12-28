@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { resolveStudentFromRequest } from '@/lib/student-homework'
-import { ensureStudentPayFeeTables } from '@/lib/student-pay-fee'
+import { ensureStudentPayFeeTables, getStudentPaymentOptions } from '@/lib/student-pay-fee'
 
 function formatMonthLabel(ym: string) {
   if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym
@@ -117,9 +117,12 @@ export async function GET(req: NextRequest) {
     const totalDue = dueItems.reduce((sum, i) => sum + i.dueAmount, 0)
     const firstOverdueDate = months[0]?.dueDate || otherDueItems[0]?.dueDate || ''
 
+    const paymentOptions = await getStudentPaymentOptions(student.institution_id)
+
     return NextResponse.json({
       success: true,
       session,
+      paymentOptions,
       student: {
         id: student.id,
         studentId: student.id,
