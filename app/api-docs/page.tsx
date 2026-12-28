@@ -1674,16 +1674,36 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     title: 'Teacher Lesson Plans — Create Plan',
     method: 'POST',
     path: '/api/teacher/lesson-plans',
-    description: 'Creates a new lesson plan in school_lesson_plans.',
+    description:
+      'Creates a new lesson plan with Subject, Book, Title, Subj Title/Topic (subtitle), Attachment URL, Methodology, Description, and Milestones (topicDetails, fromDate, toDate).',
     requestBody: JSON.stringify(
       {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
         className: 'Class 1',
         section: 'A',
         subject: 'Mathematics',
+        book: 'NCERT Mathematics Class 1',
         title: 'Fractions & Decimals',
+        subtitle: 'Understanding Half and Quarter',
         methodology: 'Interactive Lecture',
         description: 'Introduction to fractions with visual examples.',
+        attachmentName: 'fractions_notes.pdf',
+        attachmentUrl: 'https://academy-setu.vercel.app/uploads/fractions_notes.pdf',
         date: '2026-12-20',
+        milestones: [
+          {
+            topicDetails: 'Visual Introduction to Fractions',
+            fromDate: '2026-12-20',
+            toDate: '2026-12-22',
+          },
+          {
+            topicDetails: 'Decimal Conversion Practice',
+            fromDate: '2026-12-23',
+            toDate: '2026-12-26',
+          },
+        ],
       },
       null,
       2
@@ -1692,12 +1712,25 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       {
         success: true,
         message: 'Lesson plan created successfully',
-        data: { id: 'lp-uuid', className: 'Class 1', section: 'A', subject: 'Mathematics', title: 'Fractions & Decimals' },
+        data: {
+          id: 'lp-uuid',
+          className: 'Class 1',
+          section: 'A',
+          subject: 'Mathematics',
+          book: 'NCERT Mathematics Class 1',
+          title: 'Fractions & Decimals',
+          subtitle: 'Understanding Half and Quarter',
+          attachmentUrl: 'https://academy-setu.vercel.app/uploads/fractions_notes.pdf',
+          totalMilestones: 2,
+          milestones: [
+            { id: 1, topicDetails: 'Visual Introduction to Fractions', fromDate: '2026-12-20', toDate: '2026-12-22', completed: false },
+          ],
+        },
       },
       null,
       2
     ),
-    errorResponse: JSON.stringify({ success: false, error: 'className, subject, and title are required' }, null, 2),
+    errorResponse: JSON.stringify({ success: false, error: 'className (or classId), subject (or subjectId), and title are required' }, null, 2),
   },
   {
     id: 'teacher-timetable-get',
