@@ -4212,6 +4212,176 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
   },
   {
+    id: 'student-pay-fee',
+    title: 'Student Pay Fee — Due Fees & Monthly Breakdown',
+    method: 'GET',
+    path: '/api/student/pay-fee',
+    description:
+      'Returns student info, total outstanding due summary (totalDue, monthsDue, totalItems, overdueDate), and month-wise due fee breakdown items for selection.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        session: '2026-27',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        session: '2026-27',
+        summary: { totalDue: 35250, monthsDue: 6, totalItems: 25, fineIncluded: 0, overdueDate: '10 Oct 2026' },
+        months: [
+          {
+            month: '2026-10',
+            monthLabel: 'Oct 2026',
+            dueDate: '10 Oct 2026',
+            isOverdue: true,
+            totalAmount: 5500,
+            itemsCount: 4,
+            items: [{ id: 'item-uuid', title: 'Tuition Fee', dueAmount: 3150, status: 'DUE' }],
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Unauthorized' }, null, 2),
+  },
+  {
+    id: 'student-pay-fee-manual-details',
+    title: 'Student Pay Fee — Online Manual Details (QR, Bank Account, UPI)',
+    method: 'GET',
+    path: '/api/student/pay-fee/manual-details',
+    description:
+      'Returns the institute bank account details, UPI ID, and dynamic UPI QR payload (upiUri + qrImageUrl) for Online Manual Pay.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        amount: 24000,
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        amount: 24000,
+        qrCode: {
+          upiId: 'academysetu@okbic',
+          payeeName: 'Delhi Public School',
+          upiUri: 'upi://pay?pa=academysetu@okbic&pn=Delhi+Public+School&cu=INR&am=24000.00',
+          qrImageUrl: 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=...',
+        },
+        bankAccount: {
+          accountNo: '0341101990',
+          ifscCode: 'SBIN0003411',
+          accountHolderName: 'Delhi Public School',
+          bankName: 'State Bank of India',
+        },
+        upi: {
+          upiId: 'academysetu@okbic',
+          bankingName: 'Delhi Public School',
+          verified: true,
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Unauthorized' }, null, 2),
+  },
+  {
+    id: 'student-pay-fee-manual-submit',
+    title: 'Student Pay Fee — Submit Online Manual Payment & Screenshots',
+    method: 'POST',
+    path: '/api/student/pay-fee/manual-submit',
+    description:
+      'Submits one or multiple manual payment amounts with uploaded screenshot URLs (/api/student/file/upload). Saves to student payment history and pushes into institute/teacher Payment Verification queue.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        session: '2026-27',
+        paymentChannel: 'UPI',
+        selectedItemIds: [],
+        totalDueAmount: 24000,
+        payments: [
+          {
+            amount: 10000,
+            screenshotUrl: 'https://academy-setu.vercel.app/uploads/proof1.jpg',
+            fileName: 'proof1.jpg',
+            utrNo: 'UTR1234567890',
+          },
+          {
+            amount: 14000,
+            screenshotUrl: 'https://academy-setu.vercel.app/uploads/proof2.jpg',
+            fileName: 'proof2.jpg',
+            utrNo: 'UTR9876543210',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Manual payment screenshot(s) submitted for verification',
+        data: {
+          id: 'payment-uuid',
+          receiptNo: 'MAN-2026-123456',
+          totalDueAmount: 24000,
+          paidAmount: 24000,
+          remainingDue: 0,
+          status: 'Pending Verification',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      { success: false, error: 'Payment entry #1 requires screenshotUrl (upload via /api/student/file/upload first)' },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'student-pay-fee-history',
+    title: 'Student Pay Fee — Online Manual Payment History & Status',
+    method: 'GET',
+    path: '/api/student/pay-fee/history',
+    description:
+      'Lists all online manual fee payments submitted by the student along with live verification status (Pending Verification / Verified & Deposited / Rejected).',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        status: 'all',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { totalSubmitted: 1, pendingCount: 1, verifiedCount: 0, rejectedCount: 0, totalPaidAmount: 24000 },
+        count: 1,
+        data: [
+          {
+            id: 'payment-uuid',
+            receiptNo: 'MAN-2026-123456',
+            paymentChannel: 'UPI',
+            totalDueAmount: 24000,
+            paidAmount: 24000,
+            remainingDue: 0,
+            status: 'Pending',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Unauthorized' }, null, 2),
+  },
+  {
     id: 'student-fee-structure',
     title: 'Student Fee Structure — Overview, Annual & Monthly Components',
     method: 'GET',
@@ -5115,6 +5285,7 @@ export default function ApiDocsPage() {
               { label: 'Dashboard', match: '/api/student/dashboard' },
               { label: 'Notifications', match: '/api/student/notifications' },
               { label: 'Fee Structure', match: '/api/student/fee-structure' },
+              { label: 'Pay Fee', match: '/api/student/pay-fee' },
               { label: 'Transport Fee', match: '/api/student/transport-fee' },
               { label: 'Profile', match: '/api/student/profile' },
               { label: 'ID Card', match: '/api/student/id-card' },
@@ -5166,6 +5337,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Dashboard') return ep.path.startsWith('/api/student/dashboard')
             if (studentModule === 'Notifications') return ep.path.startsWith('/api/student/notifications')
             if (studentModule === 'Fee Structure') return ep.path.startsWith('/api/student/fee-structure')
+            if (studentModule === 'Pay Fee') return ep.path.startsWith('/api/student/pay-fee')
             if (studentModule === 'Transport Fee') return ep.path.startsWith('/api/student/transport-fee')
             if (studentModule === 'Profile') return ep.path.startsWith('/api/student/profile')
             if (studentModule === 'ID Card') return ep.path.startsWith('/api/student/id-card')
