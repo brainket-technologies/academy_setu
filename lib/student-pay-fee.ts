@@ -50,6 +50,27 @@ export async function ensureStudentPayFeeTables() {
       updated_at TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS idx_smfp_student ON student_manual_fee_payments(institution_id, student_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS student_gateway_orders (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      institution_id VARCHAR(255) NOT NULL,
+      student_id VARCHAR(255) NOT NULL,
+      session VARCHAR(30) NOT NULL DEFAULT '2026-27',
+      order_id VARCHAR(100) NOT NULL UNIQUE,
+      payment_id VARCHAR(100) DEFAULT '',
+      transaction_id VARCHAR(100) DEFAULT '',
+      receipt_no VARCHAR(100) DEFAULT '',
+      gateway VARCHAR(50) NOT NULL DEFAULT 'TEST_GATEWAY',
+      selected_item_ids JSONB DEFAULT '[]'::jsonb,
+      fee_summary TEXT DEFAULT '',
+      amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+      currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+      status VARCHAR(30) NOT NULL DEFAULT 'CREATED',
+      test_mode BOOLEAN DEFAULT TRUE,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      paid_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS idx_sgo_student ON student_gateway_orders(institution_id, student_id, created_at DESC);
   `)
 }
 

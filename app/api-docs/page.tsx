@@ -4338,11 +4338,125 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       null,
       2
     ),
-    errorResponse: JSON.stringify(
-      { success: false, error: 'Payment entry #1 requires screenshotUrl (upload via /api/student/file/upload first)' },
+    errorResponse: JSON.stringify({ success: false, error: 'Payment entry #1 requires screenshotUrl (upload via /api/student/file/upload first)' }, null, 2),
+  },
+  {
+    id: 'student-pay-fee-gateway-initiate',
+    title: 'Student Pay Fee — Initiate Payment Gateway Order (Test Mode)',
+    method: 'POST',
+    path: '/api/student/pay-fee/gateway/initiate',
+    description:
+      'Creates a test payment gateway order (Razorpay/Test Gateway) for selected fee items or a custom amount. Returns orderId, keyId, and verifyEndpoint.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        session: '2026-27',
+        gateway: 'TEST_GATEWAY',
+        selectedItemIds: [],
+        amount: 24000,
+      },
       null,
       2
     ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Test payment gateway order initiated',
+        data: {
+          orderId: 'ORD-TEST-1798455439-123',
+          gateway: 'TEST_GATEWAY',
+          amount: 24000,
+          currency: 'INR',
+          status: 'CREATED',
+          testMode: true,
+          keyId: 'rzp_test_academysetu',
+          verifyEndpoint: '/api/student/pay-fee/gateway/verify',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Positive amount or valid due selectedItemIds is required' }, null, 2),
+  },
+  {
+    id: 'student-pay-fee-gateway-verify',
+    title: 'Student Pay Fee — Verify Payment Gateway Order (Test Mode)',
+    method: 'POST',
+    path: '/api/student/pay-fee/gateway/verify',
+    description:
+      'Verifies a test payment gateway order, marks selected fee items as PAID, and logs the transaction in Paid Fee Log.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        orderId: 'ORD-TEST-1798455439-123',
+        status: 'SUCCESS',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Payment verified successfully (Test Gateway)',
+        data: {
+          orderId: 'ORD-TEST-1798455439-123',
+          paymentId: 'PAY-TEST-1798455450',
+          transactionId: 'TXN-9842105',
+          receiptNo: 'REC-GW-2026-12345',
+          amount: 24000,
+          status: 'Paid',
+          paymentType: 'Payment Gateway',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Gateway order not found for this student' }, null, 2),
+  },
+  {
+    id: 'student-paid-fee-log',
+    title: 'Student Paid Fee Log — Fee Summary & Transaction History',
+    method: 'GET',
+    path: '/api/student/paid-fee-log',
+    description:
+      'Returns session-wise Fee Summary (totalFee, discount, totalPaid, totalDue) and Transaction History (Paid & Under Verification) with feeType and month filters.',
+    requestBody: JSON.stringify(
+      {
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        session: '2026-27',
+        feeType: 'all',
+        month: 'all',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        session: '2026-27',
+        sessions: ['2025-26', '2026-27'],
+        summary: { totalFee: 50000, discount: 1000, totalPaid: 24000, totalDue: 25000 },
+        filters: { feeTypes: ['Class Fee', 'Transportation Fee'], months: ['May', 'Jun'] },
+        count: 1,
+        data: [
+          {
+            id: 'txn-uuid',
+            title: 'Class Fee',
+            amount: 24000,
+            status: 'Paid',
+            transactionId: 'TXN-9842105',
+            paymentType: 'Payment Gateway',
+            date: '15 May 2026',
+            time: '10:30 AM',
+            month: 'May',
+            receiptNo: 'REC-GW-2026-12345',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Unauthorized' }, null, 2),
   },
   {
     id: 'student-fee-structure',
@@ -5300,7 +5414,7 @@ export default function ApiDocsPage() {
             if (studentModule === 'Dashboard') return ep.path.startsWith('/api/student/dashboard')
             if (studentModule === 'Notifications') return ep.path.startsWith('/api/student/notifications')
             if (studentModule === 'Fee Structure') return ep.path.startsWith('/api/student/fee-structure')
-            if (studentModule === 'Pay Fee') return ep.path.startsWith('/api/student/pay-fee')
+            if (studentModule === 'Pay Fee') return ep.path.startsWith('/api/student/pay-fee') || ep.path.startsWith('/api/student/paid-fee-log')
             if (studentModule === 'Transport Fee') return ep.path.startsWith('/api/student/transport-fee')
             if (studentModule === 'Profile') return ep.path.startsWith('/api/student/profile')
             if (studentModule === 'ID Card') return ep.path.startsWith('/api/student/id-card')
