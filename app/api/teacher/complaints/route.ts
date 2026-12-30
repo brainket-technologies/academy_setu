@@ -3,8 +3,18 @@ import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
 import { ensureComplaintsTable } from '@/lib/complaints-db'
 
+async function ensureComplaintIdColumns() {
+  await ensureComplaintsTable()
+  await pool.query(`
+    ALTER TABLE institute_complaints ADD COLUMN IF NOT EXISTS class_id VARCHAR(255) DEFAULT '';
+    ALTER TABLE institute_complaints ADD COLUMN IF NOT EXISTS section_id VARCHAR(255) DEFAULT '';
+    ALTER TABLE institute_complaints ADD COLUMN IF NOT EXISTS teacher_id VARCHAR(255) DEFAULT '';
+  `)
+}
+
 async function resolveAuth(req: NextRequest, bodyInstId?: string) {
   let institutionId = bodyInstId || req.nextUrl.searchParams.get('institutionId') || ''
+  let teacherId = ''
   let teacherName = ''
 
   const authHeader = req.headers.get('authorization') || ''
@@ -13,6 +23,7 @@ async function resolveAuth(req: NextRequest, bodyInstId?: string) {
   if (token) {
     const payload = await decrypt(token)
     if (payload?.userId) {
+      teacherId = payload.userId
       teacherName = payload.name || ''
       if (!institutionId) {
         const tRes = await pool.query(
@@ -27,12 +38,12 @@ async function resolveAuth(req: NextRequest, bodyInstId?: string) {
     }
   }
 
-  return { institutionId, teacherName }
+  return { institutionId, teacherId, teacherName }
 }
 
 export async function GET(req: NextRequest) {
   try {
-    await ensureComplaintsTable()
+    await ensureComplaintIdColumns()
     const { institutionId } = await resolveAuth(req)
 
     if (!institutionId) {
@@ -42,12 +53,16 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const status = (req.nextUrl.searchParams.get('status') || '').trim().toLowerCase()
-    const complaintAbout = (req.nextUrl.searchParams.get('complaintAbout') || '').trim().toLowerCase()
-    const singleDate = (req.nextUrl.searchParams.get('date') || '').trim()
-    const fromDate = (req.nextUrl.searchParams.get('fromDate') || req.nextUrl.searchParams.get('startDate') || singleDate).trim()
-    const toDate = (req.nextUrl.searchParams.get('toDate') || req.nextUrl.searchParams.get('endDate') || singleDate).trim()
-    const search = (req.nextUrl.searchParams.get('search') || '').trim()
+    const sp = req.nextUrl.searchParams
+    const status = (sp.get('status') || '').trim().toLowerCase()
+    const complaintAbout = (sp.get('complaintAbout') || '').trim().toLowerCase()
+    const classId = (sp.get('classId') || '').trim()
+    const sectionId = (sp.get('sectionId') || '').trim()
+    const studentId = (sp.get('studentId') || '').trim()
+    const singleDate = (sp.get('date') || '').trim()
+    const fromDate = (sp.get('fromDate') || sp.get('startDate') || singleDate).trim()
+    const toDate = (sp.get('toDate') || sp.get('endDate') || singleDate).trim()
+    const search = (sp.get('search') || '').trim()
 
     const params: any[] = [institutionId]
     const conditions: string[] = ['institution_id = $1']
@@ -64,6 +79,18 @@ export async function GET(req: NextRequest) {
       params.push(`%${complaintAbout}%`)
       conditions.push(`LOWER(complaint_about) LIKE $${params.length}`)
     }
+    if (classId) {
+      params.push(classId)
+      conditions.push(`class_id = $${params.length}`)
+    }
+    if (sectionId) {
+      params.push(sectionId)
+      conditions.push(`section_id = $${params.length}`)
+    }
+    if (studentId) {
+      params.push(studentId)
+      conditions.push(`student_id = $${params.length}`)
+    }
     if (search) {
       params.push(`%${search}%`)
       const idx = params.length
@@ -76,11 +103,14 @@ export async function GET(req: NextRequest) {
       `SELECT
         id,
         institution_id as "institutionId",
+        COALESCE(teacher_id, '') as "teacherId",
         complaint_code as "complaintCode",
         complaint_about as "complaintAbout",
+        NULLIF(class_id, '') as "classId",
+        NULLIF(section_id, '') as "sectionId",
         class_name as "className",
         section_name as "sectionName",
-        student_id as "studentId",
+        NULLIF(student_id, '') as "studentId",
         student_name as "studentName",
         roll_no as "rollNo",
         department_role as "departmentRole",
@@ -133,45 +163,105 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    await ensureComplaintsTable()
+    await ensureComplaintIdColumns()
     const body = await req.json()
-    const { institutionId, teacherName } = await resolveAuth(req, body.institutionId)
+    const { institutionId, teacherId: authTeacherId, teacherName } = await resolveAuth(req, body.institutionId)
 
-    const complaintAbout = body.complaintAbout === 'Staff / Facility' ? 'Staff / Facility' : 'Student'
-    const subject = String(body.subject || '').trim()
-    const details = String(body.details || '').trim()
+    const teacherId = String(body.teacherId || authTeacherId || '').trim()
+    const rawAbout = String(body.complaintAbout || '').trim().toLowerCase()
+    const complaintAbout = rawAbout.includes('staff') || rawAbout.includes('facility')
+      ? 'Staff / Facility'
+      : 'Student'
+
+    const subject = String(body.subject || body.title || '').trim()
+    const details = String(body.details || body.incidentDetails || body.description || '').trim()
 
     if (!institutionId || !subject || !details) {
       return NextResponse.json(
-        { success: false, error: 'institutionId, subject, and details are required' },
+        { success: false, error: 'institutionId, subject (or title), and details (or incidentDetails) are required' },
         { status: 400 }
       )
     }
 
+    const classId = String(body.classId || '').trim()
+    const sectionId = String(body.sectionId || '').trim()
+    const studentId = String(body.studentId || '').trim()
+
+    let className = String(body.className || '').trim()
+    let sectionName = String(body.sectionName || body.section || '').trim()
+    let studentName = String(body.studentName || '').trim()
+    let rollNo = String(body.rollNo || '').trim()
+
+    if (classId && !className) {
+      try {
+        const cRes = await pool.query(`SELECT name FROM institute_classes WHERE id::text = $1 LIMIT 1`, [classId])
+        if (cRes.rows.length > 0) className = cRes.rows[0].name || ''
+      } catch {
+        // ignore
+      }
+    }
+    if (sectionId && !sectionName) {
+      try {
+        const sRes = await pool.query(`SELECT name FROM institute_sections WHERE id::text = $1 LIMIT 1`, [sectionId])
+        if (sRes.rows.length > 0) sectionName = sRes.rows[0].name || ''
+      } catch {
+        // ignore
+      }
+    }
+    if (studentId && (!studentName || !rollNo || !className || !sectionName)) {
+      try {
+        const stRes = await pool.query(
+          `SELECT COALESCE(name, '') as name, COALESCE(roll_no::text, '') as "rollNo", COALESCE(class_name, '') as "className", COALESCE(section_name, '') as "sectionName"
+           FROM institute_students WHERE id::text = $1 LIMIT 1`,
+          [studentId]
+        )
+        if (stRes.rows.length > 0) {
+          if (!studentName) studentName = stRes.rows[0].name || ''
+          if (!rollNo) rollNo = stRes.rows[0].rollNo || ''
+          if (!className) className = stRes.rows[0].className || ''
+          if (!sectionName) sectionName = stRes.rows[0].sectionName || ''
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    if (complaintAbout === 'Student' && !studentId && !studentName) {
+      return NextResponse.json(
+        { success: false, error: 'studentId or studentName is required when complaintAbout is Student' },
+        { status: 400 }
+      )
+    }
+
+    const attachmentName = String(body.attachmentName || body.fileName || '').trim()
+    const attachmentUrl = String(body.attachmentUrl || body.fileUrl || '').trim()
     const complaintCode = `CMP-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`
 
     const res = await pool.query(
       `INSERT INTO institute_complaints (
-        institution_id, complaint_code, complaint_about,
-        class_name, section_name, student_id, student_name, roll_no,
+        institution_id, teacher_id, complaint_code, complaint_about,
+        class_id, section_id, class_name, section_name, student_id, student_name, roll_no,
         department_role, involved_person,
         subject, details, attachment_name, attachment_url,
         status, reported_by
       ) VALUES (
-        $1, $2, $3,
-        $4, $5, $6, $7, $8,
-        $9, $10,
-        $11, $12, $13, $14,
-        'Open', $15
+        $1, $2, $3, $4,
+        $5, $6, $7, $8, $9, $10, $11,
+        $12, $13,
+        $14, $15, $16, $17,
+        'Open', $18
       )
       RETURNING
         id,
         institution_id as "institutionId",
+        COALESCE(teacher_id, '') as "teacherId",
         complaint_code as "complaintCode",
         complaint_about as "complaintAbout",
+        NULLIF(class_id, '') as "classId",
+        NULLIF(section_id, '') as "sectionId",
         class_name as "className",
         section_name as "sectionName",
-        student_id as "studentId",
+        NULLIF(student_id, '') as "studentId",
         student_name as "studentName",
         roll_no as "rollNo",
         department_role as "departmentRole",
@@ -187,19 +277,22 @@ export async function POST(req: NextRequest) {
         created_at as "createdAt"`,
       [
         institutionId,
+        teacherId,
         complaintCode,
         complaintAbout,
-        String(body.className || ''),
-        String(body.sectionName || ''),
-        String(body.studentId || ''),
-        String(body.studentName || ''),
-        String(body.rollNo || ''),
+        classId,
+        sectionId,
+        className,
+        sectionName,
+        studentId,
+        studentName,
+        rollNo,
         String(body.departmentRole || ''),
         String(body.involvedPerson || ''),
         subject,
         details,
-        String(body.attachmentName || ''),
-        String(body.attachmentUrl || ''),
+        attachmentName,
+        attachmentUrl,
         String(body.reportedBy || teacherName || 'Teacher'),
       ]
     )

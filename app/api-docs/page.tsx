@@ -2108,17 +2108,19 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     title: 'Teacher Complaints — Add Complaint (Student / Staff / Facility)',
     method: 'POST',
     path: '/api/teacher/complaints',
-    description: 'Submits a new complaint about a Student or Staff / Facility with optional attachment evidence.',
+    description:
+      'Submits a new complaint about a Student (with classId, sectionId, studentId) or Staff / Facility, with subject, incidentDetails/details, and optional attachmentUrl.',
     requestBody: JSON.stringify(
       {
-        institutionId: 'inst-id',
-        complaintAbout: 'Staff / Facility',
-        departmentRole: 'Maintenance Staff',
-        involvedPerson: 'Sunil Kumar (Electrician)',
-        subject: 'Defective Projector Cable in Senior AV Room',
-        details: 'HDMI connector is loose and loses video signal intermittently.',
-        attachmentName: '',
-        attachmentUrl: '',
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        complaintAbout: 'Student',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+        subject: 'Classroom Indiscipline During Lecture',
+        details: 'Student was repeatedly disrupting the class despite prior warning.',
+        attachmentName: 'evidence.jpg',
+        attachmentUrl: 'https://academy-setu.vercel.app/uploads/evidence.jpg',
       },
       null,
       2
