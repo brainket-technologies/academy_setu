@@ -4996,16 +4996,21 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     id: 'teacher-other-feedback-create',
-    title: 'Teacher Other Feedback — Add Feedback',
+    title: 'Teacher Other Feedback / Concern — Add Concern',
     method: 'POST',
-    path: '/api/teacher/other-feedback',
+    path: '/api/teacher/other-concerns',
     description:
-      'Submits a new Other Feedback item (title required, description optional). Also supports GET/PATCH/DELETE at /api/teacher/other-feedback/[id].',
+      'Submits a new Other Concern (also available at /api/teacher/other-feedback) with concernCategory, priorityLevel, subject/title, description, attachmentName, and attachmentUrl.',
     requestBody: JSON.stringify(
       {
         institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
-        title: 'Staff Room AC Maintenance',
-        description: 'Needs servicing before summer.',
+        teacherId: '51227966-2e75-4376-a78c-23eb03be230f',
+        concernCategory: 'Campus Logistics & Parking',
+        priorityLevel: 'High / Urgent',
+        subject: 'South Gate faculty parking allocation',
+        description: 'Need 10 reserved slots near South Gate for morning faculty.',
+        attachmentName: 'parking_map.png',
+        attachmentUrl: 'https://academy-setu.vercel.app/uploads/parking_map.png',
       },
       null,
       2
@@ -5428,7 +5433,7 @@ export default function ApiDocsPage() {
               { label: 'Student Leave', match: '/api/teacher/student-leave' },
               { label: 'Complaints', match: '/api/teacher/complaints' },
               { label: 'Feedback', match: '/api/teacher/feedback' },
-              { label: 'Other Feedback', match: '/api/teacher/other-feedback' },
+              { label: 'Other Feedback', match: '/api/teacher/other-feedback|/api/teacher/other-concerns' },
               { label: 'Suggestions', match: '/api/teacher/suggestions' },
               { label: 'Profile', match: '/api/teacher/profile' },
               { label: 'Payment Verification', match: '/api/teacher/payment-verification' },
@@ -5560,7 +5565,7 @@ export default function ApiDocsPage() {
           if (teacherModule === 'Student Leave') return ep.path.startsWith('/api/teacher/student-leave')
           if (teacherModule === 'Complaints') return ep.path.startsWith('/api/teacher/complaints')
           if (teacherModule === 'Feedback') return ep.path.startsWith('/api/teacher/feedback')
-          if (teacherModule === 'Other Feedback') return ep.path.startsWith('/api/teacher/other-feedback')
+          if (teacherModule === 'Other Feedback') return ep.path.startsWith('/api/teacher/other-feedback') || ep.path.startsWith('/api/teacher/other-concerns')
           if (teacherModule === 'Suggestions') return ep.path.startsWith('/api/teacher/suggestions')
           if (teacherModule === 'Profile') return ep.path.startsWith('/api/teacher/profile')
           if (teacherModule === 'Payment Verification') return ep.path.startsWith('/api/teacher/payment-verification')
