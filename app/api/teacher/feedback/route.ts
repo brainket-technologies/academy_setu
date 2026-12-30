@@ -3,6 +3,14 @@ import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
 import { ensureFeedbackTable } from '@/lib/feedback-db'
 
+const RATING_LABELS: Record<number, string> = {
+  1: 'Poor',
+  2: 'Fair',
+  3: 'Good',
+  4: 'Very Good',
+  5: 'Excellent',
+}
+
 async function resolveAuth(req: NextRequest, bodyInstId?: string) {
   let institutionId = bodyInstId || req.nextUrl.searchParams.get('institutionId') || ''
   let teacherName = ''
@@ -44,6 +52,7 @@ export async function GET(req: NextRequest) {
 
     const status = (req.nextUrl.searchParams.get('status') || '').trim().toLowerCase()
     const feedbackAbout = (req.nextUrl.searchParams.get('feedbackAbout') || '').trim().toLowerCase()
+    const staffId = (req.nextUrl.searchParams.get('staffId') || '').trim()
     const singleDate = (req.nextUrl.searchParams.get('date') || '').trim()
     const fromDate = (req.nextUrl.searchParams.get('fromDate') || req.nextUrl.searchParams.get('startDate') || singleDate).trim()
     const toDate = (req.nextUrl.searchParams.get('toDate') || req.nextUrl.searchParams.get('endDate') || singleDate).trim()
@@ -63,6 +72,10 @@ export async function GET(req: NextRequest) {
     if (feedbackAbout && feedbackAbout !== 'all') {
       params.push(`%${feedbackAbout}%`)
       conditions.push(`LOWER(feedback_about) LIKE $${params.length}`)
+    }
+    if (staffId) {
+      params.push(staffId)
+      conditions.push(`staff_id = $${params.length}`)
     }
     if (search) {
       params.push(`%${search}%`)
@@ -100,7 +113,10 @@ export async function GET(req: NextRequest) {
       params
     )
 
-    const all = res.rows
+    const all = res.rows.map(r => ({
+      ...r,
+      ratingLabel: RATING_LABELS[Number(r.rating)] || 'Very Good',
+    }))
     const openCount = all.filter(r => String(r.status).toLowerCase() === 'open').length
     const inProgressCount = all.filter(r => String(r.status).toLowerCase() === 'in progress').length
     const closedCount = all.filter(r => String(r.status).toLowerCase() === 'closed').length
@@ -135,18 +151,40 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const { institutionId, teacherName } = await resolveAuth(req, body.institutionId)
 
-    const feedbackAbout = body.feedbackAbout === 'Staff Member' ? 'Staff Member' : 'Organization / Facility'
-    const subject = String(body.subject || '').trim()
-    const details = String(body.details || '').trim()
+    const rawAbout = String(body.feedbackAbout || '').trim().toLowerCase()
+    const feedbackAbout = rawAbout.includes('staff') ? 'Staff Member' : 'Organization / Facility'
+    const subject = String(body.subject || body.title || '').trim()
+    const details = String(body.details || body.detailedFeedback || body.description || '').trim()
     const rating = Math.min(5, Math.max(1, Number(body.rating || 5)))
 
     if (!institutionId || !subject || !details) {
       return NextResponse.json(
-        { success: false, error: 'institutionId, subject, and details are required' },
+        { success: false, error: 'institutionId, subject (or title), and details (or detailedFeedback) are required' },
         { status: 400 }
       )
     }
 
+    const staffId = String(body.staffId || '').trim()
+    let staffName = String(body.staffName || '').trim()
+    let employeeRole = String(body.employeeRole || '').trim()
+
+    if (staffId && !staffName) {
+      try {
+        const sRes = await pool.query(
+          `SELECT COALESCE(name, '') as name FROM institute_teachers WHERE id::text = $1 LIMIT 1`,
+          [staffId]
+        )
+        if (sRes.rows.length > 0) {
+          staffName = sRes.rows[0].name || ''
+          if (!employeeRole) employeeRole = 'Teacher'
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const attachmentName = String(body.attachmentName || body.fileName || '').trim()
+    const attachmentUrl = String(body.attachmentUrl || body.fileUrl || '').trim()
     const feedbackCode = `FB-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`
 
     const res = await pool.query(
@@ -184,15 +222,15 @@ export async function POST(req: NextRequest) {
         institutionId,
         feedbackCode,
         feedbackAbout,
-        String(body.employeeRole || ''),
-        String(body.staffId || ''),
-        String(body.staffName || ''),
+        employeeRole,
+        staffId,
+        staffName,
         String(body.departmentArea || ''),
         subject,
         details,
         rating,
-        String(body.attachmentName || ''),
-        String(body.attachmentUrl || ''),
+        attachmentName,
+        attachmentUrl,
         String(body.submittedBy || teacherName || 'Teacher'),
       ]
     )
@@ -201,7 +239,10 @@ export async function POST(req: NextRequest) {
       {
         success: true,
         message: 'Feedback submitted successfully',
-        data: res.rows[0],
+        data: {
+          ...res.rows[0],
+          ratingLabel: RATING_LABELS[rating] || 'Very Good',
+        },
       },
       { status: 201 }
     )
