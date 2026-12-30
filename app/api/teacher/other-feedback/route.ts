@@ -44,6 +44,8 @@ export async function GET(req: NextRequest) {
     }
 
     const status = (req.nextUrl.searchParams.get('status') || '').trim().toLowerCase()
+    const category = (req.nextUrl.searchParams.get('category') || req.nextUrl.searchParams.get('concernCategory') || '').trim().toLowerCase()
+    const priority = (req.nextUrl.searchParams.get('priority') || req.nextUrl.searchParams.get('priorityLevel') || '').trim().toLowerCase()
     const date = (req.nextUrl.searchParams.get('date') || '').trim()
     const fromDate = (req.nextUrl.searchParams.get('fromDate') || req.nextUrl.searchParams.get('startDate') || '').trim()
     const toDate = (req.nextUrl.searchParams.get('toDate') || req.nextUrl.searchParams.get('endDate') || '').trim()
@@ -55,6 +57,14 @@ export async function GET(req: NextRequest) {
     if (teacherId) {
       params.push(teacherId)
       conditions.push(`(user_id = $${params.length} OR user_id = '')`)
+    }
+    if (category && category !== 'all') {
+      params.push(`%${category}%`)
+      conditions.push(`LOWER(COALESCE(category, '')) LIKE $${params.length}`)
+    }
+    if (priority && priority !== 'all') {
+      params.push(`%${priority}%`)
+      conditions.push(`LOWER(COALESCE(priority, 'Normal')) LIKE $${params.length}`)
     }
     if (date) {
       params.push(date)
@@ -111,6 +121,10 @@ export async function POST(req: NextRequest) {
 
     const title = String(body.title || body.subject || '').trim()
     const description = String(body.description || body.details || '').trim()
+    const category = String(body.category || body.concernCategory || 'General').trim()
+    const priority = String(body.priority || body.priorityLevel || 'Normal').trim()
+    const attachmentName = String(body.attachmentName || body.fileName || '').trim()
+    const attachmentUrl = String(body.attachmentUrl || body.fileUrl || '').trim()
 
     if (!institutionId || !title) {
       return NextResponse.json(
@@ -120,10 +134,13 @@ export async function POST(req: NextRequest) {
     }
 
     const res = await pool.query(
-      `INSERT INTO institute_other_feedbacks (institution_id, user_type, user_id, user_name, title, description, status)
-       VALUES ($1, 'teacher', $2, $3, $4, $5, 'In Review')
+      `INSERT INTO institute_other_feedbacks (
+         institution_id, user_type, user_id, user_name,
+         title, description, category, priority, attachment_name, attachment_url, status
+       )
+       VALUES ($1, 'teacher', $2, $3, $4, $5, $6, $7, $8, $9, 'In Review')
        RETURNING *, TO_CHAR(created_at, 'YYYY-MM-DD') AS created_date`,
-      [institutionId, teacherId, teacherName, title, description]
+      [institutionId, teacherId, teacherName, title, description, category, priority, attachmentName, attachmentUrl]
     )
 
     return NextResponse.json(

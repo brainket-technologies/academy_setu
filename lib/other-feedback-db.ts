@@ -10,12 +10,20 @@ export async function ensureOtherFeedbackTable() {
       user_name VARCHAR(255) NOT NULL DEFAULT '',
       title VARCHAR(255) NOT NULL,
       description TEXT DEFAULT '',
+      category VARCHAR(150) DEFAULT '',
+      priority VARCHAR(50) DEFAULT 'Normal',
+      attachment_name VARCHAR(255) DEFAULT '',
+      attachment_url TEXT DEFAULT '',
       status VARCHAR(50) NOT NULL DEFAULT 'In Review', -- 'In Review' | 'Resolved'
       reply_count INT NOT NULL DEFAULT 0,
       replies JSONB NOT NULL DEFAULT '[]'::jsonb,
       created_at TIMESTAMPTZ DEFAULT NOW(),
       updated_at TIMESTAMPTZ DEFAULT NOW()
     );
+    ALTER TABLE institute_other_feedbacks ADD COLUMN IF NOT EXISTS category VARCHAR(150) DEFAULT '';
+    ALTER TABLE institute_other_feedbacks ADD COLUMN IF NOT EXISTS priority VARCHAR(50) DEFAULT 'Normal';
+    ALTER TABLE institute_other_feedbacks ADD COLUMN IF NOT EXISTS attachment_name VARCHAR(255) DEFAULT '';
+    ALTER TABLE institute_other_feedbacks ADD COLUMN IF NOT EXISTS attachment_url TEXT DEFAULT '';
     CREATE INDEX IF NOT EXISTS idx_iof_inst_user ON institute_other_feedbacks(institution_id, user_type, user_id);
   `)
 }
@@ -31,6 +39,12 @@ export function mapOtherFeedbackRow(row: any) {
     title: row.title,
     subject: row.title,
     description: row.description || '',
+    category: row.category || '',
+    concernCategory: row.category || '',
+    priority: row.priority || 'Normal',
+    priorityLevel: row.priority || 'Normal',
+    attachmentName: row.attachment_name || '',
+    attachmentUrl: row.attachment_url || '',
     status: row.status || 'In Review',
     replyCount: Number(row.reply_count ?? replies.length ?? 0),
     replies,
