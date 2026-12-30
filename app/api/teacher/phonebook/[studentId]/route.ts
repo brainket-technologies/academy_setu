@@ -28,6 +28,9 @@ export async function GET(
 ) {
   try {
     const { studentId } = await context.params
+    const qStudentId = req.nextUrl.searchParams.get('studentId')?.trim() || ''
+    const targetStudentId =
+      studentId && studentId !== 'student-uuid' ? studentId : (qStudentId || studentId)
     const institutionId = await resolveInstitutionId(req)
 
     if (!institutionId) {
@@ -39,19 +42,29 @@ export async function GET(
 
     const res = await pool.query(
       `SELECT
-        id,
-        COALESCE(NULLIF(name, ''), TRIM(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, '')))) as name,
-        roll_no as "rollNo",
-        admission_no as "admissionNo",
-        COALESCE(class_name, '') as "className",
-        COALESCE(section_name, 'A') as "sectionName",
-        COALESCE(contact, '') as "primaryMobile",
-        COALESCE(email, '') as email,
-        avatar
-       FROM institute_students
-       WHERE id::text = $1 AND institution_id::text = $2
+        s.id,
+        s.id::text as "studentId",
+        COALESCE(s.name, '') as name,
+        s.roll_no as "rollNo",
+        s.admission_no as "admissionNo",
+        c.id::text as "classId",
+        sec.id::text as "sectionId",
+        COALESCE(s.class_name, '') as "className",
+        COALESCE(s.section_name, 'A') as "sectionName",
+        COALESCE(s.contact, '') as "primaryMobile",
+        COALESCE(s.email, '') as email,
+        s.avatar
+       FROM institute_students s
+       LEFT JOIN institute_classes c
+         ON c.institution_id = s.institution_id::text
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = s.institution_id::text
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
+       WHERE s.id::text = $1 AND s.institution_id::text = $2
        LIMIT 1`,
-      [studentId, institutionId]
+      [targetStudentId, institutionId]
     )
 
     if (res.rows.length === 0) {
@@ -67,6 +80,9 @@ export async function GET(
       success: true,
       data: {
         id: s.id,
+        studentId: s.studentId,
+        classId: s.classId || null,
+        sectionId: s.sectionId || null,
         name: s.name,
         rollNo: s.rollNo,
         admissionNo: s.admissionNo,

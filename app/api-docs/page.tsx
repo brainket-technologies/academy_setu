@@ -1208,7 +1208,14 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/api/teacher/phonebook/student-uuid',
     description:
       'Step 3: Fetches Father, Mother, and Primary/Student mobile numbers for a clicked student.',
-    requestBody: JSON.stringify({ institutionId: 'inst-id' }, null, 2),
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+      },
+      null,
+      2
+    ),
     successResponse: JSON.stringify(
       {
         success: true,
@@ -1450,10 +1457,11 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'GET',
     path: '/api/teacher/students/student-uuid',
     description:
-      'Step 3: Fetches full student profile tabs (Admission, Student, Parents, Address, Previous School) scoped to institutionId.',
+      'Step 3: Fetches full student profile tabs (Admission, Student, Parents, Address, Previous School) scoped to institutionId and studentId.',
     requestBody: JSON.stringify(
       {
-        institutionId: 'inst-id',
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
       },
       null,
       2

@@ -43,13 +43,16 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    await pool.query(`ALTER TABLE institute_teachers ADD COLUMN IF NOT EXISTS password_hash TEXT;`)
+    await pool.query(`
+      ALTER TABLE institute_teachers ADD COLUMN IF NOT EXISTS password_hash TEXT;
+      ALTER TABLE institute_teachers ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+    `)
 
     const hashed = await bcrypt.hash(newPassword, 10)
     const res = await pool.query(
       `UPDATE institute_teachers
        SET password_hash = $1, updated_at = NOW()
-       WHERE id = $2
+       WHERE id::text = $2
        RETURNING id, name`,
       [hashed, teacherId]
     )

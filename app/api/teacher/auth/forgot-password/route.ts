@@ -129,6 +129,7 @@ export async function POST(req: NextRequest) {
 
     const hashed = await bcrypt.hash(newPassword, 10)
 
+    await pool.query(`ALTER TABLE institute_teachers ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()`)
     await pool.query(`UPDATE teacher_otps SET verified = TRUE WHERE id = $1`, [otpRes.rows[0].id])
     await pool.query(
       `UPDATE institute_teachers SET password_hash = $1, updated_at = NOW() WHERE id = $2`,
