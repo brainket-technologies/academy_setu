@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
+import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 async function ensurePermanentEntryColumns() {
   await pool.query(`
@@ -43,8 +44,14 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const className = (req.nextUrl.searchParams.get('className') || '').trim()
-    const sectionName = (req.nextUrl.searchParams.get('sectionName') || '').trim()
+    const resolvedCS = await resolveClassAndSection(institutionId, {
+      classId: req.nextUrl.searchParams.get('classId'),
+      sectionId: req.nextUrl.searchParams.get('sectionId'),
+      className: req.nextUrl.searchParams.get('className'),
+      sectionName: req.nextUrl.searchParams.get('sectionName'),
+    })
+    const className = resolvedCS.className
+    const sectionName = resolvedCS.sectionName
     const studentName = (req.nextUrl.searchParams.get('studentName') || '').trim()
     const rollNo = (req.nextUrl.searchParams.get('rollNo') || '').trim()
 

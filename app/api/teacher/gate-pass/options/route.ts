@@ -34,24 +34,35 @@ export async function GET(req: NextRequest) {
 
     const stuRes = await pool.query(
       `SELECT DISTINCT
-        COALESCE(class_name, '') as "className",
-        COALESCE(section_name, 'A') as "sectionName"
-       FROM institute_students
-       WHERE institution_id = $1 AND COALESCE(class_name, '') <> ''
+        c.id::text as "classId",
+        sec.id::text as "sectionId",
+        COALESCE(s.class_name, '') as "className",
+        COALESCE(s.section_name, 'A') as "sectionName"
+       FROM institute_students s
+       LEFT JOIN institute_classes c
+         ON c.institution_id = s.institution_id::text
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = s.institution_id::text
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
+       WHERE s.institution_id = $1 AND COALESCE(s.class_name, '') <> ''
        ORDER BY "className" ASC, "sectionName" ASC`,
       [institutionId]
     ).catch(() => ({ rows: [] as any[] }))
 
-    const classMap = new Map<string, Set<string>>()
+    const classMap = new Map<string, { classId: string | null; className: string; sections: Array<{ sectionId: string | null; label: string }> }>()
     for (const r of stuRes.rows) {
-      if (!classMap.has(r.className)) classMap.set(r.className, new Set())
-      classMap.get(r.className)!.add(r.sectionName)
+      if (!classMap.has(r.className)) {
+        classMap.set(r.className, { classId: r.classId || null, className: r.className, sections: [] })
+      }
+      const entry = classMap.get(r.className)!
+      if (!entry.sections.some(s => s.label === r.sectionName)) {
+        entry.sections.push({ sectionId: r.sectionId || null, label: r.sectionName })
+      }
     }
 
-    const classes = Array.from(classMap.entries()).map(([className, secs]) => ({
-      className,
-      sections: Array.from(secs),
-    }))
+    const classes = Array.from(classMap.values())
 
     return NextResponse.json({
       success: true,

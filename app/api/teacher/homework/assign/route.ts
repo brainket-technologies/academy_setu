@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
+import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 async function ensureHomeworkTables() {
   await pool.query(`
@@ -58,46 +59,61 @@ export async function GET(req: NextRequest) {
     }
 
     const date = (req.nextUrl.searchParams.get('date') || '').trim()
-    const className = (req.nextUrl.searchParams.get('className') || '').trim()
-    const sectionName = (req.nextUrl.searchParams.get('sectionName') || '').trim()
+    const resolvedCS = await resolveClassAndSection(institutionId, {
+      classId: req.nextUrl.searchParams.get('classId'),
+      sectionId: req.nextUrl.searchParams.get('sectionId'),
+      className: req.nextUrl.searchParams.get('className'),
+      sectionName: req.nextUrl.searchParams.get('sectionName'),
+    })
+    const className = resolvedCS.className
+    const sectionName = resolvedCS.sectionName
     const subject = (req.nextUrl.searchParams.get('subject') || '').trim()
 
     const params: any[] = [institutionId]
-    const conditions: string[] = ['institution_id = $1']
+    const conditions: string[] = ['h.institution_id = $1']
 
     if (date) {
       params.push(date)
-      conditions.push(`homework_date = $${params.length}::date`)
+      conditions.push(`h.homework_date = $${params.length}::date`)
     }
     if (className && className.toLowerCase() !== 'all classes') {
       params.push(className)
-      conditions.push(`LOWER(class_name) = LOWER($${params.length})`)
+      conditions.push(`LOWER(h.class_name) = LOWER($${params.length})`)
     }
     if (sectionName && sectionName.toLowerCase() !== 'all sections') {
       params.push(sectionName)
-      conditions.push(`LOWER(section_name) = LOWER($${params.length})`)
+      conditions.push(`LOWER(h.section_name) = LOWER($${params.length})`)
     }
     if (subject) {
       params.push(subject)
-      conditions.push(`LOWER(subject) = LOWER($${params.length})`)
+      conditions.push(`LOWER(h.subject) = LOWER($${params.length})`)
     }
 
     const res = await pool.query(
       `SELECT
-        id,
-        institution_id as "institutionId",
-        class_name as "className",
-        section_name as "sectionName",
-        subject,
-        title,
-        description,
-        TO_CHAR(homework_date, 'YYYY-MM-DD') as "homeworkDate",
-        TO_CHAR(due_date, 'YYYY-MM-DD') as "dueDate",
-        attachment_url as "attachmentUrl",
-        created_at as "createdAt"
-       FROM institute_homeworks
+        h.id,
+        h.institution_id as "institutionId",
+        c.id::text as "classId",
+        sec.id::text as "sectionId",
+        h.class_name as "className",
+        h.section_name as "sectionName",
+        h.subject,
+        h.title,
+        h.description,
+        TO_CHAR(h.homework_date, 'YYYY-MM-DD') as "homeworkDate",
+        TO_CHAR(h.due_date, 'YYYY-MM-DD') as "dueDate",
+        h.attachment_url as "attachmentUrl",
+        h.created_at as "createdAt"
+       FROM institute_homeworks h
+       LEFT JOIN institute_classes c
+         ON c.institution_id = h.institution_id
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(h.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = h.institution_id
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(h.section_name, ''), 'A')))
        WHERE ${conditions.join(' AND ')}
-       ORDER BY homework_date DESC, created_at DESC`,
+       ORDER BY h.homework_date DESC, h.created_at DESC`,
       params
     )
 
@@ -120,9 +136,18 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const { institutionId, teacherId } = await resolveInstitutionId(req, body.institutionId)
 
-    if (!institutionId || !body.className || !body.subject || !body.title) {
+    const resolvedCS = institutionId
+      ? await resolveClassAndSection(institutionId, {
+          classId: body.classId,
+          sectionId: body.sectionId,
+          className: body.className,
+          sectionName: body.sectionName,
+        })
+      : { classId: '', sectionId: '', className: String(body.className || '').trim(), sectionName: String(body.sectionName || 'A').trim() }
+
+    if (!institutionId || !resolvedCS.className || !body.subject || !body.title) {
       return NextResponse.json(
-        { success: false, error: 'institutionId, className, subject, and title are required' },
+        { success: false, error: 'institutionId, classId (or className), subject, and title are required' },
         { status: 400 }
       )
     }
@@ -149,8 +174,8 @@ export async function POST(req: NextRequest) {
         created_at as "createdAt"`,
       [
         institutionId,
-        String(body.className).trim(),
-        String(body.sectionName || 'A').trim(),
+        resolvedCS.className,
+        resolvedCS.sectionName || 'A',
         String(body.subject).trim(),
         String(body.title).trim(),
         String(body.description || ''),
@@ -165,7 +190,11 @@ export async function POST(req: NextRequest) {
       {
         success: true,
         message: 'Homework assigned successfully',
-        data: res.rows[0],
+        data: {
+          ...res.rows[0],
+          classId: resolvedCS.classId || null,
+          sectionId: resolvedCS.sectionId || null,
+        },
       },
       { status: 201 }
     )

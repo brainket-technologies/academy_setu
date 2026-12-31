@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
+import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 async function ensureStudentAttendanceTable() {
   await pool.query(`
@@ -60,11 +61,17 @@ export async function GET(req: NextRequest) {
     }
 
     const date = (req.nextUrl.searchParams.get('date') || new Date().toISOString().split('T')[0]).trim()
-    const className = (req.nextUrl.searchParams.get('className') || '').trim()
-    const sectionName = (req.nextUrl.searchParams.get('sectionName') || '').trim()
+    const resolvedCS = await resolveClassAndSection(institutionId, {
+      classId: req.nextUrl.searchParams.get('classId'),
+      sectionId: req.nextUrl.searchParams.get('sectionId'),
+      className: req.nextUrl.searchParams.get('className'),
+      sectionName: req.nextUrl.searchParams.get('sectionName'),
+    })
+    const className = resolvedCS.className
+    const sectionName = resolvedCS.sectionName
 
     const params: any[] = [institutionId, date]
-    const conditions: string[] = ['s.institution_id = $1']
+    const conditions: string[] = ['s.institution_id::text = $1']
 
     if (className && className.toLowerCase() !== 'all classes') {
       params.push(className)
@@ -78,9 +85,12 @@ export async function GET(req: NextRequest) {
     const stuRes = await pool.query(
       `SELECT
         s.id,
-        COALESCE(NULLIF(s.name, ''), TRIM(CONCAT(COALESCE(s.first_name, ''), ' ', COALESCE(s.last_name, '')))) as name,
+        s.id::text as "studentId",
+        COALESCE(s.name, '') as name,
         s.roll_no as "rollNo",
         s.admission_no as "admissionNo",
+        c.id::text as "classId",
+        sec.id::text as "sectionId",
         COALESCE(s.class_name, 'Unassigned') as "className",
         COALESCE(s.section_name, 'A') as "sectionName",
         s.avatar,
@@ -88,6 +98,13 @@ export async function GET(req: NextRequest) {
         COALESCE(a.remark, '') as remark,
         COALESCE(a.marked_by, '') as "markedBy"
        FROM institute_students s
+       LEFT JOIN institute_classes c
+         ON c.institution_id = s.institution_id::text
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = s.institution_id::text
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
        LEFT JOIN institute_student_attendance a
          ON a.student_id = s.id
          AND a.institution_id = $1
@@ -100,6 +117,8 @@ export async function GET(req: NextRequest) {
     const classMap = new Map<
       string,
       {
+        classId: string | null
+        sectionId: string | null
         className: string
         sectionName: string
         totalStudents: number
@@ -116,6 +135,8 @@ export async function GET(req: NextRequest) {
       let entry = classMap.get(key)
       if (!entry) {
         entry = {
+          classId: row.classId || null,
+          sectionId: row.sectionId || null,
           className: row.className,
           sectionName: row.sectionName,
           totalStudents: 0,
@@ -171,14 +192,20 @@ export async function POST(req: NextRequest) {
     const { institutionId, teacherName } = await resolveInstitutionId(req, body.institutionId)
 
     const date = String(body.date || new Date().toISOString().split('T')[0]).trim()
-    const className = String(body.className || '').trim()
-    const sectionName = String(body.sectionName || 'A').trim()
+    const resolvedCS = await resolveClassAndSection(institutionId, {
+      classId: body.classId,
+      sectionId: body.sectionId,
+      className: body.className,
+      sectionName: body.sectionName,
+    })
+    const className = resolvedCS.className
+    const sectionName = resolvedCS.sectionName || 'A'
     const markedBy = String(body.markedBy || teacherName || 'Teacher').trim()
     const records = Array.isArray(body.records) ? body.records : []
 
     if (!institutionId || !className || records.length === 0) {
       return NextResponse.json(
-        { success: false, error: 'institutionId, className, and non-empty records array are required' },
+        { success: false, error: 'institutionId, classId (or className), and non-empty records array are required' },
         { status: 400 }
       )
     }
@@ -212,6 +239,8 @@ export async function POST(req: NextRequest) {
       success: true,
       message: `Attendance marked for ${records.length} student(s)`,
       date,
+      classId: resolvedCS.classId || null,
+      sectionId: resolvedCS.sectionId || null,
       className,
       sectionName,
     })

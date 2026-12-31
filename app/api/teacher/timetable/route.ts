@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
+import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 async function ensureTimetableTable() {
   await pool.query(`
@@ -58,39 +59,54 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const className = (req.nextUrl.searchParams.get('className') || '').trim()
-    const section = (req.nextUrl.searchParams.get('section') || 'A').trim()
+    const resolvedCS = await resolveClassAndSection(institutionId, {
+      classId: req.nextUrl.searchParams.get('classId'),
+      sectionId: req.nextUrl.searchParams.get('sectionId'),
+      className: req.nextUrl.searchParams.get('className'),
+      sectionName: req.nextUrl.searchParams.get('sectionName') || req.nextUrl.searchParams.get('section'),
+    })
+    const className = resolvedCS.className
+    const section = resolvedCS.sectionName || 'A'
     const date = (req.nextUrl.searchParams.get('date') || '').trim()
     const dayOfWeek = (req.nextUrl.searchParams.get('dayOfWeek') || (date ? getDayFromDate(date) : '')).trim()
 
     const params: any[] = [institutionId]
-    const conditions: string[] = ['institution_id = $1']
+    const conditions: string[] = ['t.institution_id = $1']
 
     if (className) {
       params.push(className)
-      conditions.push(`LOWER(class_name) = LOWER($${params.length})`)
+      conditions.push(`LOWER(t.class_name) = LOWER($${params.length})`)
     }
     if (section) {
       params.push(section)
-      conditions.push(`LOWER(section) = LOWER($${params.length})`)
+      conditions.push(`LOWER(t.section) = LOWER($${params.length})`)
     }
     if (dayOfWeek) {
       params.push(dayOfWeek)
-      conditions.push(`LOWER(day_of_week) = LOWER($${params.length})`)
+      conditions.push(`LOWER(t.day_of_week) = LOWER($${params.length})`)
     }
 
     const res = await pool.query(
       `SELECT
-        id,
-        institution_id as "institutionId",
-        class_name as "className",
-        section,
-        day_of_week as "dayOfWeek",
-        is_weekly_off as "isWeeklyOff",
-        periods
-       FROM institute_timetables
+        t.id,
+        t.institution_id as "institutionId",
+        c.id::text as "classId",
+        sec.id::text as "sectionId",
+        t.class_name as "className",
+        t.section,
+        t.day_of_week as "dayOfWeek",
+        t.is_weekly_off as "isWeeklyOff",
+        t.periods
+       FROM institute_timetables t
+       LEFT JOIN institute_classes c
+         ON c.institution_id = t.institution_id
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(t.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = t.institution_id
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(t.section, ''), 'A')))
        WHERE ${conditions.join(' AND ')}
-       ORDER BY class_name ASC, section ASC`,
+       ORDER BY t.class_name ASC, t.section ASC`,
       params
     )
 
@@ -113,13 +129,21 @@ export async function POST(req: NextRequest) {
     await ensureTimetableTable()
     const body = await req.json()
     const institutionId = await resolveInstitutionId(req, body.institutionId)
-    const className = String(body.className || '').trim()
-    const section = String(body.section || 'A').trim()
+    const resolvedCS = institutionId
+      ? await resolveClassAndSection(institutionId, {
+          classId: body.classId,
+          sectionId: body.sectionId,
+          className: body.className,
+          sectionName: body.sectionName || body.section,
+        })
+      : { classId: '', sectionId: '', className: String(body.className || '').trim(), sectionName: String(body.section || body.sectionName || 'A').trim() }
+    const className = resolvedCS.className
+    const section = resolvedCS.sectionName || 'A'
     const dayOfWeek = String(body.dayOfWeek || '').trim()
 
     if (!institutionId || !className || !dayOfWeek) {
       return NextResponse.json(
-        { success: false, error: 'institutionId, className, and dayOfWeek are required' },
+        { success: false, error: 'institutionId, classId (or className), and dayOfWeek are required' },
         { status: 400 }
       )
     }

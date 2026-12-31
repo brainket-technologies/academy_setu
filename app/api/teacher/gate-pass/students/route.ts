@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
+import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 async function resolveInstitutionId(req: NextRequest): Promise<string> {
   const qInst = req.nextUrl.searchParams.get('institutionId')
@@ -25,9 +26,6 @@ async function resolveInstitutionId(req: NextRequest): Promise<string> {
 export async function GET(req: NextRequest) {
   try {
     const institutionId = await resolveInstitutionId(req)
-    const className = String(req.nextUrl.searchParams.get('className') || '').trim()
-    const sectionName = String(req.nextUrl.searchParams.get('sectionName') || '').trim()
-
     if (!institutionId) {
       return NextResponse.json(
         { success: false, error: 'institutionId query param (or Teacher Bearer token) is required' },
@@ -35,36 +33,57 @@ export async function GET(req: NextRequest) {
       )
     }
 
+    const resolvedCS = await resolveClassAndSection(institutionId, {
+      classId: req.nextUrl.searchParams.get('classId'),
+      sectionId: req.nextUrl.searchParams.get('sectionId'),
+      className: req.nextUrl.searchParams.get('className'),
+      sectionName: req.nextUrl.searchParams.get('sectionName'),
+    })
+    const className = resolvedCS.className
+    const sectionName = resolvedCS.sectionName
+
     const params: any[] = [institutionId]
-    const conditions: string[] = ['institution_id::text = $1']
+    const conditions: string[] = ['s.institution_id::text = $1']
 
     if (className && className.toLowerCase() !== 'all classes') {
       params.push(className)
-      conditions.push(`LOWER(COALESCE(class_name, '')) = LOWER($${params.length})`)
+      conditions.push(`LOWER(COALESCE(s.class_name, '')) = LOWER($${params.length})`)
     }
     if (sectionName && sectionName.toLowerCase() !== 'all sections') {
       params.push(sectionName)
-      conditions.push(`LOWER(COALESCE(section_name, '')) = LOWER($${params.length})`)
+      conditions.push(`LOWER(COALESCE(s.section_name, '')) = LOWER($${params.length})`)
     }
 
     const res = await pool.query(
       `SELECT
-        id,
-        COALESCE(NULLIF(name, ''), TRIM(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, '')))) as name,
-        roll_no as "rollNo",
-        admission_no as "admissionNo",
-        COALESCE(class_name, '') as "className",
-        COALESCE(section_name, 'A') as "sectionName",
+        s.id,
+        s.id::text as "studentId",
+        COALESCE(s.name, '') as name,
+        s.roll_no as "rollNo",
+        s.admission_no as "admissionNo",
+        c.id::text as "classId",
+        sec.id::text as "sectionId",
+        COALESCE(s.class_name, '') as "className",
+        COALESCE(s.section_name, 'A') as "sectionName",
         '' as "parentName",
-        COALESCE(contact, '') as "parentsMobile"
-       FROM institute_students
+        COALESCE(s.contact, '') as "parentsMobile"
+       FROM institute_students s
+       LEFT JOIN institute_classes c
+         ON c.institution_id = s.institution_id::text
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = s.institution_id::text
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
        WHERE ${conditions.join(' AND ')}
-       ORDER BY roll_no ASC, name ASC`,
+       ORDER BY s.roll_no ASC, s.name ASC`,
       params
     )
 
     return NextResponse.json({
       success: true,
+      classId: resolvedCS.classId || null,
+      sectionId: resolvedCS.sectionId || null,
       count: res.rows.length,
       data: res.rows,
     })

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
+import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 async function ensureStudentLeaveColumns() {
   await pool.query(`
@@ -72,20 +73,35 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const className = (req.nextUrl.searchParams.get('className') || '').trim()
-    const sectionName = (req.nextUrl.searchParams.get('sectionName') || '').trim()
+    const resolvedCS = await resolveClassAndSection(institutionId, {
+      classId: req.nextUrl.searchParams.get('classId'),
+      sectionId: req.nextUrl.searchParams.get('sectionId'),
+      className: req.nextUrl.searchParams.get('className'),
+      sectionName: req.nextUrl.searchParams.get('sectionName'),
+    })
+    const className = resolvedCS.className
+    const sectionName = resolvedCS.sectionName
     const statusFilter = (req.nextUrl.searchParams.get('status') || '').trim().toLowerCase()
     const search = (req.nextUrl.searchParams.get('search') || '').trim()
 
-    // 1. Get student counts per class & section
+    // 1. Get student counts per class & section (with classId & sectionId)
     const stuCountRes = await pool.query(
       `SELECT
-        COALESCE(class_name, 'Unassigned') as "className",
-        COALESCE(section_name, 'A') as "sectionName",
+        c.id::text as "classId",
+        sec.id::text as "sectionId",
+        COALESCE(s.class_name, 'Unassigned') as "className",
+        COALESCE(s.section_name, 'A') as "sectionName",
         COUNT(*)::int as "totalStudents"
-       FROM institute_students
-       WHERE institution_id = $1
-       GROUP BY COALESCE(class_name, 'Unassigned'), COALESCE(section_name, 'A')
+       FROM institute_students s
+       LEFT JOIN institute_classes c
+         ON c.institution_id = s.institution_id::text
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = s.institution_id::text
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
+       WHERE s.institution_id = $1
+       GROUP BY c.id, sec.id, COALESCE(s.class_name, 'Unassigned'), COALESCE(s.section_name, 'A')
        ORDER BY "className" ASC, "sectionName" ASC`,
       [institutionId]
     ).catch(() => ({ rows: [] as any[] }))
@@ -93,33 +109,42 @@ export async function GET(req: NextRequest) {
     // 2. Get all student leave requests for this institution
     const leaveRes = await pool.query(
       `SELECT
-        id,
-        institution_id as "institutionId",
-        staff_id as "studentId",
-        staff_name as "studentName",
-        COALESCE(class_name, 'Unassigned') as "className",
-        COALESCE(section_name, 'A') as "sectionName",
-        COALESCE(roll_no, '') as "rollNo",
-        COALESCE(admission_no, '') as "admissionNo",
-        leave_type as "leaveType",
-        COALESCE(leave_abbr, '') as "leaveAbbr",
-        TO_CHAR(apply_date, 'YYYY-MM-DD') as "applyDate",
-        TO_CHAR(from_date, 'YYYY-MM-DD') as "fromDate",
-        TO_CHAR(to_date, 'YYYY-MM-DD') as "toDate",
-        COALESCE(duration, 1)::float as duration,
-        approved_days::float as "approvedDays",
-        COALESCE(reason, '') as reason,
-        COALESCE(attachment_name, '') as "attachmentName",
-        COALESCE(attachment_url, '') as "attachmentUrl",
-        COALESCE(status, 'Pending') as status,
-        COALESCE(approved_by, '') as "approvedBy",
-        TO_CHAR(action_date, 'YYYY-MM-DD') as "actionDate",
-        COALESCE(action_notes, '') as "actionNotes",
-        created_at as "createdAt"
-       FROM institute_leave_requests
-       WHERE institution_id = $1
-         AND LOWER(COALESCE(user_type, '')) = 'student'
-       ORDER BY created_at DESC`,
+        l.id,
+        l.institution_id as "institutionId",
+        l.staff_id as "studentId",
+        l.staff_name as "studentName",
+        c.id::text as "classId",
+        sec.id::text as "sectionId",
+        COALESCE(l.class_name, 'Unassigned') as "className",
+        COALESCE(l.section_name, 'A') as "sectionName",
+        COALESCE(l.roll_no, '') as "rollNo",
+        COALESCE(l.admission_no, '') as "admissionNo",
+        l.leave_type as "leaveType",
+        COALESCE(l.leave_abbr, '') as "leaveAbbr",
+        TO_CHAR(l.apply_date, 'YYYY-MM-DD') as "applyDate",
+        TO_CHAR(l.from_date, 'YYYY-MM-DD') as "fromDate",
+        TO_CHAR(l.to_date, 'YYYY-MM-DD') as "toDate",
+        COALESCE(l.duration, 1)::float as duration,
+        l.approved_days::float as "approvedDays",
+        COALESCE(l.reason, '') as reason,
+        COALESCE(l.attachment_name, '') as "attachmentName",
+        COALESCE(l.attachment_url, '') as "attachmentUrl",
+        COALESCE(l.status, 'Pending') as status,
+        COALESCE(l.approved_by, '') as "approvedBy",
+        TO_CHAR(l.action_date, 'YYYY-MM-DD') as "actionDate",
+        COALESCE(l.action_notes, '') as "actionNotes",
+        l.created_at as "createdAt"
+       FROM institute_leave_requests l
+       LEFT JOIN institute_classes c
+         ON c.institution_id = l.institution_id
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(l.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = l.institution_id
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(l.section_name, ''), 'A')))
+       WHERE l.institution_id = $1
+         AND LOWER(COALESCE(l.user_type, '')) = 'student'
+       ORDER BY l.created_at DESC`,
       [institutionId]
     )
 
@@ -127,6 +152,8 @@ export async function GET(req: NextRequest) {
     const classMap = new Map<
       string,
       {
+        classId: string | null
+        sectionId: string | null
         className: string
         sectionName: string
         totalStudents: number
@@ -141,6 +168,8 @@ export async function GET(req: NextRequest) {
     for (const c of stuCountRes.rows) {
       const key = `${String(c.className).toLowerCase()}__${String(c.sectionName).toLowerCase()}`
       classMap.set(key, {
+        classId: c.classId || null,
+        sectionId: c.sectionId || null,
         className: c.className,
         sectionName: c.sectionName,
         totalStudents: c.totalStudents,
@@ -157,6 +186,8 @@ export async function GET(req: NextRequest) {
       let entry = classMap.get(key)
       if (!entry) {
         entry = {
+          classId: l.classId || null,
+          sectionId: l.sectionId || null,
           className: l.className,
           sectionName: l.sectionName,
           totalStudents: 0,

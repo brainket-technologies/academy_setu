@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
+import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 async function ensureGatePassColumns() {
   await pool.query(`
@@ -187,8 +188,28 @@ export async function POST(req: NextRequest) {
     const isStudent = rawUserType === 'Student' || rawUserType === 'student_relative'
     const userType = isStudent ? 'Student' : 'Visitor'
 
+    const resolvedCS = await resolveClassAndSection(institutionId, {
+      classId: body.classId,
+      sectionId: body.sectionId,
+      className: body.className,
+      sectionName: body.sectionName,
+    })
+
+    let resolvedStudentName = String(body.studentName || '').trim()
+    let resolvedRollNo = String(body.rollNo || '')
+    if (isStudent && body.studentId && !resolvedStudentName) {
+      const stRes = await pool.query(
+        `SELECT COALESCE(name, '') as name, COALESCE(roll_no::text, '') as "rollNo" FROM institute_students WHERE id::text = $1 LIMIT 1`,
+        [String(body.studentId)]
+      ).catch(() => ({ rows: [] as any[] }))
+      if (stRes.rows.length > 0) {
+        resolvedStudentName = stRes.rows[0].name || ''
+        if (!resolvedRollNo) resolvedRollNo = stRes.rows[0].rollNo || ''
+      }
+    }
+
     const visitorName = isStudent
-      ? String(body.studentName || '').trim()
+      ? resolvedStudentName
       : String(body.visitorName || body.receiverName || '').trim()
     const contact = isStudent
       ? String(body.parentsMobile || body.receiverMobile || '').trim()
@@ -196,7 +217,7 @@ export async function POST(req: NextRequest) {
 
     if (!visitorName) {
       return NextResponse.json(
-        { success: false, error: isStudent ? 'studentName is required' : 'visitorName is required' },
+        { success: false, error: isStudent ? 'studentId or studentName is required' : 'visitorName is required' },
         { status: 400 }
       )
     }
@@ -260,10 +281,10 @@ export async function POST(req: NextRequest) {
         contact,
         body.reason || body.purpose || '',
         isStudent ? (body.receiverName || '') : '',
-        body.studentName || null,
-        body.className || null,
-        body.sectionName || null,
-        body.rollNo ? String(body.rollNo) : null,
+        resolvedStudentName || null,
+        resolvedCS.className || null,
+        resolvedCS.sectionName || null,
+        resolvedRollNo || null,
         body.parentName || null,
         body.parentsMobile || null,
         body.receiverName || (isStudent ? null : visitorName),

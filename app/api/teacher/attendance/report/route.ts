@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
+import { resolveClassAndSection } from '@/lib/class-section-resolver'
 
 async function resolveInstitutionId(req: NextRequest): Promise<string> {
   const qInst = req.nextUrl.searchParams.get('institutionId')
@@ -33,13 +34,19 @@ export async function GET(req: NextRequest) {
     }
 
     const date = (req.nextUrl.searchParams.get('date') || new Date().toISOString().split('T')[0]).trim()
-    const className = (req.nextUrl.searchParams.get('className') || '').trim()
-    const sectionName = (req.nextUrl.searchParams.get('sectionName') || '').trim()
+    const resolvedCS = await resolveClassAndSection(institutionId, {
+      classId: req.nextUrl.searchParams.get('classId'),
+      sectionId: req.nextUrl.searchParams.get('sectionId'),
+      className: req.nextUrl.searchParams.get('className'),
+      sectionName: req.nextUrl.searchParams.get('sectionName'),
+    })
+    const className = resolvedCS.className
+    const sectionName = resolvedCS.sectionName
     const status = (req.nextUrl.searchParams.get('status') || '').trim().toLowerCase()
     const search = (req.nextUrl.searchParams.get('search') || '').trim()
 
     const params: any[] = [institutionId, date]
-    const conditions: string[] = ['s.institution_id = $1']
+    const conditions: string[] = ['s.institution_id::text = $1']
 
     if (className && className.toLowerCase() !== 'all classes') {
       params.push(className)
@@ -60,11 +67,14 @@ export async function GET(req: NextRequest) {
     const res = await pool.query(
       `SELECT
         s.id,
-        COALESCE(NULLIF(s.name, ''), TRIM(CONCAT(COALESCE(s.first_name, ''), ' ', COALESCE(s.last_name, '')))) as name,
+        s.id::text as "studentId",
+        COALESCE(s.name, '') as name,
         COALESCE(s.gender, '') as gender,
         s.roll_no as "rollNo",
         s.admission_no as "admissionNo",
         COALESCE(s.contact, '') as contact,
+        c.id::text as "classId",
+        sec.id::text as "sectionId",
         COALESCE(s.class_name, 'Unassigned') as "className",
         COALESCE(s.section_name, 'A') as "sectionName",
         s.avatar,
@@ -72,6 +82,13 @@ export async function GET(req: NextRequest) {
         COALESCE(a.marked_by, 'Manual') as "markedBy",
         COALESCE(a.remark, '') as remark
        FROM institute_students s
+       LEFT JOIN institute_classes c
+         ON c.institution_id = s.institution_id::text
+        AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
+       LEFT JOIN institute_sections sec
+         ON sec.institution_id = s.institution_id::text
+        AND sec.class_id = c.id
+        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
        LEFT JOIN institute_student_attendance a
          ON a.student_id = s.id
          AND a.institution_id = $1
@@ -81,14 +98,19 @@ export async function GET(req: NextRequest) {
       params
     ).catch(async () => {
       // Fallback if institute_student_attendance table hasn't been created yet
+      const fallbackParams = [institutionId, ...params.slice(2)]
+      const fallbackConditions = conditions.map(c => c.replace(/\$(\d+)/g, (_, n) => `$${Number(n) > 2 ? Number(n) - 1 : n}`))
       return pool.query(
         `SELECT
           s.id,
-          COALESCE(NULLIF(s.name, ''), TRIM(CONCAT(COALESCE(s.first_name, ''), ' ', COALESCE(s.last_name, '')))) as name,
+          s.id::text as "studentId",
+          COALESCE(s.name, '') as name,
           COALESCE(s.gender, '') as gender,
           s.roll_no as "rollNo",
           s.admission_no as "admissionNo",
           COALESCE(s.contact, '') as contact,
+          c.id::text as "classId",
+          sec.id::text as "sectionId",
           COALESCE(s.class_name, 'Unassigned') as "className",
           COALESCE(s.section_name, 'A') as "sectionName",
           s.avatar,
@@ -96,9 +118,16 @@ export async function GET(req: NextRequest) {
           '' as "markedBy",
           '' as remark
          FROM institute_students s
-         WHERE ${conditions.join(' AND ')}
+         LEFT JOIN institute_classes c
+           ON c.institution_id = s.institution_id::text
+          AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
+         LEFT JOIN institute_sections sec
+           ON sec.institution_id = s.institution_id::text
+          AND sec.class_id = c.id
+          AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
+         WHERE ${fallbackConditions.join(' AND ')}
          ORDER BY s.class_name ASC, s.section_name ASC, s.roll_no ASC, s.name ASC`,
-        params.filter((_, i) => i !== 1)
+        fallbackParams
       )
     })
 
