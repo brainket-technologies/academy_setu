@@ -73,17 +73,18 @@ export async function GET(req: NextRequest) {
     const params: any[] = [institutionId]
     const conditions: string[] = ['t.institution_id = $1']
 
-    if (className) {
+    if (className && className.toLowerCase() !== 'all classes') {
       params.push(className)
-      conditions.push(`LOWER(t.class_name) = LOWER($${params.length})`)
+      conditions.push(`LOWER(TRIM(t.class_name)) = LOWER(TRIM($${params.length}))`)
     }
-    if (section) {
+    if (section && section.toLowerCase() !== 'all sections') {
       params.push(section)
-      conditions.push(`LOWER(t.section) = LOWER($${params.length})`)
+      conditions.push(`(LOWER(TRIM(COALESCE(t.section, ''))) = LOWER(TRIM($${params.length})) OR LOWER(TRIM(COALESCE(t.section, ''))) IN ('all', 'all sections', ''))`)
     }
     if (dayOfWeek) {
       params.push(dayOfWeek)
-      conditions.push(`LOWER(t.day_of_week) = LOWER($${params.length})`)
+      params.push(dayOfWeek.slice(0, 3))
+      conditions.push(`(LOWER(TRIM(t.day_of_week)) = LOWER(TRIM($${params.length - 1})) OR LOWER(LEFT(TRIM(t.day_of_week), 3)) = LOWER($${params.length}))`)
     }
 
     const res = await pool.query(
@@ -110,11 +111,96 @@ export async function GET(req: NextRequest) {
       params
     )
 
+    let data = res.rows
+
+    // Fallback to flat institute_timetable table if institute_timetables returned 0 rows
+    if (data.length === 0) {
+      try {
+        const flatParams: any[] = [institutionId]
+        const flatConds: string[] = ['ft.institution_id::text = $1']
+        if (className && className.toLowerCase() !== 'all classes') {
+          flatParams.push(className)
+          flatConds.push(`LOWER(TRIM(ft.class_name)) = LOWER(TRIM($${flatParams.length}))`)
+        }
+        if (section && section.toLowerCase() !== 'all sections') {
+          flatParams.push(section)
+          flatConds.push(`(LOWER(TRIM(COALESCE(ft.section, ''))) = LOWER(TRIM($${flatParams.length})) OR LOWER(TRIM(COALESCE(ft.section, ''))) IN ('all', 'all sections', ''))`)
+        }
+        if (dayOfWeek) {
+          flatParams.push(dayOfWeek)
+          flatParams.push(dayOfWeek.slice(0, 3))
+          flatConds.push(`(LOWER(TRIM(COALESCE(ft.day, ''))) = LOWER(TRIM($${flatParams.length - 1})) OR LOWER(LEFT(TRIM(COALESCE(ft.day, '')), 3)) = LOWER($${flatParams.length}))`)
+        }
+
+        const flatRes = await pool.query(
+          `SELECT
+             ft.id::text as id,
+             ft.institution_id::text as "institutionId",
+             c.id::text as "classId",
+             sec.id::text as "sectionId",
+             ft.class_name as "className",
+             COALESCE(NULLIF(ft.section, ''), 'A') as section,
+             COALESCE(NULLIF(ft.day, ''), $2) as "dayOfWeek",
+             ft.start_time as "startTime",
+             ft.end_time as "endTime",
+             ft.subject,
+             COALESCE(ft.teacher_name, '') as "teacherName",
+             ft.room_no as "roomNo"
+           FROM institute_timetable ft
+           LEFT JOIN institute_classes c
+             ON c.institution_id = ft.institution_id::text
+            AND LOWER(TRIM(c.name)) = LOWER(TRIM(ft.class_name))
+           LEFT JOIN institute_sections sec
+             ON sec.institution_id = ft.institution_id::text
+            AND sec.class_id = c.id
+            AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(ft.section, ''), 'A')))
+           WHERE ${flatConds.join(' AND ')}
+           ORDER BY ft.class_name ASC, ft.section ASC, ft.start_time ASC NULLS LAST`,
+          flatParams
+        )
+
+        if (flatRes.rows.length > 0) {
+          const grouped = new Map<string, any>()
+          for (const row of flatRes.rows) {
+            const key = `${row.className}__${row.section}__${row.dayOfWeek}`
+            if (!grouped.has(key)) {
+              grouped.set(key, {
+                id: row.id,
+                institutionId: row.institutionId,
+                classId: row.classId || resolvedCS.classId || null,
+                sectionId: row.sectionId || resolvedCS.sectionId || null,
+                className: row.className,
+                section: row.section,
+                dayOfWeek: dayOfWeek || row.dayOfWeek,
+                isWeeklyOff: String(dayOfWeek || row.dayOfWeek).toLowerCase() === 'sunday',
+                periods: [],
+              })
+            }
+            const subject = String(row.subject || '').trim()
+            if (subject) {
+              const isLunch = subject.toLowerCase().includes('lunch')
+              grouped.get(key).periods.push({
+                startTime: String(row.startTime || '').trim(),
+                endTime: String(row.endTime || '').trim(),
+                subject: isLunch ? 'Lunch Break' : subject,
+                teacherName: isLunch ? '' : String(row.teacherName || '').trim(),
+                roomNo: row.roomNo || null,
+                isLunchBreak: isLunch,
+              })
+            }
+          }
+          data = Array.from(grouped.values())
+        }
+      } catch {
+        // institute_timetable table may not exist
+      }
+    }
+
     return NextResponse.json({
       success: true,
       dayOfWeek: dayOfWeek || null,
-      count: res.rows.length,
-      data: res.rows,
+      count: data.length,
+      data,
     })
   } catch (err: any) {
     return NextResponse.json(
