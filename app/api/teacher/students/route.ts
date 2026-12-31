@@ -77,6 +77,8 @@ export async function GET(req: NextRequest) {
         COALESCE(s.contact, '') as contact,
         c.id::text as "classId",
         sec.id::text as "sectionId",
+        COALESCE(s.class_name, '') as "className",
+        COALESCE(s.section_name, '') as "sectionName",
         s.avatar
        FROM institute_students s
        LEFT JOIN institute_classes c
@@ -93,6 +95,8 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      classId: resolvedCS.classId || null,
+      sectionId: resolvedCS.sectionId || null,
       count: res.rows.length,
       data: res.rows,
     })

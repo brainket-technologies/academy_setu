@@ -1432,12 +1432,12 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'GET',
     path: '/api/teacher/students',
     description:
-      'Step 2: Fetches all students for a selected className & sectionName, with search support.',
+      'Step 2: Fetches all students for a selected classId & sectionId, with search support.',
     requestBody: JSON.stringify(
       {
-        institutionId: 'inst-id',
-        className: 'Class V',
-        sectionName: 'A',
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
         search: '',
       },
       null,
@@ -1446,16 +1446,21 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     successResponse: JSON.stringify(
       {
         success: true,
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
         count: 1,
         data: [
           {
-            id: 'student-uuid',
-            name: 'Abhi Kumar',
+            id: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+            studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+            name: 'Aman Yadav',
             gender: 'Male',
-            rollNo: 17,
-            admissionNo: '123456',
-            contact: '9999999999',
-            className: 'Class V',
+            rollNo: '01',
+            admissionNo: 'ADM-1796490156676',
+            contact: '9876543210',
+            classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+            sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+            className: 'Class 1',
             sectionName: 'A',
             avatar: null,
           },
