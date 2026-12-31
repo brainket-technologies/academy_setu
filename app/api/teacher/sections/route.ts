@@ -52,31 +52,60 @@ export async function GET(req: NextRequest) {
       conditions.push(`LOWER(COALESCE(s.class_name, '')) = LOWER($${params.length})`)
     }
 
-    const res = await pool.query(
-      `SELECT
-        sec.id::text as "sectionId",
-        COALESCE(s.section_name, 'A') as "label",
-        c.id::text as "classId",
-        COUNT(*)::int as "studentCount"
-       FROM institute_students s
-       LEFT JOIN institute_classes c
-         ON c.institution_id = s.institution_id::text
-        AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
-       LEFT JOIN institute_sections sec
-         ON sec.institution_id = s.institution_id::text
-        AND sec.class_id = c.id
-        AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
-       WHERE ${conditions.join(' AND ')}
-       GROUP BY sec.id, COALESCE(s.section_name, 'A'), c.id
-       ORDER BY "label" ASC`,
-      params
-    )
+    const [res, teacherRes] = await Promise.all([
+      pool.query(
+        `SELECT
+          sec.id::text as "sectionId",
+          COALESCE(s.section_name, 'A') as "label",
+          c.id::text as "classId",
+          COALESCE(c.name, s.class_name, '') as "className",
+          COUNT(*)::int as "studentCount"
+         FROM institute_students s
+         LEFT JOIN institute_classes c
+           ON c.institution_id = s.institution_id::text
+          AND LOWER(TRIM(c.name)) = LOWER(TRIM(s.class_name))
+         LEFT JOIN institute_sections sec
+           ON sec.institution_id = s.institution_id::text
+          AND sec.class_id = c.id
+          AND LOWER(TRIM(sec.name)) = LOWER(TRIM(COALESCE(NULLIF(s.section_name, ''), 'A')))
+         WHERE ${conditions.join(' AND ')}
+         GROUP BY sec.id, COALESCE(s.section_name, 'A'), c.id, COALESCE(c.name, s.class_name, '')
+         ORDER BY "label" ASC`,
+        params
+      ),
+      pool.query(
+        `SELECT COALESCE(name, '') as name, COALESCE(assigned_classes::text, '') as "assignedClasses"
+         FROM institute_teachers
+         WHERE institution_id::text = $1
+         ORDER BY created_at ASC`,
+        [institutionId]
+      ).catch(() => ({ rows: [] as any[] })),
+    ])
+
+    const findClassTeacher = (cls: string, sec: string): string => {
+      if (!cls) return ''
+      const clsLower = cls.toLowerCase()
+      const secLower = (sec || 'A').toLowerCase()
+      const exact = teacherRes.rows.find(t => {
+        const ac = String(t.assignedClasses || '').toLowerCase()
+        return ac.includes(clsLower) && (ac.includes(`section ${secLower}`) || ac.includes(`${clsLower} ${secLower}`) || ac.includes(`${clsLower}-${secLower}`))
+      })
+      if (exact) return exact.name
+      const byClass = teacherRes.rows.find(t => String(t.assignedClasses || '').toLowerCase().includes(clsLower))
+      if (byClass) return byClass.name
+      return teacherRes.rows[0]?.name || ''
+    }
+
+    const data = res.rows.map(r => ({
+      ...r,
+      classTeacherName: findClassTeacher(r.className, r.label),
+    }))
 
     return NextResponse.json({
       success: true,
       classId: resolvedCS.classId || null,
-      count: res.rows.length,
-      data: res.rows,
+      count: data.length,
+      data,
     })
   } catch (err: any) {
     return NextResponse.json(
