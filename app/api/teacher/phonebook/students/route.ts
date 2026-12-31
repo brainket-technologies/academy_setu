@@ -72,6 +72,8 @@ export async function GET(req: NextRequest) {
         s.admission_no as "admissionNo",
         c.id::text as "classId",
         sec.id::text as "sectionId",
+        COALESCE(s.class_name, '') as "className",
+        COALESCE(s.section_name, '') as "sectionName",
         COALESCE(s.contact, '') as "primaryMobile",
         s.avatar
        FROM institute_students s
