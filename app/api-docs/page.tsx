@@ -2050,7 +2050,8 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       'Step 3: Approves or rejects a student leave application with optional approvedDays and approver remarks (actionNotes).',
     requestBody: JSON.stringify(
       {
-        institutionId: 'inst-id',
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
         status: 'Approved',
         approvedDays: 1,
         actionNotes: 'Approved 1 day due to unit test revision.',
