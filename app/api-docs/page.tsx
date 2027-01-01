@@ -2424,7 +2424,7 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/api/teacher/profile',
     description:
       'Fetches full profile for the logged-in teacher: header info, Attendance & Leave Quota summary, Personal (Basic, Background, Address), and Documents.',
-    requestBody: JSON.stringify({ teacherId: 'teacher-uuid' }, null, 2),
+    requestBody: JSON.stringify({ teacherId: '1ecd0a19-5d2f-4c55-a926-4bb6e9c3787a' }, null, 2),
     successResponse: JSON.stringify(
       {
         success: true,
