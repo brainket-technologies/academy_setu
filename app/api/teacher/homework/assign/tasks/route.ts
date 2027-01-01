@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
     })
     const resolvedSub = await resolveSubjectByIdOrName(institutionId, {
       subjectId: sp.get('subjectId'),
-      subjectName: sp.get('subject'),
+      subject: sp.get('subject'),
     })
 
     const params: any[] = [institutionId]

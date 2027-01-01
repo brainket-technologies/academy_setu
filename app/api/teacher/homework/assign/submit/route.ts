@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
     const resolvedSub = institutionId
       ? await resolveSubjectByIdOrName(institutionId, {
           subjectId: body.subjectId,
-          subjectName: body.subject || body.subjectName,
+          subject: body.subject || body.subjectName,
         })
       : { subjectId: '', subjectName: String(body.subject || body.subjectName || '').trim() }
 
