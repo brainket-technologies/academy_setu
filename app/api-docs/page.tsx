@@ -2043,17 +2043,60 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     id: 'teacher-hw-report',
-    title: 'Teacher Homework — 5. Homework Report',
+    title: 'Teacher Homework Report — Step 1: Class-wise Summary',
     method: 'GET',
     path: '/api/teacher/homework/report',
-    description: 'Returns completion statistics and class-wise homework report.',
-    requestBody: JSON.stringify({ institutionId: 'inst-id', className: 'All Classes' }, null, 2),
+    description: 'Returns class-wise homework report with assigned, completed, not completed, rescheduled, and pending counts, filterable by date, classId, and sectionId.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', date: '2026-12-30', classId: 'optional', sectionId: 'optional' }, null, 2),
     successResponse: JSON.stringify(
-      { success: true, summary: { totalAssigned: 10, totalRemarks: 40, completedCount: 36, completionRate: 90 }, data: [] },
+      {
+        success: true,
+        date: '2026-12-30',
+        summary: { totalAssigned: 1, totalRemarks: 1, completedCount: 1, notCompletedCount: 0, rescheduledCount: 0, completionRate: 100 },
+        count: 1,
+        data: [{ classId: 'class-uuid', sectionId: 'section-uuid', className: 'Class 1', sectionName: 'A', classTeacherId: 'teacher-uuid', classTeacherName: 'Kamlesh Kumar', studentCount: 40, assignedCount: 40, completedCount: 28, notCompletedCount: 8, rescheduledCount: 4, pendingCount: 0 }],
+      },
       null,
       2
     ),
-    errorResponse: JSON.stringify({ success: false, error: 'institutionId query param is required' }, null, 2),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-report-tasks',
+    title: 'Teacher Homework Report — Step 3: Tasks with Counts',
+    method: 'GET',
+    path: '/api/teacher/homework/report/tasks',
+    description: 'Returns subject homework tasks with per-task completed, not completed, pending, and rescheduled counts.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', classId: 'class-uuid', sectionId: 'section-uuid', subjectId: 'subject-uuid', date: 'optional' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [{ homeworkId: 'hw-uuid', title: 'Exercise 4.2', assignedBy: 'Kamlesh Kumar', assignDate: '2026-12-30', submissionDate: '2027-01-05', status: 'Active', studentCount: 40, completedCount: 28, notCompletedCount: 8, rescheduledCount: 4, pendingCount: 0 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-report-students',
+    title: 'Teacher Homework Report — Step 4: Student-wise Report',
+    method: 'GET',
+    path: '/api/teacher/homework/report/students',
+    description: 'Returns student-wise status and remarks for a homework task, with search (name/rollNo) and status filters.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', homeworkId: 'hw-uuid', search: 'optional', status: 'All | Completed | Not Completed | Rescheduled | Pending' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { totalStudents: 1, completedCount: 1, notCompletedCount: 0, rescheduledCount: 0, pendingCount: 0 },
+        count: 1,
+        data: [{ studentId: 'stu-uuid', name: 'Aman Yadav', rollNo: '01', admissionNo: 'ADM-123', status: 'Completed', review: 'Excellent work!' }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'homeworkId is required' }, null, 2),
   },
   {
     id: 'teacher-attendance-manual-classes',
