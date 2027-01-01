@@ -1953,6 +1953,42 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ success: false, error: 'institutionId, homeworkId, and studentId are required' }, null, 2),
   },
   {
+    id: 'teacher-hw-pending-assign-dates',
+    title: 'Teacher Pending Assign Homework — Step 1: Missed Dates List',
+    method: 'GET',
+    path: '/api/teacher/homework/pending-assign/dates',
+    description:
+      'Step 1: Returns missed dates in a month (excluding Sundays) where homework has not yet been assigned to all classes.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        month: '2026-12',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        month: '2026-12',
+        count: 1,
+        data: [
+          {
+            date: '2026-12-31',
+            monthName: 'December',
+            day: '31',
+            dayShort: 'Thu',
+            displayDate: '31 December 2026 (Thu)',
+            pendingClassesCount: 1,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
     id: 'teacher-hw-pending-assign',
     title: 'Teacher Homework — 3. Pending Assign Homework',
     method: 'GET',
