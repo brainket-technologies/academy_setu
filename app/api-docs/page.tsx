@@ -1626,6 +1626,139 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ success: false, error: 'institutionId query param is required' }, null, 2),
   },
   {
+    id: 'teacher-attendance-manual-classes',
+    title: 'Teacher Manual Attendance — Step 1: Class & Section Summary',
+    method: 'GET',
+    path: '/api/teacher/attendance/manual/classes',
+    description:
+      'Step 1: Returns class & section cards with classId, sectionId, totalStudents, presentCount, absentCount, leaveCount, notMarkedCount, and markedBy for a date.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        date: '2027-01-01',
+        classId: '',
+        sectionId: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        date: '2027-01-01',
+        summary: { totalClasses: 1, markedClasses: 1, notMarkedClasses: 0 },
+        count: 1,
+        data: [
+          {
+            classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+            sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+            className: 'Class 1',
+            sectionName: 'A',
+            totalStudents: 1,
+            presentCount: 1,
+            absentCount: 0,
+            leaveCount: 0,
+            notMarkedCount: 0,
+            isMarked: true,
+            markedBy: 'Kamlesh Kumar',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-attendance-manual-students',
+    title: 'Teacher Manual Attendance — Step 2: Student List (with Search & Status Filter)',
+    method: 'GET',
+    path: '/api/teacher/attendance/manual/students',
+    description:
+      'Step 2: Fetches students for a selected classId & sectionId with status counts, statusCode (P/A/L), mobile (for Call button), status filter (all | present | absent | leave), and search.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        date: '2027-01-01',
+        status: 'all',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        date: '2027-01-01',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        className: 'Class 1',
+        sectionName: 'A',
+        summary: { totalStudents: 1, presentCount: 1, absentCount: 0, leaveCount: 0, notMarkedCount: 0 },
+        count: 1,
+        data: [
+          {
+            id: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+            studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+            name: 'Aman Yadav',
+            gender: 'Male',
+            rollNo: '01',
+            admissionNo: 'ADM-1796490156676',
+            mobile: '9876543210',
+            status: 'Present',
+            statusCode: 'P',
+            markedBy: 'Kamlesh Kumar',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'classId is required' }, null, 2),
+  },
+  {
+    id: 'teacher-attendance-manual-submit',
+    title: 'Teacher Manual Attendance — Step 3: Submit / Confirm Attendance',
+    method: 'POST',
+    path: '/api/teacher/attendance/manual/submit',
+    description:
+      'Step 3: Submits Present/Absent/Leave (P/A/L) attendance using institutionId, teacherId, classId, sectionId, and studentId records.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        teacherId: '1ecd0a19-5d2f-4c55-a926-4bb6e9c3787a',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        date: '2027-01-01',
+        records: [
+          { studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'Present', remark: '' },
+        ],
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Manual attendance submitted for 1 student(s)',
+        date: '2027-01-01',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        markedBy: 'Kamlesh Kumar',
+        summary: { totalSubmitted: 1, presentCount: 1, absentCount: 0, leaveCount: 0 },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify(
+      { success: false, error: 'institutionId, classId, and non-empty records[] (with studentId and status) are required' },
+      null,
+      2
+    ),
+  },
+  {
     id: 'teacher-attendance-get',
     title: 'Teacher Manual Attendance — Get Class & Student Status',
     method: 'GET',
