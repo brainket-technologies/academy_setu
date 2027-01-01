@@ -1722,6 +1722,177 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ success: false, error: 'institutionId, classId, subjectId, and title are required' }, null, 2),
   },
   {
+    id: 'teacher-hw-remark-step1-classes',
+    title: 'Teacher Remark Homework — Step 1: Select Class & Section',
+    method: 'GET',
+    path: '/api/teacher/homework/remark/classes',
+    description:
+      'Step 1: Lists classes & sections with classId, sectionId, totalCount, completedCount, and pendingCount.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        date: '2027-01-01',
+        classId: '',
+        sectionId: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        date: '2027-01-01',
+        count: 1,
+        data: [
+          {
+            classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+            sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+            className: 'Class 1',
+            sectionName: 'A',
+            studentCount: 1,
+            totalCount: 1,
+            completedCount: 1,
+            pendingCount: 0,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-remark-step2-subjects',
+    title: 'Teacher Remark Homework — Step 2: Select Subject',
+    method: 'GET',
+    path: '/api/teacher/homework/remark/subjects',
+    description:
+      'Step 2: Fetches subjects for classId & sectionId with subjectId, subjectName, teacherId, and teacherName.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 6,
+        data: [{ subjectId: 'subject-uuid', subjectName: 'Mathematics', teacherId: 'teacher-uuid', teacherName: 'Kamlesh Kumar' }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-remark-step3-tasks',
+    title: 'Teacher Remark Homework — Step 3: Select Task to Remark',
+    method: 'GET',
+    path: '/api/teacher/homework/remark/tasks',
+    description:
+      'Step 3: Lists tasks for classId, sectionId, and subjectId to select a homeworkId for remarking.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        subjectId: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [{ id: 'homework-uuid', homeworkId: 'homework-uuid', title: 'Algebra: Linear Equations Exercise 4.2', status: 'Active' }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-remark-step4-students',
+    title: 'Teacher Remark Homework — Step 4: Student Remark List (Filter & Search)',
+    method: 'GET',
+    path: '/api/teacher/homework/remark/students',
+    description:
+      'Step 4: Fetches students for a homeworkId with status filter (all | completed | not_completed | rescheduled | pending) and search by name/rollNo.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        homeworkId: '015f1262-5c73-4d88-8ea4-de4fd10f25df',
+        status: 'all',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { totalStudents: 1, completedCount: 1, notCompletedCount: 0, rescheduledCount: 0, pendingCount: 0 },
+        count: 1,
+        data: [
+          {
+            id: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+            studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+            name: 'Aman Yadav',
+            rollNo: '01',
+            status: 'Completed',
+            rating: 5,
+            review: 'Excellent work, all questions answered with clear steps.',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'homeworkId is required' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-remark-step5-submit',
+    title: 'Teacher Remark Homework — Step 5: Save Single / Bulk Remark',
+    method: 'POST',
+    path: '/api/teacher/homework/remark/submit',
+    description:
+      'Step 5: Saves Complete (rating + review + attachmentUrl), Not Complete, or Reschedule (rescheduleDate + description) for one studentId, multiple studentIds[], or applyToAll.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        teacherId: '1ecd0a19-5d2f-4c55-a926-4bb6e9c3787a',
+        homeworkId: '015f1262-5c73-4d88-8ea4-de4fd10f25df',
+        studentIds: ['5cf9430c-78b6-4412-b467-1063cb2a9b1d'],
+        status: 'Completed',
+        rating: 5,
+        review: 'Excellent work, all questions answered with clear steps.',
+        rescheduleDate: '',
+        attachmentName: '',
+        attachmentUrl: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Homework remark (Completed) saved for 1 student(s)',
+        homeworkId: '015f1262-5c73-4d88-8ea4-de4fd10f25df',
+        status: 'Completed',
+        rating: 5,
+        updatedCount: 1,
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId and homeworkId are required' }, null, 2),
+  },
+  {
     id: 'teacher-hw-assign',
     title: 'Teacher Homework — 1. Assign Homework',
     method: 'POST',
