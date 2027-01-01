@@ -2003,18 +2003,43 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ success: false, error: 'institutionId query param is required' }, null, 2),
   },
   {
-    id: 'teacher-hw-pending-remark',
-    title: 'Teacher Homework — 4. Pending Remark Homework',
+    id: 'teacher-hw-pending-remark-dates',
+    title: 'Teacher Pending Remark Homework — Step 1: Pending Remark Dates',
     method: 'GET',
-    path: '/api/teacher/homework/pending-remark',
-    description: 'Lists assigned homework items that have no student remarks yet.',
-    requestBody: JSON.stringify({ institutionId: 'inst-id', date: '2026-12-21' }, null, 2),
+    path: '/api/teacher/homework/pending-remark/dates',
+    description: 'Lists dates in the selected month that have assigned homework with pending student remarks.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', month: '2026-12' }, null, 2),
     successResponse: JSON.stringify(
-      { success: true, count: 1, data: [{ id: 'hw-uuid', className: 'Class 1', subject: 'Mathematics', title: 'Chapter 5', remarkedCount: 0 }] },
+      {
+        success: true,
+        month: '2026-12',
+        count: 1,
+        data: [{ date: '2026-12-30', monthName: 'December', day: '30', dayShort: 'Wed', displayDate: '30 December 2026 (Wed)', pendingHomeworkCount: 1, pendingClassesCount: 1 }],
+      },
       null,
       2
     ),
-    errorResponse: JSON.stringify({ success: false, error: 'institutionId query param is required' }, null, 2),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-pending-remark',
+    title: 'Teacher Pending Remark Homework — Step 2: Pending Classes for Date',
+    method: 'GET',
+    path: '/api/teacher/homework/pending-remark',
+    description: 'Lists classes/sections with unremarked homework on the selected date, with classId/sectionId filters and class teacher info.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', date: '2026-12-30', classId: 'optional', sectionId: 'optional' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        date: '2026-12-30',
+        displayDate: '30 December 2026 (Wed)',
+        count: 1,
+        data: [{ classId: 'class-uuid', sectionId: 'section-uuid', className: 'Class 1', sectionName: 'A', studentCount: 40, classTeacherId: 'teacher-uuid', classTeacherName: 'Kamlesh Kumar', pendingHomeworkCount: 1, pendingRemarksCount: 40 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
   },
   {
     id: 'teacher-hw-report',

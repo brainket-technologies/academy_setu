@@ -86,6 +86,11 @@ export async function GET(req: NextRequest) {
       params.push(resolvedSub.subjectName)
       conditions.push(`LOWER(TRIM(h.subject)) = LOWER(TRIM($${params.length}))`)
     }
+    const rawDate = (sp.get('date') || '').trim()
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      params.push(rawDate)
+      conditions.push(`h.homework_date = $${params.length}::date`)
+    }
 
     const stuCntRes = await pool.query(
       `SELECT COUNT(*)::int AS cnt
