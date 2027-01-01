@@ -1524,6 +1524,204 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
   },
   {
+    id: 'teacher-hw-assign-step1-classes',
+    title: 'Teacher Assign Homework — Step 1: Select Class & Section',
+    method: 'GET',
+    path: '/api/teacher/homework/assign/classes',
+    description:
+      'Step 1: Lists classes & sections with classId, sectionId, studentCount, classTeacherId, and classTeacherName.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        date: '2027-01-01',
+        classId: '',
+        sectionId: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        date: '2027-01-01',
+        count: 1,
+        data: [
+          {
+            classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+            sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+            className: 'Class 1',
+            sectionName: 'A',
+            studentCount: 1,
+            classTeacherId: '1ecd0a19-5d2f-4c55-a926-4bb6e9c3787a',
+            classTeacherName: 'Kamlesh Kumar',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-assign-step2-subjects',
+    title: 'Teacher Assign Homework — Step 2: Select Subject (with Teacher)',
+    method: 'GET',
+    path: '/api/teacher/homework/assign/subjects',
+    description:
+      'Step 2: Fetches subjects for the selected classId & sectionId with subjectId, subjectName, teacherId, and teacherName.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        count: 6,
+        data: [
+          {
+            subjectId: 'subject-uuid',
+            subjectName: 'Mathematics',
+            teacherId: '1ecd0a19-5d2f-4c55-a926-4bb6e9c3787a',
+            teacherName: 'Kamlesh Kumar',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-assign-step3-tasks',
+    title: 'Teacher Assign Homework — Step 3: Assigned Tasks List (by Subject)',
+    method: 'GET',
+    path: '/api/teacher/homework/assign/tasks',
+    description:
+      'Step 3: Lists assigned tasks for classId, sectionId, and subjectId with Active/Closed status, attachment, assignDate, submissionDate, and assignedStudentsCount.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        subjectId: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        academicYear: '2026-27',
+        count: 1,
+        data: [
+          {
+            id: 'homework-uuid',
+            homeworkId: 'homework-uuid',
+            title: 'Algebra: Linear Equations Exercise 4.2',
+            status: 'Active',
+            assignedBy: 'Kamlesh Kumar',
+            assignDate: '2027-01-01',
+            submissionDate: '2027-01-05',
+            assignedStudentsCount: 1,
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-assign-step4-students',
+    title: 'Teacher Assign Homework — Step 4: Assigned Students List',
+    method: 'GET',
+    path: '/api/teacher/homework/assign/students',
+    description:
+      'Step 4: Fetches students assigned to a homeworkId (or classId & sectionId) with search by student name, rollNo, or admissionNo.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        homeworkId: '',
+        search: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [
+          {
+            id: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+            studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d',
+            name: 'Aman Yadav',
+            rollNo: '01',
+            admissionNo: 'ADM-1796490156676',
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'Homework task not found' }, null, 2),
+  },
+  {
+    id: 'teacher-hw-assign-step5-submit',
+    title: 'Teacher Assign Homework — Step 5: Create / Submit Homework (Using IDs)',
+    method: 'POST',
+    path: '/api/teacher/homework/assign/submit',
+    description:
+      'Step 5: Creates a new homework task using institutionId, teacherId, classId, sectionId, subjectId, title, description, submissionDate, attachmentUrl, and assignTo (Entire Class | Specific Students + studentIds[]).',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        teacherId: '1ecd0a19-5d2f-4c55-a926-4bb6e9c3787a',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        subjectId: 'subject-uuid',
+        title: 'Algebra: Linear Equations Exercise 4.2',
+        description: 'Solve questions 1 to 15 from Chapter 4.',
+        submissionDate: '05-01-2027',
+        attachmentName: 'worksheet.pdf',
+        attachmentUrl: 'https://academy-setu.vercel.app/uploads/worksheet.pdf',
+        assignTo: 'Entire Class',
+        studentIds: [],
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Homework assigned successfully',
+        data: {
+          id: 'homework-uuid',
+          homeworkId: 'homework-uuid',
+          classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+          sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+          subjectId: 'subject-uuid',
+          title: 'Algebra: Linear Equations Exercise 4.2',
+          assignDate: '2027-01-01',
+          submissionDate: '2027-01-05',
+          assignTo: 'Entire Class',
+        },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId, classId, subjectId, and title are required' }, null, 2),
+  },
+  {
     id: 'teacher-hw-assign',
     title: 'Teacher Homework — 1. Assign Homework',
     method: 'POST',
