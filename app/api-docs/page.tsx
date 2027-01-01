@@ -2099,6 +2099,121 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ success: false, error: 'homeworkId is required' }, null, 2),
   },
   {
+    id: 'teacher-marksheet-examinations',
+    title: 'Teacher Generate Marksheet — Step 0: Examinations List',
+    method: 'GET',
+    path: '/api/teacher/marksheet/examinations',
+    description: 'Lists examinations for the institution (auto-seeds default exams if none exist).',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', session: 'optional' }, null, 2),
+    successResponse: JSON.stringify(
+      { success: true, count: 1, data: [{ examinationId: 'exam-uuid', name: 'Term 1 Exam (2026-27)', session: '2026-27', examType: 'Term', maxMarks: 100, passingMarks: 33 }] },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required' }, null, 2),
+  },
+  {
+    id: 'teacher-marksheet-overview',
+    title: 'Teacher Generate Marksheet — Step 1: Class & Section Overview',
+    method: 'GET',
+    path: '/api/teacher/marksheet',
+    description: 'Returns examinations dropdown, summary counts, and class/section marksheet generation progress.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', examinationId: 'optional', classId: 'optional', sectionId: 'optional' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { totalClasses: 1, totalStudents: 42, generatedSubjectsCount: 5, pendingSubjectsCount: 1 },
+        count: 1,
+        data: [{ classId: 'class-uuid', sectionId: 'section-uuid', className: 'Class 1', sectionName: 'A', classTeacherName: 'Kamlesh Kumar', studentCount: 42, totalSubjects: 6, generatedSubjects: 5, pendingSubjects: 1, progressPercent: 83, status: 'Pending' }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required' }, null, 2),
+  },
+  {
+    id: 'teacher-marksheet-streams',
+    title: 'Teacher Generate Marksheet — Step 2: Select Stream / Department',
+    method: 'GET',
+    path: '/api/teacher/marksheet/streams',
+    description: 'Returns stream/department breakdown and subject marksheet generation progress for a class & section.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', examinationId: 'exam-uuid', classId: 'class-uuid', sectionId: 'section-uuid' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [{ id: 'general', code: 'GEN', name: 'General / All Subjects', totalSubjects: 6, enrolledStudents: 42, subjects: ['Mathematics', 'Science'], generatedSubjects: 5, pendingSubjects: 1, progressPercent: 83 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'classId is required' }, null, 2),
+  },
+  {
+    id: 'teacher-marksheet-subjects',
+    title: 'Teacher Generate Marksheet — Step 3: Subject Marksheets & Status',
+    method: 'GET',
+    path: '/api/teacher/marksheet/subjects',
+    description: 'Lists subjects with MM, PM, marks entered count, class average %, highest marks, and Generated/Pending filter.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', examinationId: 'exam-uuid', classId: 'class-uuid', sectionId: 'section-uuid', status: 'All | Generated | Pending' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        counts: { allCount: 6, generatedCount: 3, pendingCount: 3 },
+        count: 1,
+        data: [{ subjectId: 'sub-uuid', subjectName: 'Mathematics', teacherName: 'Kamlesh Kumar', maxMarks: 100, passingMarks: 33, totalStudents: 42, marksEnteredCount: 42, classAvgPercent: 76.5, highestMarks: 98, progressPercent: 100, status: 'Generated' }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'classId is required' }, null, 2),
+  },
+  {
+    id: 'teacher-marksheet-students',
+    title: 'Teacher Generate Marksheet — Step 4: Student Marks List',
+    method: 'GET',
+    path: '/api/teacher/marksheet/students',
+    description: 'Returns students in the class/section with their max marks and obtained marks for entry or editing, searchable by name or roll number.',
+    requestBody: JSON.stringify({ institutionId: 'inst-id', examinationId: 'exam-uuid', classId: 'class-uuid', sectionId: 'section-uuid', subjectId: 'sub-uuid', search: 'optional' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [{ studentId: 'stu-uuid', rollNo: '01', name: 'Aman Yadav', admissionNo: 'ADM-123', maxMarks: 100, obtainedMarks: 88, isGenerated: true }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'classId and subjectId are required' }, null, 2),
+  },
+  {
+    id: 'teacher-marksheet-submit',
+    title: 'Teacher Generate Marksheet — Step 5: Save & Generate Marksheet',
+    method: 'POST',
+    path: '/api/teacher/marksheet/submit',
+    description: 'Saves/updates student marks for the exam & subject and syncs generated marksheets to student_marksheets for the Student App.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'inst-id',
+        examinationId: 'exam-uuid',
+        classId: 'class-uuid',
+        sectionId: 'section-uuid',
+        subjectId: 'sub-uuid',
+        maxMarks: 100,
+        passingMarks: 33,
+        marks: [{ studentId: 'stu-uuid', obtainedMarks: 88 }],
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Marksheet generated for 1 student(s)', savedCount: 1, classAvgPercent: 88, highestMarks: 88 },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId, examinationId, and marks[] are required' }, null, 2),
+  },
+  {
     id: 'teacher-attendance-manual-classes',
     title: 'Teacher Manual Attendance — Step 1: Class & Section Summary',
     method: 'GET',
