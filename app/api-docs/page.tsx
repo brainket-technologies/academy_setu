@@ -6187,6 +6187,7 @@ export default function ApiDocsPage() {
               { label: 'Profile', match: '/api/teacher/profile' },
               { label: 'Payment Verification', match: '/api/teacher/payment-verification' },
               { label: 'File Upload', match: '/api/teacher/file' },
+              { label: 'Generate Marksheet', match: '/api/teacher/marksheet' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -6319,6 +6320,7 @@ export default function ApiDocsPage() {
           if (teacherModule === 'Profile') return ep.path.startsWith('/api/teacher/profile')
           if (teacherModule === 'Payment Verification') return ep.path.startsWith('/api/teacher/payment-verification')
           if (teacherModule === 'File Upload') return ep.path.startsWith('/api/teacher/file')
+          if (teacherModule === 'Generate Marksheet') return ep.path.startsWith('/api/teacher/marksheet')
           return true
         }).map(ep => {
           const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
