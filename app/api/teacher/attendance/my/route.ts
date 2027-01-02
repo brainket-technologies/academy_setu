@@ -267,6 +267,12 @@ export async function POST(req: NextRequest) {
     const deviceName = String(body.deviceName || '').trim()
     const remark = String(body.remark || '').trim()
 
+    const tRes = await pool.query(
+      `SELECT COALESCE(name, 'Teacher') AS name FROM institute_teachers WHERE id::text = $1 LIMIT 1`,
+      [teacherId]
+    ).catch(() => ({ rows: [] as any[] }))
+    const staffName = String(body.staffName || tRes.rows[0]?.name || 'Teacher').trim()
+
     const existing = await pool.query(
       `SELECT id FROM institute_staff_attendance
        WHERE staff_id = $1 AND attendance_date = $2::date
@@ -278,23 +284,24 @@ export async function POST(req: NextRequest) {
       await pool.query(
         `UPDATE institute_staff_attendance
          SET
-           status = $1,
-           punch_in_time = COALESCE(NULLIF($2, ''), punch_in_time),
-           punch_out_time = COALESCE(NULLIF($3, ''), punch_out_time),
-           verification_mode = $4,
-           device_name = $5,
-           remark = $6,
+           staff_name = COALESCE(NULLIF(staff_name, ''), $1),
+           status = $2,
+           punch_in_time = COALESCE(NULLIF($3, ''), punch_in_time),
+           punch_out_time = COALESCE(NULLIF($4, ''), punch_out_time),
+           verification_mode = $5,
+           device_name = $6,
+           remark = $7,
            updated_at = NOW()
-         WHERE id = $7`,
-        [status, punchInTime, punchOutTime, verificationMode, deviceName, remark, existing.rows[0].id]
+         WHERE id = $8`,
+        [staffName, status, punchInTime, punchOutTime, verificationMode, deviceName, remark, existing.rows[0].id]
       )
     } else {
       await pool.query(
         `INSERT INTO institute_staff_attendance (
-           institution_id, staff_id, attendance_date, status,
+           institution_id, staff_id, staff_name, attendance_date, status,
            punch_in_time, punch_out_time, verification_mode, device_name, remark, updated_at
-         ) VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, NOW())`,
-        [institutionId, teacherId, date, status, punchInTime, punchOutTime, verificationMode, deviceName, remark]
+         ) VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, $10, NOW())`,
+        [institutionId, teacherId, staffName, date, status, punchInTime, punchOutTime, verificationMode, deviceName, remark]
       )
     }
 
