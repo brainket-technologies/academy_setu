@@ -2756,15 +2756,17 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
   },
   {
     id: 'teacher-attendance-my',
-    title: 'Teacher My Attendance — Logged-in Teacher Logs',
+    title: 'Teacher My Attendance — Monthly Calendar & Daily Logs',
     method: 'GET',
     path: '/api/teacher/attendance/my',
     description:
-      'Fetches the logged-in teacher monthly attendance summary (Present, Absent, Leave, Half Day, Holidays) and daily punch-in/out logs.',
+      'Fetches the teacher monthly attendance summary (Present, Absent, Leave, Half Day, Holidays), full month calendar grid, and selected date punch-in/out card.',
     requestBody: JSON.stringify(
       {
-        teacherId: 'teacher-uuid',
+        teacherId: '1ecd0a19-5d2f-4c55-a926-4bb6e9c3787a',
+        session: '2026-27',
         month: '2026-12',
+        date: '2026-12-24',
       },
       null,
       2
@@ -2773,23 +2775,58 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
       {
         success: true,
         teacherId: 'teacher-uuid',
+        session: '2026-27',
         month: '2026-12',
-        summary: { present: 21, absent: 3, leave: 1, halfDay: 0, holidays: 5 },
-        records: [
-          {
-            date: '2026-12-20',
-            status: 'Present',
-            punchInTime: '08:42 AM',
-            punchOutTime: '04:35 PM',
-            verificationMode: 'Facial Recognition',
-            deviceName: 'Device 03',
-          },
-        ],
+        monthLabel: 'Dec 2026',
+        totalDays: 31,
+        summary: { present: 21, absent: 3, leave: 1, halfDay: 0, holidays: 5, totalDays: 31 },
+        selectedDay: {
+          date: '2026-12-24',
+          displayDate: '24 December, 2026',
+          status: 'Present',
+          statusLabel: 'Present · On Time',
+          punchInTime: '08:42 AM',
+          punchOutTime: '04:35 PM',
+          isOnTime: true,
+        },
+        calendar: [],
+        records: [],
       },
       null,
       2
     ),
     errorResponse: JSON.stringify({ success: false, error: 'Teacher Bearer token (or teacherId query param) is required' }, null, 2),
+  },
+  {
+    id: 'teacher-attendance-my-mark',
+    title: 'Teacher My Attendance — Mark Manual Attendance',
+    method: 'POST',
+    path: '/api/teacher/attendance/my',
+    description:
+      'Marks or updates the logged-in teacher own attendance (Present, Absent, Leave, Half Day) with punch-in/out times.',
+    requestBody: JSON.stringify(
+      {
+        teacherId: '1ecd0a19-5d2f-4c55-a926-4bb6e9c3787a',
+        date: '2027-01-02',
+        status: 'Present',
+        punchInTime: '08:42 AM',
+        punchOutTime: '04:35 PM',
+        verificationMode: 'Manual',
+        remark: 'On time',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        message: 'Teacher attendance marked successfully',
+        data: { teacherId: 'teacher-uuid', date: '2027-01-02', displayDate: '2 January, 2027', status: 'Present', punchInTime: '08:42 AM', punchOutTime: '04:35 PM' },
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'teacherId (or Teacher Bearer token) is required' }, null, 2),
   },
   {
     id: 'teacher-leave-get',
