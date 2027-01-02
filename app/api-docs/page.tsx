@@ -3044,6 +3044,28 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ success: false, error: 'Failed to logout' }, null, 2),
   },
   {
+    id: 'teacher-complaints-options',
+    title: 'Teacher Complaints — Form Options (Classes, Students, Roles & Staff)',
+    method: 'GET',
+    path: '/api/teacher/complaints/options',
+    description:
+      'Returns Complaint About options, Classes/Sections, Students (filtered by classId/sectionId), Department/Staff Roles, and Staff Members for Add Complaint.',
+    requestBody: JSON.stringify({ institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455', classId: 'optional', sectionId: 'optional' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        complaintAboutOptions: ['Student', 'Staff / Facility'],
+        classes: [{ classId: 'class-uuid', sectionId: 'section-uuid', className: 'Class 1', sectionName: 'A' }],
+        students: [{ studentId: 'stu-uuid', name: 'Aman Yadav', rollNo: '01', displayLabel: 'Aman Yadav (Roll #01)' }],
+        departmentRoles: ['Maintenance Staff', 'IT & Multimedia Support', 'Teacher', 'Estate Maintenance Staff', 'Transport Staff', 'Administration'],
+        staffMembers: [{ staffId: 'staff-uuid', name: 'Kamlesh Kumar', role: 'Teacher', displayLabel: 'Kamlesh Kumar (Teacher)' }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required' }, null, 2),
+  },
+  {
     id: 'teacher-complaints-list',
     title: 'Teacher Complaints — List & Filter Complaints',
     method: 'GET',

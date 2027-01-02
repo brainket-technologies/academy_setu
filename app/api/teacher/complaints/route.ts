@@ -3,6 +3,33 @@ import pool from '@/lib/db'
 import { decrypt } from '@/lib/session'
 import { ensureComplaintsTable } from '@/lib/complaints-db'
 
+function formatComplaintDate(isoDate: string): string {
+  const dt = new Date(`${isoDate}T00:00:00Z`)
+  if (Number.isNaN(dt.getTime())) return isoDate
+  const day = String(dt.getUTCDate()).padStart(2, '0')
+  const month = dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })
+  return `${day} ${month}, ${dt.getUTCFullYear()}`
+}
+
+function enrichComplaintRow(r: any) {
+  const isStudent = String(r.complaintAbout || '').toLowerCase().includes('student')
+  const targetLabel = isStudent
+    ? [
+        r.className ? `${r.className}${r.sectionName ? `-${r.sectionName}` : ''}` : '',
+        r.studentName || '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : r.departmentRole || r.involvedPerson || 'Staff / Facility'
+  const complaintTypeLabel = isStudent ? 'Student Complaint' : 'Staff / Facility Complaint'
+  return {
+    ...r,
+    displayDate: formatComplaintDate(r.date),
+    targetLabel,
+    complaintTypeLabel,
+  }
+}
+
 async function ensureComplaintIdColumns() {
   await ensureComplaintsTable()
   await pool.query(`
@@ -132,7 +159,7 @@ export async function GET(req: NextRequest) {
       params
     )
 
-    const all = res.rows
+    const all = res.rows.map(enrichComplaintRow)
     const openCount = all.filter(r => String(r.status).toLowerCase() === 'open').length
     const inProgressCount = all.filter(r => String(r.status).toLowerCase() === 'in progress').length
     const closedCount = all.filter(r => String(r.status).toLowerCase() === 'closed').length
@@ -301,7 +328,7 @@ export async function POST(req: NextRequest) {
       {
         success: true,
         message: 'Complaint submitted successfully',
-        data: res.rows[0],
+        data: enrichComplaintRow(res.rows[0]),
       },
       { status: 201 }
     )
