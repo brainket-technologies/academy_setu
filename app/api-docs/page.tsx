@@ -3130,6 +3130,27 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ success: false, error: 'Complaint not found' }, null, 2),
   },
   {
+    id: 'teacher-feedback-options',
+    title: 'Teacher Feedback — Form Options (Roles, Staff & Facility Areas)',
+    method: 'GET',
+    path: '/api/teacher/feedback/options',
+    description:
+      'Returns Feedback About options, Employee Roles, Staff Members (with staffId and subjects), Facility Areas, and Rating Labels for the Add Feedback form.',
+    requestBody: JSON.stringify({ institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455', role: 'Teacher' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        feedbackAboutOptions: ['Staff Member', 'Organization / Facility'],
+        employeeRoles: ['Teacher', 'Principal', 'Admin Staff', 'Librarian', 'Accountant', 'Lab Assistant'],
+        staffMembers: [{ staffId: 'teacher-uuid', name: 'Kamlesh Kumar', role: 'Teacher', subjectsTaught: 'Mathematics', displayLabel: 'Kamlesh Kumar (Mathematics)' }],
+        facilityAreas: ['Classroom Infrastructure', 'Library & Reference', 'Science / Computer Labs', 'Staff Room & Amenities', 'Sports & Grounds', 'Transport & Logistics'],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required' }, null, 2),
+  },
+  {
     id: 'teacher-feedback-list',
     title: 'Teacher Feedback — List & Filter Feedback',
     method: 'GET',

@@ -11,6 +11,22 @@ const RATING_LABELS: Record<number, string> = {
   5: 'Excellent',
 }
 
+function formatFeedbackDate(isoDate: string): string {
+  const dt = new Date(`${isoDate}T00:00:00Z`)
+  if (Number.isNaN(dt.getTime())) return isoDate
+  const day = String(dt.getUTCDate()).padStart(2, '0')
+  const month = dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })
+  return `${day} ${month}, ${dt.getUTCFullYear()}`
+}
+
+function buildCategoryLabel(r: any): string {
+  const about = String(r.feedbackAbout || '')
+  if (about.toLowerCase().includes('staff')) {
+    return r.staffName ? `Staff Member / ${r.staffName}` : 'Staff Member'
+  }
+  return r.departmentArea ? `Organization / ${r.departmentArea}` : 'Organization / Facility'
+}
+
 async function resolveAuth(req: NextRequest, bodyInstId?: string) {
   let institutionId = bodyInstId || req.nextUrl.searchParams.get('institutionId') || ''
   let teacherName = ''
@@ -115,6 +131,8 @@ export async function GET(req: NextRequest) {
 
     const all = res.rows.map(r => ({
       ...r,
+      displayDate: formatFeedbackDate(r.date),
+      categoryLabel: buildCategoryLabel(r),
       ratingLabel: RATING_LABELS[Number(r.rating)] || 'Very Good',
     }))
     const openCount = all.filter(r => String(r.status).toLowerCase() === 'open').length
@@ -187,6 +205,8 @@ export async function POST(req: NextRequest) {
     const attachmentUrl = String(body.attachmentUrl || body.fileUrl || '').trim()
     const feedbackCode = `FB-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`
 
+    const departmentArea = String(body.departmentArea || body.facilityArea || '').trim()
+
     const res = await pool.query(
       `INSERT INTO institute_feedbacks (
         institution_id, feedback_code, feedback_about,
@@ -225,7 +245,7 @@ export async function POST(req: NextRequest) {
         employeeRole,
         staffId,
         staffName,
-        String(body.departmentArea || ''),
+        departmentArea,
         subject,
         details,
         rating,
@@ -235,12 +255,15 @@ export async function POST(req: NextRequest) {
       ]
     )
 
+    const row = res.rows[0]
     return NextResponse.json(
       {
         success: true,
         message: 'Feedback submitted successfully',
         data: {
-          ...res.rows[0],
+          ...row,
+          displayDate: formatFeedbackDate(row.date),
+          categoryLabel: buildCategoryLabel(row),
           ratingLabel: RATING_LABELS[rating] || 'Very Good',
         },
       },
