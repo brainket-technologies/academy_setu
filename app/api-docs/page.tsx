@@ -2347,6 +2347,84 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     ),
   },
   {
+    id: 'teacher-attendance-pending-dates',
+    title: 'Teacher Pending Attendance — Step 1: Missed Attendance Dates',
+    method: 'GET',
+    path: '/api/teacher/attendance/pending/dates',
+    description: 'Lists dates in the selected month (excluding Sundays and future dates) where one or more classes have unmarked student attendance.',
+    requestBody: JSON.stringify({ institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455', month: '2026-12' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        month: '2026-12',
+        count: 1,
+        data: [{ date: '2026-12-30', monthName: 'December', day: '30', dayShort: 'Wed', displayDate: '30 December 2026 (Wed)', pendingClassesCount: 1 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-attendance-pending-classes',
+    title: 'Teacher Pending Attendance — Step 2: Pending Classes for Date',
+    method: 'GET',
+    path: '/api/teacher/attendance/pending/classes',
+    description: 'Lists classes/sections with unmarked attendance for the selected missed date, with classId/sectionId filters and Present/Absent/Leave counts.',
+    requestBody: JSON.stringify({ institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455', date: '2026-12-30', classId: 'optional', sectionId: 'optional' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        date: '2026-12-30',
+        displayDate: '30 December 2026 (Wed)',
+        count: 1,
+        data: [{ classId: 'class-uuid', sectionId: 'section-uuid', className: 'Class 1', sectionName: 'A', totalStudents: 40, presentCount: 0, absentCount: 0, leaveCount: 0, notMarkedCount: 40, markedBy: '' }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-attendance-pending-students',
+    title: 'Teacher Pending Attendance — Step 3: Students List for Missed Date',
+    method: 'GET',
+    path: '/api/teacher/attendance/pending/students',
+    description: 'Lists students of the selected class/section for the missed date with P/A/L status, search, status filter, and contact info.',
+    requestBody: JSON.stringify({ institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455', date: '2026-12-30', classId: 'class-uuid', sectionId: 'section-uuid', search: 'optional', status: 'all' }, null, 2),
+    successResponse: JSON.stringify(
+      { success: true, count: 1, data: [{ studentId: 'stu-uuid', name: 'Aman Yadav', rollNo: '01', admissionNo: 'ADM-123', status: 'Not Marked', statusCode: null }] },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'classId is required' }, null, 2),
+  },
+  {
+    id: 'teacher-attendance-pending-submit',
+    title: 'Teacher Pending Attendance — Step 4: Submit / Confirm Missed Attendance',
+    method: 'POST',
+    path: '/api/teacher/attendance/pending/submit',
+    description: 'Submits Present/Absent/Leave (P/A/L) attendance for the missed date and clears that class from pending attendance.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        teacherId: '1ecd0a19-5d2f-4c55-a926-4bb6e9c3787a',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        date: '2026-12-30',
+        records: [{ studentId: '5cf9430c-78b6-4412-b467-1063cb2a9b1d', status: 'Present' }],
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Manual attendance submitted for 1 student(s)', date: '2026-12-30', summary: { totalSubmitted: 1, presentCount: 1, absentCount: 0, leaveCount: 0 } },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId, classId, and non-empty records[] are required' }, null, 2),
+  },
+  {
     id: 'teacher-attendance-get',
     title: 'Teacher Manual Attendance — Get Class & Student Status',
     method: 'GET',
