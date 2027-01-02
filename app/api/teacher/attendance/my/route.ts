@@ -267,22 +267,36 @@ export async function POST(req: NextRequest) {
     const deviceName = String(body.deviceName || '').trim()
     const remark = String(body.remark || '').trim()
 
-    await pool.query(
-      `INSERT INTO institute_staff_attendance (
-         institution_id, staff_id, attendance_date, status,
-         punch_in_time, punch_out_time, verification_mode, device_name, remark, updated_at
-       ) VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, NOW())
-       ON CONFLICT (staff_id, attendance_date)
-       DO UPDATE SET
-         status = EXCLUDED.status,
-         punch_in_time = COALESCE(NULLIF(EXCLUDED.punch_in_time, ''), institute_staff_attendance.punch_in_time),
-         punch_out_time = COALESCE(NULLIF(EXCLUDED.punch_out_time, ''), institute_staff_attendance.punch_out_time),
-         verification_mode = EXCLUDED.verification_mode,
-         device_name = EXCLUDED.device_name,
-         remark = EXCLUDED.remark,
-         updated_at = NOW()`,
-      [institutionId, teacherId, date, status, punchInTime, punchOutTime, verificationMode, deviceName, remark]
+    const existing = await pool.query(
+      `SELECT id FROM institute_staff_attendance
+       WHERE staff_id = $1 AND attendance_date = $2::date
+       LIMIT 1`,
+      [teacherId, date]
     )
+
+    if (existing.rows.length > 0) {
+      await pool.query(
+        `UPDATE institute_staff_attendance
+         SET
+           status = $1,
+           punch_in_time = COALESCE(NULLIF($2, ''), punch_in_time),
+           punch_out_time = COALESCE(NULLIF($3, ''), punch_out_time),
+           verification_mode = $4,
+           device_name = $5,
+           remark = $6,
+           updated_at = NOW()
+         WHERE id = $7`,
+        [status, punchInTime, punchOutTime, verificationMode, deviceName, remark, existing.rows[0].id]
+      )
+    } else {
+      await pool.query(
+        `INSERT INTO institute_staff_attendance (
+           institution_id, staff_id, attendance_date, status,
+           punch_in_time, punch_out_time, verification_mode, device_name, remark, updated_at
+         ) VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, NOW())`,
+        [institutionId, teacherId, date, status, punchInTime, punchOutTime, verificationMode, deviceName, remark]
+      )
+    }
 
     return NextResponse.json({
       success: true,
