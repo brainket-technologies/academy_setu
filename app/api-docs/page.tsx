@@ -6402,6 +6402,7 @@ export default function ApiDocsPage() {
               { label: 'Students', match: '/api/teacher/students' },
               { label: 'Homework', match: '/api/teacher/homework' },
               { label: 'Attendance', match: '/api/teacher/attendance' },
+              { label: 'My Attendance', match: '/api/teacher/attendance/my' },
               { label: 'Lesson Plans', match: '/api/teacher/lesson-plans' },
               { label: 'Timetable', match: '/api/teacher/timetable' },
               { label: 'Leave', match: '/api/teacher/leave' },
@@ -6535,7 +6536,8 @@ export default function ApiDocsPage() {
           }
           if (teacherModule === 'Students') return ep.path.startsWith('/api/teacher/students')
           if (teacherModule === 'Homework') return ep.path.startsWith('/api/teacher/homework')
-          if (teacherModule === 'Attendance') return ep.path.startsWith('/api/teacher/attendance')
+          if (teacherModule === 'Attendance') return ep.path.startsWith('/api/teacher/attendance') && !ep.path.startsWith('/api/teacher/attendance/my')
+          if (teacherModule === 'My Attendance') return ep.path.startsWith('/api/teacher/attendance/my')
           if (teacherModule === 'Lesson Plans') return ep.path.startsWith('/api/teacher/lesson-plans')
           if (teacherModule === 'Timetable') return ep.path.startsWith('/api/teacher/timetable')
           if (teacherModule === 'Leave') return ep.path.startsWith('/api/teacher/leave')

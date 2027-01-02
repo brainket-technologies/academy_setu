@@ -243,7 +243,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const auth = await resolveTeacherAuth(req)
-    const body = await req.json()
+    const body = await req.json().catch(() => ({}))
 
     const teacherId = String(body.teacherId || auth.teacherId || '').trim()
     const institutionId = String(body.institutionId || auth.institutionId || '').trim()
