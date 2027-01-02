@@ -36,8 +36,7 @@ export async function GET(req: NextRequest) {
     const tRes = await pool.query(
       `SELECT
         id::text AS "staffId",
-        COALESCE(name, '') AS name,
-        COALESCE(subjects_taught::text, '') AS "subjectsTaught"
+        COALESCE(name, '') AS name
        FROM institute_teachers
        WHERE institution_id::text = $1
        ORDER BY name ASC`,
@@ -45,13 +44,12 @@ export async function GET(req: NextRequest) {
     ).catch(() => ({ rows: [] as any[] }))
 
     let staffMembers = tRes.rows.map(t => {
-      const sub = String(t.subjectsTaught || '').replace(/[\[\]"]/g, '').trim()
       return {
         staffId: t.staffId,
         name: t.name,
         role: 'Teacher',
-        subjectsTaught: sub,
-        displayLabel: sub ? `${t.name} (${sub})` : t.name,
+        subjectsTaught: '',
+        displayLabel: t.name,
       }
     })
 
