@@ -2214,6 +2214,117 @@ const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorResponse: JSON.stringify({ success: false, error: 'institutionId, examinationId, and marks[] are required' }, null, 2),
   },
   {
+    id: 'teacher-offline-test-classes',
+    title: 'Teacher Offline Test — Step 1: Select Class & Section',
+    method: 'GET',
+    path: '/api/teacher/offline-test/classes',
+    description: 'Returns summary (classes, scheduled, pending marks) and class/section cards with IDs, room, teacher, boys/girls counts, and scheduled/pending test counts.',
+    requestBody: JSON.stringify({ institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455', classId: 'optional', sectionId: 'optional' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        summary: { totalClasses: 1, totalScheduled: 1, totalPendingMarks: 1 },
+        count: 1,
+        data: [{ classId: 'class-uuid', sectionId: 'section-uuid', className: 'Class 1', sectionName: 'A', room: 'Room 101', classTeacherId: 'teacher-uuid', classTeacherName: 'Kamlesh Kumar', totalStudents: 42, boysCount: 22, girlsCount: 20, scheduledCount: 1, pendingMarksCount: 1 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required (or pass Teacher Bearer token)' }, null, 2),
+  },
+  {
+    id: 'teacher-offline-test-subjects',
+    title: 'Teacher Offline Test — Step 2: Select Subject',
+    method: 'GET',
+    path: '/api/teacher/offline-test/subjects',
+    description: 'Returns subjects for the selected classId & sectionId with subjectId, subjectCode, teacherId, teacherName, testsCount, and pendingMarksCount (searchable by subject or code).',
+    requestBody: JSON.stringify({ institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455', classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b', sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c', search: 'optional' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        count: 1,
+        data: [{ subjectId: 'sub-uuid', subjectName: 'Mathematics', subjectCode: 'MATH-101', teacherId: 'teacher-uuid', teacherName: 'Ashok Kumar', testsCount: 3, pendingMarksCount: 1 }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'classId (and sectionId) are required' }, null, 2),
+  },
+  {
+    id: 'teacher-offline-test-list',
+    title: 'Teacher Offline Test — Step 3: Scheduled Tests List',
+    method: 'GET',
+    path: '/api/teacher/offline-test/tests',
+    description: 'Lists scheduled offline tests for classId, sectionId, and subjectId with filter counts (All, Marks Pending, Result Declared, Upcoming).',
+    requestBody: JSON.stringify({ institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455', classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b', sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c', subjectId: '60d5d797-b1ab-4ef4-8786-02762b4e76e7', status: 'All | Marks Pending | Results Out | Upcoming' }, null, 2),
+    successResponse: JSON.stringify(
+      {
+        success: true,
+        counts: { allCount: 1, marksPendingCount: 0, resultsOutCount: 0, upcomingCount: 1 },
+        count: 1,
+        data: [{ testId: 'test-uuid', classId: 'class-uuid', sectionId: 'section-uuid', subjectId: 'sub-uuid', title: 'Unit Test 2', examDate: '2027-01-04', displayDate: '04 Jan, 2027', startTime: '09:30 AM', endTime: '11:00 AM', maxMarks: 50, passMarks: 18, room: 'Room 101', invigilatorName: 'Kamlesh Kumar', status: 'Upcoming' }],
+      },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId is required' }, null, 2),
+  },
+  {
+    id: 'teacher-offline-test-create',
+    title: 'Teacher Offline Test — Step 4: Create & Schedule Offline Test',
+    method: 'POST',
+    path: '/api/teacher/offline-test/tests',
+    description: 'Creates and schedules a new offline test using classId, sectionId, subjectId, teacherId, date, timings, max/pass marks, room, invigilator, syllabus, and question paper attachment.',
+    requestBody: JSON.stringify(
+      {
+        institutionId: 'a0875b6f-a3bd-4d73-8d8e-322adc930455',
+        teacherId: '1ecd0a19-5d2f-4c55-a926-4bb6e9c3787a',
+        classId: 'c088ac3d-40a8-4fc8-8ad0-d8594f83eb8b',
+        sectionId: 'f11ddeb4-f076-431c-abce-70d8bc4b902c',
+        subjectId: '60d5d797-b1ab-4ef4-8786-02762b4e76e7',
+        title: 'Unit Test 2 - Trigonometry & Algebra',
+        examDate: '2027-01-04',
+        startTime: '09:30 AM',
+        endTime: '11:00 AM',
+        maxMarks: 50,
+        passMarks: 18,
+        room: 'Room 101',
+        invigilatorName: 'Kamlesh Kumar',
+        syllabus: 'Chapters 1 to 4',
+        questionPaperName: '',
+        questionPaperUrl: '',
+      },
+      null,
+      2
+    ),
+    successResponse: JSON.stringify(
+      { success: true, message: 'Offline test scheduled successfully', data: { testId: 'test-uuid', title: 'Unit Test 2 - Trigonometry & Algebra', status: 'Upcoming' } },
+      null,
+      2
+    ),
+    errorResponse: JSON.stringify({ success: false, error: 'institutionId, title, and examDate (YYYY-MM-DD) are required' }, null, 2),
+  },
+  {
+    id: 'teacher-offline-test-update',
+    title: 'Teacher Offline Test — Step 5: Edit Offline Test',
+    method: 'PATCH',
+    path: '/api/teacher/offline-test/tests/[id]',
+    description: 'Updates an existing scheduled offline test by testId.',
+    requestBody: JSON.stringify({ title: 'Unit Test 2 (Updated)', maxMarks: 60, passMarks: 20, room: 'Room 102' }, null, 2),
+    successResponse: JSON.stringify({ success: true, message: 'Offline test updated successfully', data: { testId: 'test-uuid' } }, null, 2),
+    errorResponse: JSON.stringify({ success: false, error: 'Offline test not found' }, null, 2),
+  },
+  {
+    id: 'teacher-offline-test-delete',
+    title: 'Teacher Offline Test — Step 6: Delete Offline Test',
+    method: 'DELETE',
+    path: '/api/teacher/offline-test/tests/[id]',
+    description: 'Deletes a scheduled offline test by testId.',
+    requestBody: JSON.stringify({}, null, 2),
+    successResponse: JSON.stringify({ success: true, message: 'Offline test deleted successfully', testId: 'test-uuid' }, null, 2),
+    errorResponse: JSON.stringify({ success: false, error: 'Offline test not found' }, null, 2),
+  },
+  {
     id: 'teacher-attendance-manual-classes',
     title: 'Teacher Manual Attendance — Step 1: Class & Section Summary',
     method: 'GET',
@@ -6266,6 +6377,7 @@ export default function ApiDocsPage() {
               { label: 'Payment Verification', match: '/api/teacher/payment-verification' },
               { label: 'File Upload', match: '/api/teacher/file' },
               { label: 'Generate Marksheet', match: '/api/teacher/marksheet' },
+              { label: 'Offline Test', match: '/api/teacher/offline-test' },
             ].map(mod => (
               <button
                 key={mod.label}
@@ -6399,6 +6511,7 @@ export default function ApiDocsPage() {
           if (teacherModule === 'Payment Verification') return ep.path.startsWith('/api/teacher/payment-verification')
           if (teacherModule === 'File Upload') return ep.path.startsWith('/api/teacher/file')
           if (teacherModule === 'Generate Marksheet') return ep.path.startsWith('/api/teacher/marksheet')
+          if (teacherModule === 'Offline Test') return ep.path.startsWith('/api/teacher/offline-test')
           return true
         }).map(ep => {
           const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
